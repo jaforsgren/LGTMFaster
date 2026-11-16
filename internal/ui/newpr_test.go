@@ -13,15 +13,15 @@ func newPRTestModel(t *testing.T, provider *mockProvider) Model {
 	t.Helper()
 	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
 	m.state = ViewPRList
-	m.providers = map[string]domain.Provider{testPATID: provider}
-	m.primaryPATID = testPATID
+	m.providers = map[string]domain.Provider{testAccountID: provider}
+	m.primaryAccountID = testAccountID
 	return m
 }
 
 func recentTestBranches() []domain.PushedBranch {
 	return []domain.PushedBranch{
-		{Repository: domain.Repo{FullName: "Proj/api"}, Branch: "feature/login", PushedAt: time.Now().Add(-5 * time.Minute), PATID: testPATID},
-		{Repository: domain.Repo{FullName: "Proj/web"}, Branch: "fix/css", PushedAt: time.Now().Add(-20 * time.Minute), PATID: testPATID},
+		{Repository: domain.Repo{FullName: "Proj/api"}, Branch: "feature/login", PushedAt: time.Now().Add(-5 * time.Minute), AccountID: testAccountID},
+		{Repository: domain.Repo{FullName: "Proj/web"}, Branch: "fix/css", PushedAt: time.Now().Add(-20 * time.Minute), AccountID: testAccountID},
 	}
 }
 
@@ -64,8 +64,8 @@ func TestPRCommandArgument_FetchesAndSuggestsRecentBranches(t *testing.T) {
 			t.Errorf("expected %q suggested, got %q", expected, help)
 		}
 	}
-	if msg.branches[0].PATID != testPATID {
-		t.Error("expected the branches tagged with their PAT")
+	if msg.branches[0].AccountID != testAccountID {
+		t.Error("expected the branches tagged with their account")
 	}
 }
 
@@ -130,8 +130,8 @@ func TestNewPR_CreatesThePullRequestAndOpensIt(t *testing.T) {
 	if m.newPRView.IsActive() || m.state != ViewPRInspect {
 		t.Errorf("expected the form closed and the new pull request inspected, got state %v", m.state)
 	}
-	if msg.pr.PATID != testPATID {
-		t.Error("expected the created pull request tagged with its PAT")
+	if msg.pr.AccountID != testAccountID {
+		t.Error("expected the created pull request tagged with its account")
 	}
 }
 

@@ -16,6 +16,8 @@ const (
 	filterHelp       = "type to filter | enter: apply | esc: close"
 	commandHelp      = "tab: complete | enter: run | esc: cancel"
 	paneFocusHelp    = "j/k: scroll | ←/esc: back to the list"
+	disconnectHelp   = "y: disconnect | n/esc: keep the account"
+	organizationHelp = "type the organization name | enter: confirm | esc: cancel"
 	textSearchHelp   = "type to search | enter: keep, then n/N | esc: clear"
 )
 
@@ -59,7 +61,7 @@ func (m Model) mainWindowContentSize() (int, int) {
 func (m Model) resizeViews() {
 	innerWidth, innerHeight := m.mainWindowContentSize()
 	framed := []sizedView{
-		m.patsView, m.prListView, m.prInspect, m.commentDetailView,
+		m.accountsView, m.loginView, m.prListView, m.prInspect, m.commentDetailView,
 		m.pipelineListView, m.pipelineRunsView, m.pipelineRunView, m.pipelineLogView, m.dashboardView,
 	}
 	for _, view := range framed {
@@ -101,8 +103,10 @@ func (m Model) renderContent() string {
 		return m.dashboardView.View()
 	case ViewPRInspect:
 		return m.prInspect.View()
+	case ViewLogin:
+		return views.RenderMainWindow(m.loginView.View(), innerWidth, innerHeight)
 	default:
-		return views.RenderMainWindow(m.patsView.View(), innerWidth, innerHeight)
+		return views.RenderMainWindow(m.accountsView.View(), innerWidth, innerHeight)
 	}
 }
 
@@ -159,6 +163,10 @@ func (m Model) helpLine() string {
 		return filterHelp
 	case m.isPaneFocused():
 		return paneFocusHelp
+	case m.state == ViewAccounts && m.accountsView.IsConfirmingDisconnect():
+		return disconnectHelp
+	case m.state == ViewLogin && m.loginView.IsTypingOrganization():
+		return organizationHelp
 	}
 	return m.commandRegistry.NavigationHelp(m.state)
 }

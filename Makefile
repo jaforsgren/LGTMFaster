@@ -4,9 +4,16 @@ BINARY_NAME=lgtmfaster
 VERSION?=dev
 GIT_COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
+# Public OAuth client IDs built into the binary, from .env when it exists (it is git-ignored);
+# empty leaves them to config.json or the environment.
+-include .env
+LGTMFASTER_GITHUB_CLIENT_ID?=
+LGTMFASTER_AZURE_CLIENT_ID?=
 LDFLAGS=-ldflags "-X github.com/johanforsgren/lgtmfaster/internal/version.Version=$(VERSION) \
 	-X github.com/johanforsgren/lgtmfaster/internal/version.GitCommit=$(GIT_COMMIT) \
-	-X github.com/johanforsgren/lgtmfaster/internal/version.BuildDate=$(BUILD_DATE)"
+	-X github.com/johanforsgren/lgtmfaster/internal/version.BuildDate=$(BUILD_DATE) \
+	-X github.com/johanforsgren/lgtmfaster/internal/auth.DefaultGitHubClientID=$(LGTMFASTER_GITHUB_CLIENT_ID) \
+	-X github.com/johanforsgren/lgtmfaster/internal/auth.DefaultAzureClientID=$(LGTMFASTER_AZURE_CLIENT_ID)"
 
 build: ## Build the binary
 	go build $(LDFLAGS) -o $(BINARY_NAME) ./cmd/lgtmfaster

@@ -6,7 +6,9 @@
 
 | Command | Aliases | |
 |---|---|---|
-| `:pats` | `:p`, `:pat` | Manage PATs |
+| `:accounts` | `:account`, `:acc` | Manage signed-in accounts |
+| `:login [github\|azure] [tenant]` | `:signin` | Add an account |
+| `:logout` | `:signout` | Disconnect the selected account (asks first) |
 | `:pr` | `:prs`, `:pulls` | List pull requests |
 | `:pr <repository>:<branch>` | | Create a pull request from a branch |
 | `:dashboard` | `:dash`, `:d` | Dashboard |
@@ -34,8 +36,12 @@ Keys mean the same thing in every list.
 | `r` | Refresh |
 | `ctrl+o` | Open in the browser |
 | `h`, `backspace`, `esc` | Back |
-| `q` | Back; quits from the PAT list |
+| `q` | Back; quits from the accounts view and the welcome screen |
 | `ctrl+c` | Quit from anywhere |
+
+### Accounts
+
+`:accounts` lists the signed-in accounts; `●` marks the active ones. `a` add, `space` toggle active, `enter` continue, `d` disconnect, `r` sign in again. See [authentication](authentication.md).
 
 ### Dashboard
 

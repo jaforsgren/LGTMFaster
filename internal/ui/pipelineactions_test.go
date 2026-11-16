@@ -33,12 +33,12 @@ func logLinesWithError(count, errorAt int) []string {
 }
 
 // sizedPipelineTestModel is a fully built model at the layout test size, with provider as its
-// only PAT.
+// only account.
 func sizedPipelineTestModel(t *testing.T, provider domain.Provider) Model {
 	t.Helper()
 	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
 	m.ctx = context.Background()
-	m.providers = map[string]domain.Provider{testPATID: provider}
+	m.providers = map[string]domain.Provider{testAccountID: provider}
 	return m
 }
 
@@ -134,8 +134,10 @@ func TestPipelineLogs_SearchAndErrorJumps(t *testing.T) {
 	failedRun := testRun(domain.PipelineStatusFailed)
 	lines := logLinesWithError(300, 250)
 	lines[20] = "##[warning]deprecated task"
-	provider := &mockPipelineProvider{run: &failedRun, logs: testLogs(domain.PipelineStatusSucceeded),
-		logLines: map[int][]string{testDeployLogID: lines}}
+	provider := &mockPipelineProvider{
+		run: &failedRun, logs: testLogs(domain.PipelineStatusSucceeded),
+		logLines: map[int][]string{testDeployLogID: lines},
+	}
 	m := openedLogsModel(t, provider, failedRun)
 
 	m, _ = handleSearchKey(m)
@@ -182,8 +184,10 @@ func TestPipelineLogs_SearchAndErrorJumps(t *testing.T) {
 
 func TestPipelineLogs_ChangingStepReadsItsLog(t *testing.T) {
 	failedRun := testRun(domain.PipelineStatusFailed)
-	provider := &mockPipelineProvider{run: &failedRun, logs: testLogs(domain.PipelineStatusFailed),
-		logLines: map[int][]string{testBuildLogID: {"compiled"}, testDeployLogID: {"x"}}}
+	provider := &mockPipelineProvider{
+		run: &failedRun, logs: testLogs(domain.PipelineStatusFailed),
+		logLines: map[int][]string{testBuildLogID: {"compiled"}, testDeployLogID: {"x"}},
+	}
 	m := openedLogsModel(t, provider, failedRun)
 
 	m, cmd := handleUpKey(m)
@@ -201,8 +205,10 @@ func TestPipelineLogs_ChangingStepReadsItsLog(t *testing.T) {
 
 func TestPipelineLogs_FillTheTerminal(t *testing.T) {
 	failedRun := testRun(domain.PipelineStatusFailed)
-	provider := &mockPipelineProvider{run: &failedRun, logs: testLogs(domain.PipelineStatusFailed),
-		logLines: map[int][]string{testDeployLogID: logLinesWithError(500, 10)}}
+	provider := &mockPipelineProvider{
+		run: &failedRun, logs: testLogs(domain.PipelineStatusFailed),
+		logLines: map[int][]string{testDeployLogID: logLinesWithError(500, 10)},
+	}
 	m := openedLogsModel(t, provider, failedRun)
 	assertFillsTerminal(t, "logs", m, layoutTestWidth, layoutTestHeight)
 
@@ -272,7 +278,7 @@ func TestRetry_RerunOpensTheNewRun(t *testing.T) {
 	if provider.lastRetry.Scope != domain.PipelineRetryRerun {
 		t.Errorf("expected a rerun to be the only choice for a succeeded run, got %s", provider.lastRetry.Scope)
 	}
-	if run := m.pipelineRunView.GetRun(); m.state != ViewPipelineRun || run.ID != 101 || run.PATID != testPATID {
+	if run := m.pipelineRunView.GetRun(); m.state != ViewPipelineRun || run.ID != 101 || run.AccountID != testAccountID {
 		t.Errorf("expected the new run to be opened and tagged, got %+v", run)
 	}
 }
@@ -341,7 +347,7 @@ func TestTrigger_StartsTheChosenBranchAndParametersAndOpensTheRun(t *testing.T) 
 	}
 
 	m, _ = m.handlePipelineTriggered(msg)
-	if m.pipelineTriggerView.IsActive() || m.state != ViewPipelineRun || m.pipelineRunView.GetRun().PATID != testPATID {
+	if m.pipelineTriggerView.IsActive() || m.state != ViewPipelineRun || m.pipelineRunView.GetRun().AccountID != testAccountID {
 		t.Errorf("expected the form closed and the tagged run opened, got %v", m.state)
 	}
 }

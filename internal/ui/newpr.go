@@ -23,8 +23,8 @@ const (
 )
 
 type RecentBranchesLoadedMsg struct {
-	branches       []domain.PushedBranch
-	failedPATCount int
+	branches           []domain.PushedBranch
+	failedAccountCount int
 }
 
 type NewPRBranchesLoadedMsg struct {
@@ -39,7 +39,7 @@ type PullRequestCreatedMsg struct {
 }
 
 // recentBranches is what :pr suggests: the user's recently pushed branches across every selected
-// PAT, fetched at most once per recentBranchesTTL.
+// account, fetched at most once per recentBranchesTTL.
 type recentBranches struct {
 	branches  []domain.PushedBranch
 	fetchedAt time.Time
@@ -49,7 +49,7 @@ type recentBranches struct {
 	query string
 }
 
-// loadRecentBranches asks every selected PAT's provider for the branches pushed within the
+// loadRecentBranches asks every active account's provider for the branches pushed within the
 // configured window, newest first.
 func (m Model) loadRecentBranches() tea.Cmd {
 	since := time.Now().Add(-m.currentSettings().RecentBranchWindow())
@@ -59,22 +59,22 @@ func (m Model) loadRecentBranches() tea.Cmd {
 		var mu sync.Mutex
 		var wg sync.WaitGroup
 		msg := RecentBranchesLoadedMsg{}
-		for patID, provider := range providers {
+		for accountID, provider := range providers {
 			wg.Add(1)
-			go func(patID string, provider domain.Provider) {
+			go func(accountID string, provider domain.Provider) {
 				defer wg.Done()
 				branches, err := provider.ListRecentlyPushedBranches(ctx, since)
 				mu.Lock()
 				defer mu.Unlock()
 				if err != nil {
-					logger.LogError("LOAD_RECENT_BRANCHES", patID, err)
-					msg.failedPATCount++
+					logger.LogError("LOAD_RECENT_BRANCHES", accountID, err)
+					msg.failedAccountCount++
 				}
 				for _, branch := range branches {
-					branch.PATID = patID
+					branch.AccountID = accountID
 					msg.branches = append(msg.branches, branch)
 				}
-			}(patID, provider)
+			}(accountID, provider)
 		}
 		wg.Wait()
 		sort.SliceStable(msg.branches, func(i, j int) bool {
@@ -96,8 +96,8 @@ func (m Model) handleRecentBranchesLoaded(msg RecentBranchesLoadedMsg) (Model, t
 	m.recentBranches.branches = msg.branches
 	m.recentBranches.fetchedAt = time.Now()
 	m.recentBranches.loading = false
-	if msg.failedPATCount > 0 {
-		m.statusBar.SetMessage(fmt.Sprintf("Could not list pushed branches for %d PAT(s)", msg.failedPATCount), true)
+	if msg.failedAccountCount > 0 {
+		m.statusBar.SetMessage(fmt.Sprintf("Could not list pushed branches for %d account(s)", msg.failedAccountCount), true)
 	}
 	return m.updateCommandCompletion(), nil
 }
@@ -224,7 +224,7 @@ func (m Model) branchSuggestionHelp(argument string) string {
 }
 
 // startNewPR opens the form for a "<repository>:<branch>" argument, from the recent branches when
-// it is one of them, else from the primary PAT.
+// it is one of them, else from the primary account.
 func (m Model) startNewPR(argument string) (Model, tea.Cmd) {
 	branch, found := m.recentBranchByKey(argument)
 	if !found {
@@ -233,12 +233,12 @@ func (m Model) startNewPR(argument string) (Model, tea.Cmd) {
 			m.statusBar.SetMessage(newPRUsage, true)
 			return m, nil
 		}
-		branch = domain.PushedBranch{Repository: domain.Repo{FullName: repository}, Branch: name, PATID: m.primaryPATID}
+		branch = domain.PushedBranch{Repository: domain.Repo{FullName: repository}, Branch: name, AccountID: m.primaryAccountID}
 	}
 
-	provider := m.getProviderForPAT(branch.PATID)
+	provider := m.getProviderForAccount(branch.AccountID)
 	if provider == nil {
-		m.statusBar.SetMessage("No active PAT. Please select a PAT first.", true)
+		m.statusBar.SetMessage(noActiveAccountMessage, true)
 		return m, nil
 	}
 
@@ -294,7 +294,7 @@ func (m Model) submitNewPR() (Model, tea.Cmd) {
 	}
 
 	branch := m.newPRView.Branch()
-	provider := m.getProviderForPAT(branch.PATID)
+	provider := m.getProviderForAccount(branch.AccountID)
 	ctx := m.ctx
 	m.statusBar.SetMessage(fmt.Sprintf("Creating pull request from %s...", branch.Key()), false)
 	return m, func() tea.Msg {
@@ -302,7 +302,7 @@ func (m Model) submitNewPR() (Model, tea.Cmd) {
 		if err != nil {
 			return ErrorMsg{err: fmt.Errorf("failed to create pull request: %w", err)}
 		}
-		pr.PATID = branch.PATID
+		pr.AccountID = branch.AccountID
 		pr.ProviderType = provider.GetType()
 		return PullRequestCreatedMsg{pr: *pr, branch: branch}
 	}

@@ -112,7 +112,7 @@ func (m *PRListViewModel) SetPRGroups(groups []domain.PRGroup) {
 }
 
 // rebuild runs source → filter → sort → visible, keeping the cursor on the same PR so streamed
-// results arriving from other PATs do not move the selection.
+// results arriving from other accounts do not move the selection.
 func (m *PRListViewModel) rebuild() {
 	selectedKey := ""
 	if pr := m.GetSelectedPR(); pr != nil {

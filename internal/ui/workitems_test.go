@@ -12,7 +12,7 @@ import (
 func workItemTestModel(t *testing.T, provider *mockProvider) (Model, domain.PullRequest) {
 	t.Helper()
 	pr := domain.PullRequest{
-		Number: 42, Title: "Add login", Description: "Adds the login page", PATID: testPATID,
+		Number: 42, Title: "Add login", Description: "Adds the login page", AccountID: testAccountID,
 		Repository: domain.Repo{FullName: "Proj/api"},
 	}
 	m := newPRTestModel(t, provider)

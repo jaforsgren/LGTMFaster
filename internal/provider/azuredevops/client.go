@@ -3,80 +3,98 @@ package azuredevops
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/johanforsgren/lgtmfaster/internal/logger"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/core"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
+	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/location"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/pipelinesapproval"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/workitemtracking"
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
+const azureDevOpsBaseURL = "https://dev.azure.com/"
+
 type Client struct {
-	connection     *azuredevops.Connection
 	coreClient     core.Client
 	gitClient      GitClientInterface
 	buildClient    BuildClientInterface
 	approvalClient ApprovalClientInterface
 	workItemClient WorkItemClientInterface
+	locationClient location.Client
 	organization   string
 	username       string
 	userID         string
 }
 
-func NewClient(token string, organization string, username string) (*Client, error) {
-	organizationURL := fmt.Sprintf("https://dev.azure.com/%s", organization)
-	connection := azuredevops.NewPatConnection(organizationURL, token)
-
-	coreClient, err := core.NewClient(context.Background(), connection)
+// NewClient talks to the organization through httpClient, which authenticates the requests.
+func NewClient(ctx context.Context, httpClient *http.Client, organization string, username string) (*Client, error) {
+	connection := azuredevops.NewAnonymousConnection(azureDevOpsBaseURL + url.PathEscape(organization))
+	areas, err := newAreaClientFactory(ctx, connection, httpClient)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create core client: %w", err)
-	}
-
-	gitClient, err := git.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create git client: %w", err)
-	}
-
-	buildClient, err := build.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create build client: %w", err)
-	}
-
-	approvalClient, err := pipelinesapproval.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create pipelines approval client: %w", err)
-	}
-
-	workItemClient, err := workitemtracking.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create work item tracking client: %w", err)
+		return nil, err
 	}
 
 	client := &Client{
-		connection:     connection,
-		coreClient:     coreClient,
-		gitClient:      gitClient,
-		buildClient:    buildClient,
-		approvalClient: approvalClient,
-		workItemClient: workItemClient,
+		coreClient:     &core.ClientImpl{Client: areas.client(core.ResourceAreaId)},
+		gitClient:      &git.ClientImpl{Client: areas.client(git.ResourceAreaId)},
+		buildClient:    &build.ClientImpl{Client: areas.client(build.ResourceAreaId)},
+		approvalClient: &pipelinesapproval.ClientImpl{Client: areas.client(pipelinesapproval.ResourceAreaId)},
+		workItemClient: &workitemtracking.ClientImpl{Client: areas.client(workitemtracking.ResourceAreaId)},
+		locationClient: &location.ClientImpl{Client: *areas.organizationClient()},
 		organization:   organization,
 		username:       username,
 	}
 
-	userID, err := client.getAuthenticatedUserID(context.Background())
-	if err != nil {
-		logger.Log("AzureDevOps: Warning - Could not determine user ID during initialization: %v", err)
-		logger.Log("AzureDevOps: User ID will be resolved when needed for review submission")
-	} else {
-		client.userID = userID
-		logger.Log("AzureDevOps: Authenticated user ID: %s (username: %s)", userID, username)
+	if _, err := client.GetAuthenticatedUserID(ctx); err != nil {
+		logger.Log("AzureDevOps: Could not determine user ID during initialization, resolving it when needed: %v", err)
 	}
-
 	return client, nil
+}
+
+// areaClientFactory builds the SDK's per-area clients around the authenticating HTTP client. The
+// SDK's own constructors make their HTTP client internally and fix the Authorization header when
+// the client is created, which cannot follow an OAuth token that is renewed every hour.
+type areaClientFactory struct {
+	connection *azuredevops.Connection
+	httpClient *http.Client
+	locations  map[uuid.UUID]string
+}
+
+func newAreaClientFactory(ctx context.Context, connection *azuredevops.Connection, httpClient *http.Client) (*areaClientFactory, error) {
+	factory := &areaClientFactory{connection: connection, httpClient: httpClient, locations: map[uuid.UUID]string{}}
+	areas, err := factory.organizationClient().GetResourceAreas(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read Azure DevOps resource areas: %w", err)
+	}
+	if areas != nil {
+		for _, area := range *areas {
+			if area.Id != nil && area.LocationUrl != nil {
+				factory.locations[*area.Id] = *area.LocationUrl
+			}
+		}
+	}
+	return factory, nil
+}
+
+// client serves the area from its own location, or from the organization URL like the SDK does
+// for servers that do not list their areas.
+func (f *areaClientFactory) client(areaID uuid.UUID) azuredevops.Client {
+	locationURL, ok := f.locations[areaID]
+	if !ok {
+		locationURL = f.connection.BaseUrl
+	}
+	return *azuredevops.NewClientWithOptions(f.connection, locationURL, azuredevops.WithHTTPClient(f.httpClient))
+}
+
+func (f *areaClientFactory) organizationClient() *azuredevops.Client {
+	return azuredevops.NewClientWithOptions(f.connection, f.connection.BaseUrl, azuredevops.WithHTTPClient(f.httpClient))
 }
 
 func (c *Client) ValidateCredentials(ctx context.Context) error {
@@ -108,72 +126,16 @@ func (c *Client) GetAuthenticatedUserID(ctx context.Context) (string, error) {
 	return c.userID, nil
 }
 
+// getAuthenticatedUserID reads the signed-in user's identity ID from the connection data.
 func (c *Client) getAuthenticatedUserID(ctx context.Context) (string, error) {
-	projects, err := c.coreClient.GetProjects(ctx, core.GetProjectsArgs{
-		Top: intPtr(10),
-	})
+	data, err := c.locationClient.GetConnectionData(ctx, location.GetConnectionDataArgs{})
 	if err != nil {
-		return "", fmt.Errorf("failed to get projects: %w", err)
+		return "", fmt.Errorf("failed to read connection data: %w", err)
 	}
-
-	if projects == nil || len(projects.Value) == 0 {
-		return "", fmt.Errorf("no projects found to determine user identity")
+	if data == nil || data.AuthenticatedUser == nil || data.AuthenticatedUser.Id == nil {
+		return "", fmt.Errorf("connection data has no authenticated user")
 	}
-
-	statuses := []git.PullRequestStatus{
-		git.PullRequestStatusValues.Active,
-		git.PullRequestStatusValues.Completed,
-		git.PullRequestStatusValues.Abandoned,
-	}
-
-	for _, project := range projects.Value {
-		projectIDStr := project.Id.String()
-
-		repos, err := c.gitClient.GetRepositories(ctx, git.GetRepositoriesArgs{
-			Project: &projectIDStr,
-		})
-		if err != nil || repos == nil || len(*repos) == 0 {
-			continue
-		}
-
-		for _, repo := range *repos {
-			repoIDStr := repo.Id.String()
-
-			for _, status := range statuses {
-				prs, err := c.gitClient.GetPullRequests(ctx, git.GetPullRequestsArgs{
-					RepositoryId: &repoIDStr,
-					Project:      &projectIDStr,
-					SearchCriteria: &git.GitPullRequestSearchCriteria{
-						Status: &status,
-					},
-					Top: intPtr(100),
-				})
-				if err != nil || prs == nil {
-					continue
-				}
-
-				for _, pr := range *prs {
-					if pr.CreatedBy != nil && pr.CreatedBy.Id != nil {
-						if c.matchesUsername(pr.CreatedBy.DisplayName, pr.CreatedBy.UniqueName) {
-							logger.Log("AzureDevOps: Found user ID %s from PR creator in %s/%s", *pr.CreatedBy.Id, *project.Name, *repo.Name)
-							return *pr.CreatedBy.Id, nil
-						}
-					}
-
-					if pr.Reviewers != nil {
-						for _, reviewer := range *pr.Reviewers {
-							if reviewer.Id != nil && c.matchesUsername(reviewer.DisplayName, reviewer.UniqueName) {
-								logger.Log("AzureDevOps: Found user ID %s from PR reviewer in %s/%s", *reviewer.Id, *project.Name, *repo.Name)
-								return *reviewer.Id, nil
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	return "", fmt.Errorf("unable to determine user ID from Azure DevOps - searched all projects/repos but found no PRs created by or reviewed by user %s", c.username)
+	return data.AuthenticatedUser.Id.String(), nil
 }
 
 func (c *Client) ListProjects(ctx context.Context) (*[]core.TeamProjectReference, error) {
@@ -488,7 +450,6 @@ func (c *Client) UpdatePullRequestDescription(ctx context.Context, projectID str
 		Project:                &projectID,
 		GitPullRequestToUpdate: &updateRequest,
 	})
-
 	if err != nil {
 		return fmt.Errorf("failed to update pull request description: %w", err)
 	}
@@ -535,7 +496,6 @@ func (c *Client) CompletePullRequest(ctx context.Context, projectID string, repo
 		Project:                &projectID,
 		GitPullRequestToUpdate: &updateRequest,
 	})
-
 	if err != nil {
 		return fmt.Errorf("failed to complete pull request: %w", err)
 	}
@@ -545,26 +505,4 @@ func (c *Client) CompletePullRequest(ctx context.Context, projectID string, repo
 
 func intPtr(i int) *int {
 	return &i
-}
-
-func (c *Client) matchesUsername(displayName, uniqueName *string) bool {
-	username := strings.ToLower(c.username)
-
-	if displayName != nil {
-		if strings.EqualFold(*displayName, c.username) {
-			return true
-		}
-	}
-
-	if uniqueName != nil {
-		un := strings.ToLower(*uniqueName)
-		if un == username {
-			return true
-		}
-		if strings.HasPrefix(un, username+"@") {
-			return true
-		}
-	}
-
-	return false
 }

@@ -102,7 +102,7 @@ func TestTopBarView_KeepsHeightWithShortSections(t *testing.T) {
 func TestTopBarView_HeadedSections(t *testing.T) {
 	m := NewTopBar()
 	m.SetWidth(wideTerminal)
-	m.SetPATCounts(1, 2)
+	m.SetAccountCounts(1, 2)
 
 	view := m.View()
 
@@ -132,7 +132,7 @@ func TestBuildAccountsSection_MarksSelectedAndSummarisesOverflow(t *testing.T) {
 	m := NewTopBar()
 	accounts := make([]Account, topBarSectionRows+2)
 	for i := range accounts {
-		accounts[i] = Account{Name: fmt.Sprintf("pat-%d", i), Selected: i == 0}
+		accounts[i] = Account{Name: fmt.Sprintf("account-%d", i), Selected: i == 0, Healthy: true}
 	}
 	m.SetAccounts(accounts)
 
@@ -141,14 +141,26 @@ func TestBuildAccountsSection_MarksSelectedAndSummarisesOverflow(t *testing.T) {
 	if len(lines) != topBarSectionRows {
 		t.Fatalf("expected %d lines, got %d", topBarSectionRows, len(lines))
 	}
-	if !strings.Contains(lines[0], accountActiveMarker+"pat-0") {
+	if !strings.Contains(lines[0], accountActiveMarker+"account-0") {
 		t.Errorf("expected the selected account to be marked active, got %q", lines[0])
 	}
-	if !strings.Contains(lines[1], accountPassiveMarker+"pat-1") {
+	if !strings.Contains(lines[1], accountPassiveMarker+"account-1") {
 		t.Errorf("expected an unselected account to be marked passive, got %q", lines[1])
 	}
 	if !strings.Contains(lines[len(lines)-1], "+3 more") {
 		t.Errorf("expected an overflow summary, got %q", lines[len(lines)-1])
+	}
+}
+
+func TestRenderAccount_FlagsAccountsThatNeedToSignInAgain(t *testing.T) {
+	healthy := renderAccount(Account{Name: "work", Selected: true, Status: "Connected", Healthy: true})
+	broken := renderAccount(Account{Name: "client", Selected: true, Status: "Sign-in required"})
+
+	if strings.Contains(healthy, "Connected") {
+		t.Errorf("expected a healthy account without a status note, got %q", healthy)
+	}
+	if !strings.Contains(broken, "Sign-in required") {
+		t.Errorf("expected the account that must sign in again flagged, got %q", broken)
 	}
 }
 
@@ -188,7 +200,7 @@ func TestTopBarView_ShowsAutoRefreshInRefreshingViews(t *testing.T) {
 		t.Error("expected auto-refresh in the PR list context")
 	}
 
-	m.SetView(ViewNamePATs)
+	m.SetView(ViewNameAccounts)
 	if strings.Contains(m.View(), "Auto-refresh") {
 		t.Error("expected no auto-refresh line in the PATs view")
 	}

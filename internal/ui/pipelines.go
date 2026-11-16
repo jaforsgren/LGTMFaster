@@ -12,20 +12,20 @@ import (
 	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
 )
 
-var errNoPipelineProviders = errors.New("no selected PAT supports pipelines (Azure DevOps only)")
+var errNoPipelineProviders = errors.New("no active account supports pipelines (Azure DevOps only)")
 
 // PipelinesLoadedMsg is background when an auto-refresh loaded it, which reports nothing unless
 // it failed.
 type PipelinesLoadedMsg struct {
-	pipelines      []domain.Pipeline
-	failedPATCount int
-	background     bool
+	pipelines          []domain.Pipeline
+	failedAccountCount int
+	background         bool
 }
 
 type PipelineRunsLoadedMsg struct {
-	pipeline domain.PipelineIdentifier
-	patID    string
-	runs     []domain.PipelineRun
+	pipeline  domain.PipelineIdentifier
+	accountID string
+	runs      []domain.PipelineRun
 }
 
 // PipelineRunsFailedMsg names the pipeline whose runs could not be fetched, so its in-flight
@@ -54,24 +54,18 @@ type StageApprovalSubmittedMsg struct {
 
 func (m Model) pipelineProviders() map[string]domain.Provider {
 	providers := make(map[string]domain.Provider)
-	for patID, provider := range m.providers {
+	for accountID, provider := range m.providers {
 		if _, ok := provider.(domain.PipelineProvider); ok {
-			providers[patID] = provider
-		}
-	}
-	if len(m.providers) == 0 && m.provider != nil {
-		if _, ok := m.provider.(domain.PipelineProvider); ok {
-			// Single active PAT mode has no PAT ID; getProviderForPAT falls back to m.provider for "".
-			providers[""] = m.provider
+			providers[accountID] = provider
 		}
 	}
 	return providers
 }
 
-func (m Model) getPipelineProvider(patID string) (domain.PipelineProvider, error) {
-	provider := m.getProviderForPAT(patID)
+func (m Model) getPipelineProvider(accountID string) (domain.PipelineProvider, error) {
+	provider := m.getProviderForAccount(accountID)
 	if provider == nil {
-		return nil, fmt.Errorf("no provider available for PAT %q", patID)
+		return nil, fmt.Errorf("no provider available for account %q", accountID)
 	}
 	pipelineProvider, ok := provider.(domain.PipelineProvider)
 	if !ok {
@@ -113,53 +107,54 @@ func (m Model) loadPipelines() tea.Cmd {
 
 	ctx := m.ctx
 	return func() tea.Msg {
-		pipelines, failedPATCount := collectFromPipelineProviders(providers, "LOAD_PIPELINES",
-			func(patID string, provider domain.Provider) ([]domain.Pipeline, error) {
+		pipelines, failedAccountCount := collectFromPipelineProviders(providers, "LOAD_PIPELINES",
+			func(accountID string, provider domain.Provider) ([]domain.Pipeline, error) {
 				pipelines, err := provider.(domain.PipelineProvider).ListPipelines(ctx)
 				for i := range pipelines {
-					tagPipeline(&pipelines[i], patID, provider.GetType())
+					tagPipeline(&pipelines[i], accountID, provider.GetType())
 				}
 				return pipelines, err
 			})
-		return PipelinesLoadedMsg{pipelines: pipelines, failedPATCount: failedPATCount}
+		return PipelinesLoadedMsg{pipelines: pipelines, failedAccountCount: failedAccountCount}
 	}
 }
 
 // collectFromPipelineProviders fetches from every provider concurrently and joins the results,
-// counting the PATs whose fetch failed.
+// counting the accounts whose fetch failed.
 func collectFromPipelineProviders[T any](providers map[string]domain.Provider, logOperation string,
-	fetch func(patID string, provider domain.Provider) ([]T, error)) ([]T, int) {
+	fetch func(accountID string, provider domain.Provider) ([]T, error),
+) ([]T, int) {
 	type result struct {
 		items []T
 		err   error
 	}
 
 	results := make(chan result, len(providers))
-	for patID, provider := range providers {
-		go func(patID string, provider domain.Provider) {
-			items, err := fetch(patID, provider)
+	for accountID, provider := range providers {
+		go func(accountID string, provider domain.Provider) {
+			items, err := fetch(accountID, provider)
 			if err != nil {
-				logger.LogError(logOperation, patID, err)
+				logger.LogError(logOperation, accountID, err)
 			}
 			results <- result{items: items, err: err}
-		}(patID, provider)
+		}(accountID, provider)
 	}
 
 	var items []T
-	failedPATCount := 0
+	failedAccountCount := 0
 	for range providers {
 		r := <-results
 		if r.err != nil {
-			failedPATCount++
+			failedAccountCount++
 		}
 		items = append(items, r.items...)
 	}
-	return items, failedPATCount
+	return items, failedAccountCount
 }
 
 func (m Model) loadPipelineRuns(pipeline domain.Pipeline) tea.Cmd {
 	ctx := m.ctx
-	provider, providerErr := m.getPipelineProvider(pipeline.PATID)
+	provider, providerErr := m.getPipelineProvider(pipeline.AccountID)
 	return func() tea.Msg {
 		if providerErr != nil {
 			return ErrorMsg{err: providerErr}
@@ -170,15 +165,15 @@ func (m Model) loadPipelineRuns(pipeline domain.Pipeline) tea.Cmd {
 			return PipelineRunsFailedMsg{pipelineKey: pipeline.FavoriteKey(), err: fmt.Errorf("failed to load runs for %s: %w", pipeline.Name, err)}
 		}
 		for i := range runs {
-			tagPipelineRun(&runs[i], pipeline.PATID, pipeline.ProviderType)
+			tagPipelineRun(&runs[i], pipeline.AccountID, pipeline.ProviderType)
 		}
-		return PipelineRunsLoadedMsg{pipeline: pipeline.Identifier(), patID: pipeline.PATID, runs: runs}
+		return PipelineRunsLoadedMsg{pipeline: pipeline.Identifier(), accountID: pipeline.AccountID, runs: runs}
 	}
 }
 
 func (m Model) loadPipelineRun(run domain.PipelineRun) tea.Cmd {
 	ctx := m.ctx
-	provider, providerErr := m.getPipelineProvider(run.PATID)
+	provider, providerErr := m.getPipelineProvider(run.AccountID)
 	return func() tea.Msg {
 		if providerErr != nil {
 			return ErrorMsg{err: providerErr}
@@ -193,21 +188,21 @@ func (m Model) loadPipelineRun(run domain.PipelineRun) tea.Cmd {
 			return ErrorMsg{err: fmt.Errorf("failed to load stages for run %s: %w", run.Number, err)}
 		}
 
-		tagPipelineRun(refreshed, run.PATID, run.ProviderType)
+		tagPipelineRun(refreshed, run.AccountID, run.ProviderType)
 		return PipelineRunLoadedMsg{run: *refreshed, stages: stages}
 	}
 }
 
-func tagPipeline(pipeline *domain.Pipeline, patID string, providerType domain.ProviderType) {
-	pipeline.PATID = patID
+func tagPipeline(pipeline *domain.Pipeline, accountID string, providerType domain.ProviderType) {
+	pipeline.AccountID = accountID
 	pipeline.ProviderType = providerType
 	if pipeline.LatestRun != nil {
-		tagPipelineRun(pipeline.LatestRun, patID, providerType)
+		tagPipelineRun(pipeline.LatestRun, accountID, providerType)
 	}
 }
 
-func tagPipelineRun(run *domain.PipelineRun, patID string, providerType domain.ProviderType) {
-	run.PATID = patID
+func tagPipelineRun(run *domain.PipelineRun, accountID string, providerType domain.ProviderType) {
+	run.AccountID = accountID
 	run.ProviderType = providerType
 }
 
@@ -348,12 +343,12 @@ func (m Model) handlePipelinesLoaded(msg PipelinesLoadedMsg) (Model, tea.Cmd) {
 	m.pipelineListView.SetPipelines(msg.pipelines)
 	m.topBar.SetPipelineCount(m.pipelineListView.PipelineCount())
 	m.topBar.SetLastRefresh(time.Now())
-	if msg.background && msg.failedPATCount == 0 {
+	if msg.background && msg.failedAccountCount == 0 {
 		return m, m.loadPipelinePreview()
 	}
 
-	if msg.failedPATCount > 0 {
-		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d pipelines (%d PAT(s) failed)", len(msg.pipelines), msg.failedPATCount), true)
+	if msg.failedAccountCount > 0 {
+		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d pipelines (%d account(s) failed)", len(msg.pipelines), msg.failedAccountCount), true)
 	} else {
 		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d pipelines", len(msg.pipelines)), false)
 	}
@@ -362,10 +357,10 @@ func (m Model) handlePipelinesLoaded(msg PipelinesLoadedMsg) (Model, tea.Cmd) {
 }
 
 func (m Model) handlePipelineRunsLoaded(msg PipelineRunsLoadedMsg) (Model, tea.Cmd) {
-	m.pipelineListView.SetPreviewRuns(domain.PipelineFavoriteKey(msg.patID, msg.pipeline.Project, msg.pipeline.PipelineID), msg.runs)
+	m.pipelineListView.SetPreviewRuns(domain.PipelineFavoriteKey(msg.accountID, msg.pipeline.Project, msg.pipeline.PipelineID), msg.runs)
 
 	current := m.pipelineRunsView.GetPipeline()
-	if current == nil || current.Identifier() != msg.pipeline || current.PATID != msg.patID {
+	if current == nil || current.Identifier() != msg.pipeline || current.AccountID != msg.accountID {
 		return m, nil
 	}
 	m.pipelineRunsView.SetRuns(msg.runs)
@@ -383,7 +378,7 @@ func (m Model) handlePipelineRunLoaded(msg PipelineRunLoadedMsg) (Model, tea.Cmd
 	m.pipelineRunsView.SetPreviewStages(msg.run.FavoriteKey(), msg.stages)
 
 	current := m.pipelineRunView.GetRun()
-	if current == nil || current.Identifier() != msg.run.Identifier() || current.PATID != msg.run.PATID {
+	if current == nil || current.Identifier() != msg.run.Identifier() || current.AccountID != msg.run.AccountID {
 		return m, nil
 	}
 	m.pipelineRunView.SetRun(msg.run)
@@ -489,7 +484,7 @@ func (m Model) submitStageApproval() tea.Cmd {
 		}
 	}
 
-	provider, err := m.getPipelineProvider(run.PATID)
+	provider, err := m.getPipelineProvider(run.AccountID)
 	if err != nil {
 		return func() tea.Msg {
 			return ErrorMsg{err: err}

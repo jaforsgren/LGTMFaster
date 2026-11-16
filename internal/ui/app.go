@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
@@ -15,8 +16,7 @@ import (
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
 	"github.com/johanforsgren/lgtmfaster/internal/git"
 	"github.com/johanforsgren/lgtmfaster/internal/logger"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/azuredevops"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/github"
+	"github.com/johanforsgren/lgtmfaster/internal/signin"
 	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
 	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
 )
@@ -24,7 +24,7 @@ import (
 type ViewState int
 
 const (
-	ViewPATs ViewState = iota
+	ViewAccounts ViewState = iota
 	ViewPRList
 	ViewPRInspect
 	ViewPipelineList
@@ -32,19 +32,25 @@ const (
 	ViewPipelineRun
 	ViewDashboard
 	ViewPipelineLog
+	ViewLogin
 )
 
 const prCacheTTL = 30 * time.Second
+
+var (
+	errNoActiveAccount     = errors.New("no active account is connected")
+	errAccountNotConnected = errors.New("account is not connected")
+)
 
 // pendingCommentMessage says how inline comments get posted: they wait for the review.
 const pendingCommentMessage = "Comment queued (%d pending). Post with enter (comment only), a (approve) or r (request changes), then ctrl+s"
 
 type LoadingState struct {
 	IsLoading         bool
-	TotalPATs         int
-	LoadedPATs        int
+	TotalAccounts     int
+	LoadedAccounts    int
 	AccumulatedGroups []domain.PRGroup
-	FailedPATs        []string
+	FailedAccounts    []string
 }
 
 type PRCache struct {
@@ -69,7 +75,8 @@ type Model struct {
 	topBar              *components.TopBarModel
 	statusBar           *components.StatusBarModel
 	commandBar          *components.CommandBarModel
-	patsView            *views.PATsViewModel
+	accountsView        *views.AccountsViewModel
+	loginView           *views.LoginViewModel
 	prListView          *views.PRListViewModel
 	prInspect           *views.PRInspectViewModel
 	reviewView          *views.ReviewViewModel
@@ -102,25 +109,38 @@ type Model struct {
 	// pipelineRunOrigin is the view the open run was entered from, which going back returns to.
 	pipelineRunOrigin ViewState
 	repository        domain.Repository
-	provider          domain.Provider
-	providers         map[string]domain.Provider
-	primaryProvider   domain.Provider
-	primaryPATID      string
-	ctx               context.Context
-	commandRegistry   *CommandRegistry
-	isInitialStartup  bool
-	loadingState      LoadingState
-	spinner           spinner.Model
-	prCache           *PRCache
-	editorTempFile    string
-	editorSource      EditorSource
+	authenticator     signin.Authenticator
+	providerFactory   providerFactory
+	accounts          []domain.Account
+	// connections are the signed-in accounts' sessions and providers, active or not; providers
+	// are those of the active ones. Both maps are replaced rather than changed in place, since
+	// commands still running read the previous ones.
+	connections        map[string]*accountConnection
+	accountStatuses    map[string]domain.AccountStatus
+	pendingConnections int
+	providers          map[string]domain.Provider
+	primaryAccountID   string
+	login              *loginAttempt
+	loginGeneration    int
+	// loginOrigin is the view the login screen was opened from, which leaving it returns to.
+	loginOrigin ViewState
+	// openPRsWhenReady opens the dashboard once a new sign-in's accounts have connected.
+	openPRsWhenReady bool
+	ctx              context.Context
+	commandRegistry  *CommandRegistry
+	isInitialStartup bool
+	loadingState     LoadingState
+	spinner          spinner.Model
+	prCache          *PRCache
+	editorTempFile   string
+	editorSource     EditorSource
 	// resume is the stored session still waiting for its PRs or pipelines to load.
 	resume *domain.Session
 	// lastSession is the session saved when the app last quit, which :session resumes.
 	lastSession *domain.Session
 }
 
-func NewModel(repository domain.Repository) Model {
+func NewModel(repository domain.Repository, authenticator signin.Authenticator) Model {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
 	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("#7C3AED"))
@@ -133,12 +153,13 @@ func NewModel(repository domain.Repository) Model {
 	}
 
 	m := Model{
-		state:               ViewPATs,
+		state:               ViewAccounts,
 		topBar:              components.NewTopBar(),
 		topBarHidden:        topBarHidden,
 		statusBar:           components.NewStatusBar(),
 		commandBar:          components.NewCommandBar(),
-		patsView:            views.NewPATsView(),
+		accountsView:        views.NewAccountsView(),
+		loginView:           views.NewLoginView(),
 		prListView:          prListView,
 		prInspect:           views.NewPRInspectView(),
 		reviewView:          views.NewReviewView(),
@@ -162,6 +183,10 @@ func NewModel(repository domain.Repository) Model {
 		workItemPickerView:  views.NewWorkItemPickerView(),
 		dashboardView:       views.NewDashboardView(),
 		repository:          repository,
+		authenticator:       authenticator,
+		providerFactory:     newDefaultProviderFactory(),
+		connections:         make(map[string]*accountConnection),
+		accountStatuses:     make(map[string]domain.AccountStatus),
 		providers:           make(map[string]domain.Provider),
 		ctx:                 context.Background(),
 		commandRegistry:     NewCommandRegistry(),
@@ -172,7 +197,7 @@ func NewModel(repository domain.Repository) Model {
 }
 
 func (m Model) Init() tea.Cmd {
-	return m.loadPATs()
+	return m.loadAccounts()
 }
 
 func (m Model) isInInputMode() bool {
@@ -221,7 +246,10 @@ func (m Model) isInInputMode() bool {
 	if m.isFiltering() {
 		return true
 	}
-	if m.state == ViewPATs && (m.patsView.Mode == views.PATModeAdd || m.patsView.Mode == views.PATModeEdit) {
+	if m.state == ViewAccounts && m.accountsView.IsConfirmingDisconnect() {
+		return true
+	}
+	if m.state == ViewLogin && m.loginView.IsTypingOrganization() {
 		return true
 	}
 	return false
@@ -230,6 +258,8 @@ func (m Model) isInInputMode() bool {
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
+
+	m = m.syncSessionStatuses()
 
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
@@ -470,16 +500,24 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				}
 			}
 
-			if m.state == ViewPATs && (m.patsView.Mode == views.PATModeAdd || m.patsView.Mode == views.PATModeEdit) {
+			if m.state == ViewAccounts && m.accountsView.IsConfirmingDisconnect() {
 				switch key {
-				case "enter":
-					return m.handlePATEnter()
-				case "esc":
-					m.patsView.ExitEditMode()
-					return m, nil
+				case keyConfirm:
+					return m.confirmDisconnect()
+				case keyDecline, keyEsc:
+					m.accountsView.CancelDisconnect()
+				}
+				return m, nil
+			}
+
+			if m.state == ViewLogin && m.loginView.IsTypingOrganization() {
+				switch key {
+				case keyEnter:
+					return m.confirmOrganizations()
+				case keyEsc:
+					return m.cancelLoginStep()
 				default:
-					cmd = m.patsView.Update(msg)
-					return m, cmd
+					return m, m.loginView.UpdateOrganizationInput(msg)
 				}
 			}
 
@@ -503,60 +541,20 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return newModel, cmd
 		}
 
-	case PATsLoadedMsg:
-		m.patsView.SetPATs(msg.pats)
-		m.providers = make(map[string]domain.Provider)
-		m.primaryProvider = nil
-		m.primaryPATID = ""
-		m.provider = nil
+	case AccountsLoadedMsg:
+		return m.handleAccountsLoaded(msg)
 
-		selectedCount := 0
-		if len(msg.pats) > 0 {
-			for _, pat := range msg.pats {
-				if pat.IsActive && m.provider == nil {
-					provider, err := m.createProvider(pat)
-					if err != nil {
-						m.statusBar.SetMessage(fmt.Sprintf("Failed to create provider: %v", err), true)
-					} else {
-						m.provider = provider
-					}
-				}
+	case AccountConnectedMsg:
+		return m.handleAccountConnected(msg)
 
-				if pat.IsSelected {
-					selectedCount++
-					provider, err := m.createProvider(pat)
-					if err != nil {
-						logger.LogError("CREATE_PROVIDER", pat.Name, err)
-						continue
-					}
-					m.providers[pat.ID] = provider
+	case LoginStartedMsg:
+		return m.handleLoginStarted(msg)
 
-					if pat.IsPrimary {
-						m.primaryProvider = provider
-						m.primaryPATID = pat.ID
-						m.topBar.SetActivePAT(pat.Name, string(pat.Provider))
-					}
-				}
-			}
-		}
+	case LoginCompletedMsg:
+		return m.handleLoginCompleted(msg)
 
-		m.topBar.SetPATCounts(selectedCount, len(msg.pats))
-		m.topBar.SetAccounts(topBarAccounts(msg.pats))
-
-		if selectedCount > 0 && m.isInitialStartup {
-			m.isInitialStartup = false
-			m.state = ViewDashboard
-			m.topBar.SetView(components.ViewNameDashboard)
-			m.updateShortcuts()
-			logger.Log("UI: Starting on the dashboard with %d selected PAT(s)", selectedCount)
-			runs := m.watchDashboardRuns()
-			return m, tea.Batch(m.loadPRsStreaming(), runs)
-		}
-
-		m.isInitialStartup = false
-		m.topBar.SetView(components.ViewNamePATs)
-		m.updateShortcuts()
-		return m, nil
+	case OrganizationsLoadedMsg:
+		return m.handleOrganizationsLoaded(msg)
 
 	case spinner.TickMsg:
 		if m.loadingState.IsLoading {
@@ -569,14 +567,14 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case PRLoadingStartedMsg:
 		m.loadingState = LoadingState{
 			IsLoading:         true,
-			TotalPATs:         msg.TotalPATs,
-			LoadedPATs:        0,
+			TotalAccounts:     msg.TotalAccounts,
+			LoadedAccounts:    0,
 			AccumulatedGroups: []domain.PRGroup{},
-			FailedPATs:        []string{},
+			FailedAccounts:    []string{},
 		}
 		m, _ = m.showPRResults()
-		m.statusBar.SetMessage(fmt.Sprintf("%s Loading PRs (0/%d PATs)...",
-			m.spinner.View(), msg.TotalPATs), false)
+		m.statusBar.SetMessage(fmt.Sprintf("%s Loading PRs (0/%d accounts)...",
+			m.spinner.View(), msg.TotalAccounts), false)
 		return m, m.spinner.Tick
 
 	case PRGroupLoadedMsg:
@@ -584,12 +582,12 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
-		m.loadingState.LoadedPATs++
+		m.loadingState.LoadedAccounts++
 
 		if msg.LoadError != nil {
-			logger.LogError("LOAD_PRS_STREAMING", msg.Group.PATName, msg.LoadError)
-			m.loadingState.FailedPATs = append(m.loadingState.FailedPATs, msg.Group.PATName)
-		} else if len(msg.Group.PRs) > 0 || msg.Group.PATID != "" {
+			logger.LogError("LOAD_PRS_STREAMING", msg.Group.AccountName, msg.LoadError)
+			m.loadingState.FailedAccounts = append(m.loadingState.FailedAccounts, msg.Group.AccountName)
+		} else if len(msg.Group.PRs) > 0 || msg.Group.AccountID != "" {
 			m.loadingState.AccumulatedGroups = append(m.loadingState.AccumulatedGroups, msg.Group)
 		}
 
@@ -597,7 +595,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.prListView.SetPRGroups(m.loadingState.AccumulatedGroups)
 		}
 		var resumeCmd, dashboardCmd tea.Cmd
-		m, resumeCmd = m.resumePRs(m.loadingState.LoadedPATs >= m.loadingState.TotalPATs)
+		m, resumeCmd = m.resumePRs(m.loadingState.LoadedAccounts >= m.loadingState.TotalAccounts)
 		m.dashboardView.SetPRs(m.prListView.AllPRs())
 		if m.state == ViewDashboard {
 			dashboardCmd = m.loadDashboardChecks()
@@ -624,9 +622,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.topBar.SetStats(totalPRs, len(repoMap))
 		m.topBar.SetPRBreakdown(authored, assigned, other)
 
-		if m.loadingState.LoadedPATs < m.loadingState.TotalPATs {
-			progress := fmt.Sprintf("%d/%d", m.loadingState.LoadedPATs, m.loadingState.TotalPATs)
-			m.statusBar.SetMessage(fmt.Sprintf("%s Loading PRs (%s PATs)... %d PRs",
+		if m.loadingState.LoadedAccounts < m.loadingState.TotalAccounts {
+			progress := fmt.Sprintf("%d/%d", m.loadingState.LoadedAccounts, m.loadingState.TotalAccounts)
+			m.statusBar.SetMessage(fmt.Sprintf("%s Loading PRs (%s accounts)... %d PRs",
 				m.spinner.View(), progress, totalPRs), false)
 			return m, tea.Batch(m.spinner.Tick, resumeCmd)
 		}
@@ -644,17 +642,17 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		var finalMsg string
-		if len(m.loadingState.FailedPATs) > 0 {
-			finalMsg = fmt.Sprintf("Loaded %d PRs (%d PAT(s) failed)", totalPRs, len(m.loadingState.FailedPATs))
+		if len(m.loadingState.FailedAccounts) > 0 {
+			finalMsg = fmt.Sprintf("Loaded %d PRs (%d account(s) failed)", totalPRs, len(m.loadingState.FailedAccounts))
 		} else {
 			finalMsg = fmt.Sprintf("Loaded %d pull requests", totalPRs)
 		}
-		m.statusBar.SetMessage(finalMsg, len(m.loadingState.FailedPATs) > 0)
+		m.statusBar.SetMessage(finalMsg, len(m.loadingState.FailedAccounts) > 0)
 		return m, tea.Batch(clearStatusAfterDelay(4*time.Second), resumeCmd)
 
 	case PRsLoadedMsg:
-		if msg.background && msg.failedPATCount > 0 {
-			m.statusBar.SetMessage(fmt.Sprintf("Auto-refresh failed to load PRs for %d PAT(s)", msg.failedPATCount), true)
+		if msg.background && msg.failedAccountCount > 0 {
+			m.statusBar.SetMessage(fmt.Sprintf("Auto-refresh failed to load PRs for %d account(s)", msg.failedAccountCount), true)
 			return m, clearStatusAfterDelay(4 * time.Second)
 		}
 		if msg.groups != nil && len(msg.groups) > 0 {
@@ -905,10 +903,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	switch m.state {
-	case ViewPATs:
-		cmd = m.patsView.Update(msg)
-	case ViewPRInspect:
+	if m.state == ViewPRInspect {
 		cmd = m.prInspect.Update(msg)
 	}
 
@@ -945,131 +940,11 @@ func (m Model) handleCommand() (tea.Model, tea.Cmd) {
 	return m.commandRegistry.ExecuteCommand(m, cmdName, args)
 }
 
-func (m Model) handleEnter() (tea.Model, tea.Cmd) {
-	switch m.state {
-	case ViewPATs:
-		return m.handlePATEnter()
-	case ViewPRList:
-		pr := m.prListView.GetSelectedPR()
-		if pr != nil {
-			m.state = ViewPRInspect
-			m.topBar.SetContext(pr.Repository.FullName, fmt.Sprintf("%d", pr.Number))
-			m.topBar.SetView(components.ViewNamePRInspect)
-			m.updateShortcuts()
-			return m, tea.Batch(
-				m.loadPRDetail(*pr),
-				m.loadDiff(*pr),
-				m.loadComments(*pr),
-			)
-		}
-	}
-	return m, nil
-}
-
-func (m Model) handlePATSpaceToggle() (tea.Model, tea.Cmd) {
-	if m.patsView.Mode != views.PATModeList {
-		return m, nil
-	}
-
-	pat := m.patsView.GetSelectedPAT()
-	if pat == nil {
-		return m, nil
-	}
-
-	if err := m.repository.TogglePATSelection(pat.ID); err != nil {
-		return m, func() tea.Msg {
-			return ErrorMsg{err: err}
-		}
-	}
-
-	return m, m.loadPATs()
-}
-
-func (m Model) handlePATEnter() (tea.Model, tea.Cmd) {
-	if m.patsView.Mode == views.PATModeAdd {
-		newPAT := m.patsView.GetPATData()
-		newPAT.ID = uuid.New().String()
-
-		if err := m.repository.SavePAT(newPAT); err != nil {
-			return m, func() tea.Msg {
-				return ErrorMsg{err: err}
-			}
-		}
-
-		m.patsView.ExitEditMode()
-		m.statusBar.SetMessage("PAT added successfully", false)
-		return m, m.loadPATs()
-	}
-
-	if m.patsView.Mode == views.PATModeEdit {
-		updatedPAT := m.patsView.GetPATData()
-
-		if err := m.repository.SavePAT(updatedPAT); err != nil {
-			return m, func() tea.Msg {
-				return ErrorMsg{err: err}
-			}
-		}
-
-		m.patsView.ExitEditMode()
-		m.topBar.SetActivePAT(updatedPAT.Name, string(updatedPAT.Provider))
-		m.statusBar.SetMessage("PAT updated successfully", false)
-		return m, m.loadPATs()
-	}
-
-	if m.patsView.Mode == views.PATModeList {
-		if len(m.providers) > 0 {
-			return m, m.loadPRsWithCache()
-		}
-
-		pat := m.patsView.GetSelectedPAT()
-		if pat != nil {
-			if err := m.repository.SetActivePAT(pat.ID); err != nil {
-				return m, func() tea.Msg {
-					return ErrorMsg{err: err}
-				}
-			}
-			provider, err := m.createProvider(*pat)
-			if err != nil {
-				return m, func() tea.Msg {
-					return ErrorMsg{err: err}
-				}
-			}
-			m.provider = provider
-			m.topBar.SetActivePAT(pat.Name, string(pat.Provider))
-			m.statusBar.SetMessage(fmt.Sprintf("Activated PAT: %s", pat.Name), false)
-			return m, m.loadPATs()
-		}
-	}
-
-	return m, nil
-}
-
-func (m Model) handleDeletePAT() (tea.Model, tea.Cmd) {
-	pat := m.patsView.GetSelectedPAT()
-	if pat == nil {
-		return m, nil
-	}
-
-	if err := m.repository.DeletePAT(pat.ID); err != nil {
-		return m, func() tea.Msg {
-			return ErrorMsg{err: err}
-		}
-	}
-
-	return m, m.loadPATs()
-}
-
 func (m Model) navigateBack() (tea.Model, tea.Cmd) {
 	switch m.state {
 	case ViewPRList:
-		logger.Log("UI: Navigating back from PR List to PATs")
-		m.state = ViewPATs
-		m.topBar.SetContext("", "")
-		m.topBar.SetStats(0, 0)
-		m.topBar.SetPRBreakdown(0, 0, 0)
-		m.topBar.SetView(components.ViewNamePATs)
-		m.updateShortcuts()
-		return m, nil
+		logger.Log("UI: Navigating back from PR List to Accounts")
+		return m.openAccounts(), m.loadAccounts()
 	case ViewPRInspect:
 		if stepped, ok := m.stepBackInPRInspect(); ok {
 			return stepped, nil
@@ -1129,10 +1004,10 @@ func (m Model) submitReview() tea.Cmd {
 	review.Comments = append(review.Comments, pendingComments...)
 
 	var authenticatedUser string
-	if pr.PATID != "" {
-		pat, err := m.repository.GetPAT(pr.PATID)
-		if err == nil && pat != nil {
-			authenticatedUser = pat.Username
+	if pr.AccountID != "" {
+		account, err := m.repository.GetAccount(pr.AccountID)
+		if err == nil && account != nil {
+			authenticatedUser = account.Username
 		}
 	}
 
@@ -1146,8 +1021,8 @@ func (m Model) submitReview() tea.Cmd {
 
 	commentCount := len(review.Comments)
 	inlineCount := len(pendingComments)
-	logger.Log("UI: Submitting review for %s using provider %s (PATID: %s, Action: %s, Comments: %d, Inline: %d)",
-		review.PRIdentifier, pr.ProviderType, pr.PATID, review.Action, commentCount, inlineCount)
+	logger.Log("UI: Submitting review for %s using provider %s (AccountID: %s, Action: %s, Comments: %d, Inline: %d)",
+		review.PRIdentifier, pr.ProviderType, pr.AccountID, review.Action, commentCount, inlineCount)
 
 	return func() tea.Msg {
 		if err := provider.SubmitReview(m.ctx, review); err != nil {
@@ -1286,113 +1161,61 @@ func (m *Model) openSettingsEditor() tea.Cmd {
 	})
 }
 
-func (m Model) createProvider(pat domain.PAT) (domain.Provider, error) {
-	switch pat.Provider {
-	case domain.ProviderGitHub:
-		return github.NewProvider(pat.Token, pat.Username), nil
-	case domain.ProviderAzureDevOps:
-		provider, err := azuredevops.NewProvider(pat.Token, pat.Organization, pat.Username)
-		if err != nil {
-			return nil, fmt.Errorf("failed to create Azure DevOps provider: %w", err)
-		}
-		return provider, nil
-	default:
-		return nil, fmt.Errorf("unsupported provider type: %s", pat.Provider)
-	}
-}
-
-func (m Model) loadPATs() tea.Cmd {
-	return func() tea.Msg {
-		pats, err := m.repository.ListPATs()
-		if err != nil {
-			return ErrorMsg{err: err}
-		}
-		return PATsLoadedMsg{pats: pats}
-	}
-}
-
 func (m Model) loadPRs() tea.Cmd {
-	if len(m.providers) == 0 && m.provider == nil {
+	if len(m.providers) == 0 {
 		return func() tea.Msg {
-			return ErrorMsg{err: fmt.Errorf("no PATs selected")}
+			return ErrorMsg{err: errNoActiveAccount}
 		}
 	}
 
 	return func() tea.Msg {
-		if len(m.providers) == 0 && m.provider != nil {
-			pat, err := m.repository.GetActivePAT()
-			if err != nil {
-				return ErrorMsg{err: err}
-			}
-
-			prs, err := m.provider.ListPullRequests(m.ctx, pat.Username)
-			if err != nil {
-				return ErrorMsg{err: err}
-			}
-			return PRsLoadedMsg{prs: prs, groups: nil}
-		}
-
-		selectedPATs, err := m.repository.GetSelectedPATs()
+		selectedAccounts, err := m.repository.GetSelectedAccounts()
 		if err != nil {
 			return ErrorMsg{err: err}
 		}
 
 		type prResult struct {
-			prs []domain.PullRequest
-			pat domain.PAT
-			err error
+			prs     []domain.PullRequest
+			account domain.Account
+			err     error
 		}
 
-		results := make(chan prResult, len(selectedPATs))
+		results := make(chan prResult, len(selectedAccounts))
 
-		for _, pat := range selectedPATs {
-			go func(p domain.PAT) {
-				provider := m.providers[p.ID]
+		for _, account := range selectedAccounts {
+			go func(account domain.Account) {
+				provider := m.providers[account.ID]
 				if provider == nil {
-					results <- prResult{prs: nil, pat: p, err: fmt.Errorf("provider not found for PAT %s", p.Name)}
+					results <- prResult{account: account, err: fmt.Errorf("%w: %s", errAccountNotConnected, account.Name)}
 					return
 				}
-				prs, err := provider.ListPullRequests(m.ctx, p.Username)
-				results <- prResult{prs: prs, pat: p, err: err}
-			}(pat)
+				prs, err := provider.ListPullRequests(m.ctx, account.Username)
+				results <- prResult{prs: prs, account: account, err: err}
+			}(account)
 		}
 
 		var allGroups []domain.PRGroup
 		var allPRs []domain.PullRequest
-		failedPATCount := 0
+		failedAccountCount := 0
 
-		for i := 0; i < len(selectedPATs); i++ {
+		for i := 0; i < len(selectedAccounts); i++ {
 			result := <-results
 			if result.err != nil {
-				logger.LogError("LOAD_PRS", result.pat.Name, result.err)
-				failedPATCount++
+				logger.LogError("LOAD_PRS", result.account.Name, result.err)
+				failedAccountCount++
 				continue
 			}
 
-			// Tag each PR with its provider and PAT ID
-			taggedPRs := make([]domain.PullRequest, len(result.prs))
-			for j, pr := range result.prs {
-				pr.ProviderType = result.pat.Provider
-				pr.PATID = result.pat.ID
-				taggedPRs[j] = pr
-			}
-
-			allGroups = append(allGroups, domain.PRGroup{
-				PATName:   result.pat.Name,
-				PATID:     result.pat.ID,
-				Provider:  result.pat.Provider,
-				Username:  result.pat.Username,
-				IsPrimary: result.pat.IsPrimary,
-				PRs:       taggedPRs,
-			})
+			taggedPRs := tagPullRequests(result.prs, result.account)
+			allGroups = append(allGroups, prGroup(result.account, taggedPRs))
 			allPRs = append(allPRs, taggedPRs...)
 		}
 
-		return PRsLoadedMsg{prs: allPRs, groups: allGroups, failedPATCount: failedPATCount}
+		return PRsLoadedMsg{prs: allPRs, groups: allGroups, failedAccountCount: failedAccountCount}
 	}
 }
 
-// loadPRsInBackground reloads the pull requests for an auto-refresh tick, all PATs at once so the
+// loadPRsInBackground reloads the pull requests for an auto-refresh tick, all accounts at once so the
 // list does not flicker through partial results.
 func (m Model) loadPRsInBackground() tea.Cmd {
 	load := m.loadPRs()
@@ -1406,57 +1229,52 @@ func (m Model) loadPRsInBackground() tea.Cmd {
 	}
 }
 
-func (m Model) loadPRsForPAT(pat domain.PAT) tea.Cmd {
+func (m Model) loadPRsForAccount(account domain.Account) tea.Cmd {
+	provider := m.providers[account.ID]
 	return func() tea.Msg {
-		provider := m.providers[pat.ID]
+		failed := domain.PRGroup{AccountName: account.Name, AccountID: account.ID}
 		if provider == nil {
-			return PRGroupLoadedMsg{
-				Group:     domain.PRGroup{PATName: pat.Name, PATID: pat.ID},
-				LoadError: fmt.Errorf("provider not found for PAT %s", pat.Name),
-			}
+			return PRGroupLoadedMsg{Group: failed, LoadError: fmt.Errorf("%w: %s", errAccountNotConnected, account.Name)}
 		}
 
-		prs, err := provider.ListPullRequests(m.ctx, pat.Username)
+		prs, err := provider.ListPullRequests(m.ctx, account.Username)
 		if err != nil {
-			return PRGroupLoadedMsg{
-				Group:     domain.PRGroup{PATName: pat.Name, PATID: pat.ID},
-				LoadError: err,
-			}
+			return PRGroupLoadedMsg{Group: failed, LoadError: err}
 		}
+		return PRGroupLoadedMsg{Group: prGroup(account, tagPullRequests(prs, account))}
+	}
+}
 
-		taggedPRs := make([]domain.PullRequest, len(prs))
-		for i, pr := range prs {
-			pr.ProviderType = pat.Provider
-			pr.PATID = pat.ID
-			taggedPRs[i] = pr
-		}
+// tagPullRequests records which account listed each pull request, so later calls use its provider.
+func tagPullRequests(prs []domain.PullRequest, account domain.Account) []domain.PullRequest {
+	tagged := make([]domain.PullRequest, len(prs))
+	for i, pr := range prs {
+		pr.ProviderType = account.Provider
+		pr.AccountID = account.ID
+		tagged[i] = pr
+	}
+	return tagged
+}
 
-		return PRGroupLoadedMsg{
-			Group: domain.PRGroup{
-				PATName:   pat.Name,
-				PATID:     pat.ID,
-				Provider:  pat.Provider,
-				Username:  pat.Username,
-				IsPrimary: pat.IsPrimary,
-				PRs:       taggedPRs,
-			},
-			LoadError: nil,
-		}
+func prGroup(account domain.Account, prs []domain.PullRequest) domain.PRGroup {
+	return domain.PRGroup{
+		AccountName: account.Name,
+		AccountID:   account.ID,
+		Provider:    account.Provider,
+		Username:    account.Username,
+		IsPrimary:   account.IsPrimary,
+		PRs:         prs,
 	}
 }
 
 func (m Model) loadPRsStreaming() tea.Cmd {
-	if len(m.providers) == 0 && m.provider == nil {
+	if len(m.providers) == 0 {
 		return func() tea.Msg {
-			return ErrorMsg{err: fmt.Errorf("no PATs selected")}
+			return ErrorMsg{err: errNoActiveAccount}
 		}
 	}
 
-	if len(m.providers) == 0 && m.provider != nil {
-		return m.loadPRs()
-	}
-
-	selectedPATs, err := m.repository.GetSelectedPATs()
+	selectedAccounts, err := m.repository.GetSelectedAccounts()
 	if err != nil {
 		return func() tea.Msg {
 			return ErrorMsg{err: err}
@@ -1465,13 +1283,13 @@ func (m Model) loadPRsStreaming() tea.Cmd {
 
 	cmds := []tea.Cmd{
 		func() tea.Msg {
-			return PRLoadingStartedMsg{TotalPATs: len(selectedPATs)}
+			return PRLoadingStartedMsg{TotalAccounts: len(selectedAccounts)}
 		},
 		m.spinner.Tick,
 	}
 
-	for _, pat := range selectedPATs {
-		cmds = append(cmds, m.loadPRsForPAT(pat))
+	for _, account := range selectedAccounts {
+		cmds = append(cmds, m.loadPRsForAccount(account))
 	}
 
 	return tea.Batch(cmds...)
@@ -1516,7 +1334,7 @@ func (m Model) loadPRDetail(pr domain.PullRequest) tea.Cmd {
 		}
 
 		prDetail.ProviderType = pr.ProviderType
-		prDetail.PATID = pr.PATID
+		prDetail.AccountID = pr.AccountID
 
 		return PRDetailLoadedMsg{pr: prDetail}
 	}
@@ -1529,7 +1347,7 @@ func (m Model) loadDiff(pr domain.PullRequest) tea.Cmd {
 			return ErrorMsg{err: fmt.Errorf("no provider available for PR")}
 		}
 
-		logger.Log("Loading diff for PR #%d using provider %s (PATID: %s)", pr.Number, pr.ProviderType, pr.PATID)
+		logger.Log("Loading diff for PR #%d using provider %s (AccountID: %s)", pr.Number, pr.ProviderType, pr.AccountID)
 
 		identifier := domain.PRIdentifier{
 			Provider:   provider.GetType(),
@@ -1568,24 +1386,13 @@ func (m Model) loadComments(pr domain.PullRequest) tea.Cmd {
 }
 
 func (m Model) getProviderForPR(pr domain.PullRequest) domain.Provider {
-	return m.getProviderForPAT(pr.PATID)
+	return m.getProviderForAccount(pr.AccountID)
 }
 
-func (m Model) getProviderForPAT(patID string) domain.Provider {
-	// If we have multiple providers, use the one that matches the PATID
-	if len(m.providers) > 0 && patID != "" {
-		if provider, ok := m.providers[patID]; ok {
-			return provider
-		}
-	}
-
-	// Fallback to primary provider if available
-	if m.primaryProvider != nil {
-		return m.primaryProvider
-	}
-
-	// Fallback to single provider
-	return m.provider
+// getProviderForAccount returns nil for an account that is not active and connected, rather than
+// another account's provider, which would act as the wrong user.
+func (m Model) getProviderForAccount(accountID string) domain.Provider {
+	return m.providers[accountID]
 }
 
 func (m Model) updateShortcuts() {
@@ -1600,17 +1407,13 @@ func clearStatusAfterDelay(delay time.Duration) tea.Cmd {
 	})
 }
 
-type PATsLoadedMsg struct {
-	pats []domain.PAT
-}
-
 // PRsLoadedMsg is background when an auto-refresh loaded it: it only updates the data, leaving the
-// view as it is, and is dropped when a PAT failed so its pull requests do not vanish meanwhile.
+// view as it is, and is dropped when an account failed so its pull requests do not vanish meanwhile.
 type PRsLoadedMsg struct {
-	prs            []domain.PullRequest
-	groups         []domain.PRGroup
-	failedPATCount int
-	background     bool
+	prs                []domain.PullRequest
+	groups             []domain.PRGroup
+	failedAccountCount int
+	background         bool
 }
 
 type PRDetailLoadedMsg struct {
@@ -1663,7 +1466,7 @@ type SettingsEditorFinishedMsg struct {
 }
 
 type PRLoadingStartedMsg struct {
-	TotalPATs int
+	TotalAccounts int
 }
 
 type PRGroupLoadedMsg struct {
@@ -1819,17 +1622,4 @@ func (m Model) updateLinkedRepoInfo(pr *domain.PullRequest) {
 	}
 
 	m.topBar.SetLinkedRepo(link.LocalPath, status.CurrentBranch)
-}
-
-func topBarAccounts(pats []domain.PAT) []components.Account {
-	accounts := make([]components.Account, len(pats))
-	for i, pat := range pats {
-		accounts[i] = components.Account{
-			Name:     pat.Name,
-			Provider: string(pat.Provider),
-			Selected: pat.IsSelected,
-			Primary:  pat.IsPrimary,
-		}
-	}
-	return accounts
 }

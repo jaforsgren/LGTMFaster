@@ -3,6 +3,7 @@ package azuredevops
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 	"sync"
 	"time"
@@ -29,8 +30,9 @@ type Provider struct {
 	commitMessages sync.Map
 }
 
-func NewProvider(token string, organization string, username string) (*Provider, error) {
-	client, err := NewClient(token, organization, username)
+// NewProvider uses httpClient, which authenticates the requests, for every API call.
+func NewProvider(ctx context.Context, httpClient *http.Client, organization string, username string) (*Provider, error) {
+	client, err := NewClient(ctx, httpClient, organization, username)
 	if err != nil {
 		return nil, err
 	}

@@ -15,14 +15,14 @@ type DashboardChecksLoadedMsg struct {
 }
 
 type DashboardRunsLoadedMsg struct {
-	runs           []domain.PipelineRun
-	failedPATCount int
+	runs               []domain.PipelineRun
+	failedAccountCount int
 }
 
 // openDashboard shows the dashboard over the loaded pull requests, loading them first if needed.
 func (m Model) openDashboard() (Model, tea.Cmd) {
-	if len(m.providers) == 0 && m.provider == nil {
-		m.statusBar.SetMessage("No active PAT. Please select a PAT first.", true)
+	if len(m.providers) == 0 {
+		m.statusBar.SetMessage(noActiveAccountMessage, true)
 		return m, nil
 	}
 	m.state = ViewDashboard
@@ -42,28 +42,28 @@ func (m *Model) watchDashboardRuns() tea.Cmd {
 	return tea.Batch(m.loadDashboardRuns(), m.startPipelineWatch())
 }
 
-// loadDashboardRuns fetches the active runs of every PAT that supports pipelines; without any the
+// loadDashboardRuns fetches the active runs of every account that supports pipelines; without any the
 // pane shows that there are none.
 func (m Model) loadDashboardRuns() tea.Cmd {
 	providers := m.pipelineProviders()
 	ctx := m.ctx
 	return func() tea.Msg {
-		runs, failedPATCount := collectFromPipelineProviders(providers, "LOAD_ACTIVE_PIPELINE_RUNS",
-			func(patID string, provider domain.Provider) ([]domain.PipelineRun, error) {
+		runs, failedAccountCount := collectFromPipelineProviders(providers, "LOAD_ACTIVE_PIPELINE_RUNS",
+			func(accountID string, provider domain.Provider) ([]domain.PipelineRun, error) {
 				runs, err := provider.(domain.PipelineProvider).ListActivePipelineRuns(ctx)
 				for i := range runs {
-					tagPipelineRun(&runs[i], patID, provider.GetType())
+					tagPipelineRun(&runs[i], accountID, provider.GetType())
 				}
 				return runs, err
 			})
-		return DashboardRunsLoadedMsg{runs: runs, failedPATCount: failedPATCount}
+		return DashboardRunsLoadedMsg{runs: runs, failedAccountCount: failedAccountCount}
 	}
 }
 
 func (m Model) handleDashboardRunsLoaded(msg DashboardRunsLoadedMsg) (Model, tea.Cmd) {
 	m.dashboardView.SetActiveRuns(msg.runs)
-	if msg.failedPATCount > 0 {
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to load pipeline runs for %d PAT(s)", msg.failedPATCount), true)
+	if msg.failedAccountCount > 0 {
+		m.statusBar.SetMessage(fmt.Sprintf("Failed to load pipeline runs for %d account(s)", msg.failedAccountCount), true)
 	}
 	return m, nil
 }

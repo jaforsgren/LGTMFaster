@@ -20,12 +20,14 @@ builds:
     flags:
       - -trimpath
     # -s -w strips the symbol table and DWARF debug info. The -X flags set the same variables
-    # as `make build`.
+    # as `make build`; the OAuth client IDs are public, not secrets (see README "Authentication").
     ldflags:
       - -s -w
       - -X github.com/johanforsgren/lgtmfaster/internal/version.Version={{ .Version }}
       - -X github.com/johanforsgren/lgtmfaster/internal/version.GitCommit={{ .ShortCommit }}
       - -X github.com/johanforsgren/lgtmfaster/internal/version.BuildDate={{ .Date }}
+      - -X github.com/johanforsgren/lgtmfaster/internal/auth.DefaultGitHubClientID={{ envOrDefault "LGTMFASTER_GITHUB_CLIENT_ID" "" }}
+      - -X github.com/johanforsgren/lgtmfaster/internal/auth.DefaultAzureClientID={{ envOrDefault "LGTMFASTER_AZURE_CLIENT_ID" "" }}
     # Reproducible builds: file times come from the commit, not the build machine.
     mod_timestamp: "{{ .CommitTimestamp }}"
 

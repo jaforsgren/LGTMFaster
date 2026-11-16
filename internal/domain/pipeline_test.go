@@ -34,7 +34,7 @@ func TestPipelineStage_AwaitsApproval(t *testing.T) {
 	}
 }
 
-func TestFavoriteKeys_AreDistinctPerKindAndPAT(t *testing.T) {
+func TestFavoriteKeys_AreDistinctPerKindAndAccount(t *testing.T) {
 	keys := []string{
 		ProjectFavoriteKey("pat-a", "Proj"),
 		ProjectFavoriteKey("pat-b", "Proj"),
@@ -53,8 +53,8 @@ func TestFavoriteKeys_AreDistinctPerKindAndPAT(t *testing.T) {
 }
 
 func TestFavoriteKey_MethodsMatchConstructors(t *testing.T) {
-	pipeline := Pipeline{ID: 3, Project: "Proj", PATID: "pat"}
-	run := PipelineRun{ID: 9, Project: "Proj", PATID: "pat"}
+	pipeline := Pipeline{ID: 3, Project: "Proj", AccountID: "pat"}
+	run := PipelineRun{ID: 9, Project: "Proj", AccountID: "pat"}
 
 	if pipeline.FavoriteKey() != PipelineFavoriteKey("pat", "Proj", 3) {
 		t.Error("pipeline favorite key mismatch")

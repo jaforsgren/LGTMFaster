@@ -15,7 +15,8 @@ func createTestModel() Model {
 		topBar:              components.NewTopBar(),
 		statusBar:           components.NewStatusBar(),
 		commandBar:          components.NewCommandBar(),
-		patsView:            views.NewPATsView(),
+		accountsView:        views.NewAccountsView(),
+		loginView:           views.NewLoginView(),
 		prListView:          views.NewPRListView(),
 		prInspect:           views.NewPRInspectView(),
 		reviewView:          views.NewReviewView(),
@@ -33,7 +34,7 @@ func createTestModel() Model {
 		extensionFilterView: views.NewExtensionFilterView(),
 		dashboardView:       views.NewDashboardView(),
 		commandRegistry:     NewCommandRegistry(),
-		repository:          &mockRepository{pats: map[string]*domain.PAT{}},
+		repository:          &mockRepository{accounts: map[string]*domain.Account{}},
 	}
 }
 
@@ -89,9 +90,9 @@ func TestHandleQuitKey_InDescriptionMode_NavigatesBack(t *testing.T) {
 	}
 }
 
-func TestHandleQuitKey_InPATsView_Quits(t *testing.T) {
+func TestHandleQuitKey_InAccountsView_Quits(t *testing.T) {
 	m := createTestModel()
-	m.state = ViewPATs
+	m.state = ViewAccounts
 
 	_, cmd := handleQuitKey(m)
 
@@ -358,15 +359,15 @@ func TestNavigateBack_FromDescriptionMode_GoesToPRList(t *testing.T) {
 	}
 }
 
-func TestNavigateBack_FromPRList_GoesToPATs(t *testing.T) {
+func TestNavigateBack_FromPRList_GoesToAccounts(t *testing.T) {
 	m := createTestModel()
 	m.state = ViewPRList
 
 	newModel, _ := m.navigateBack()
 	resultModel := newModel.(Model)
 
-	if resultModel.state != ViewPATs {
-		t.Errorf("expected to navigate to ViewPATs, got %v", resultModel.state)
+	if resultModel.state != ViewAccounts {
+		t.Errorf("expected to navigate to ViewAccounts, got %v", resultModel.state)
 	}
 }
 

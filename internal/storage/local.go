@@ -2,9 +2,11 @@ package storage
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,7 +23,14 @@ type LocalRepository struct {
 	configPath string
 	config     *Config
 	mu         sync.RWMutex
+	// removedLegacyCredentials is set when loading dropped personal access tokens.
+	removedLegacyCredentials bool
 }
+
+var (
+	errAccountNotFound     = errors.New("account not found")
+	errLastSelectedAccount = errors.New("cannot deselect the last selected account")
+)
 
 func NewLocalRepository() (*LocalRepository, error) {
 	homeDir, err := os.UserHomeDir()
@@ -33,7 +42,7 @@ func NewLocalRepository() (*LocalRepository, error) {
 
 	repo := &LocalRepository{
 		configPath: configPath,
-		config:     &Config{PATs: []domain.PAT{}},
+		config:     &Config{Accounts: []domain.Account{}},
 	}
 
 	if err := repo.ensureConfigDir(); err != nil {
@@ -52,7 +61,7 @@ func NewLocalRepository() (*LocalRepository, error) {
 
 func (r *LocalRepository) ensureConfigDir() error {
 	dir := filepath.Dir(r.configPath)
-	return os.MkdirAll(dir, 0700)
+	return os.MkdirAll(dir, 0o700)
 }
 
 func (r *LocalRepository) load() error {
@@ -73,10 +82,10 @@ func (r *LocalRepository) load() error {
 
 	needsSave := false
 
-	if len(r.config.SelectedPATs) == 0 && r.config.ActivePAT != "" {
-		logger.Log("Migrating old config format: ActivePAT=%s -> SelectedPATs", r.config.ActivePAT)
-		r.config.SelectedPATs = []string{r.config.ActivePAT}
-		r.config.PrimaryPAT = r.config.ActivePAT
+	if hasLegacyCredentials(data) {
+		logger.Log("Removing personal access tokens left by an earlier version; accounts have to sign in again")
+		r.config.LegacyAccounts = append(r.config.LegacyAccounts, readLegacyAccounts(data)...)
+		r.removedLegacyCredentials = true
 		needsSave = true
 	}
 
@@ -101,6 +110,20 @@ func (r *LocalRepository) load() error {
 	return nil
 }
 
+// hasLegacyCredentials only looks for the legacy field names; their values are never decoded.
+func hasLegacyCredentials(data []byte) bool {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return false
+	}
+	for _, key := range legacyCredentialKeys {
+		if _, ok := fields[key]; ok {
+			return true
+		}
+	}
+	return false
+}
+
 func (r *LocalRepository) save() error {
 	data, err := json.MarshalIndent(r.config, "", "  ")
 	if err != nil {
@@ -109,7 +132,7 @@ func (r *LocalRepository) save() error {
 	}
 
 	logger.LogFileWrite(r.configPath)
-	if err := os.WriteFile(r.configPath, data, 0600); err != nil {
+	if err := os.WriteFile(r.configPath, data, 0o600); err != nil {
 		logger.LogError("SAVE", r.configPath, err)
 		return err
 	}
@@ -118,332 +141,141 @@ func (r *LocalRepository) save() error {
 	return nil
 }
 
-func (r *LocalRepository) ListPATs() ([]domain.PAT, error) {
+func (r *LocalRepository) ListAccounts() ([]domain.Account, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	logger.Log("Listing PATs: found %d", len(r.config.PATs))
-	pats := make([]domain.PAT, len(r.config.PATs))
-	for i, pat := range r.config.PATs {
-		pats[i] = pat
-		pats[i].IsSelected = false
-		pats[i].IsPrimary = false
-		for _, selectedID := range r.config.SelectedPATs {
-			if pat.ID == selectedID {
-				pats[i].IsSelected = true
-				if selectedID == r.config.PrimaryPAT {
-					pats[i].IsPrimary = true
-				}
-				break
-			}
-		}
+	logger.Log("Listing accounts: found %d", len(r.config.Accounts))
+	accounts := make([]domain.Account, len(r.config.Accounts))
+	for i, account := range r.config.Accounts {
+		accounts[i] = r.withSelection(account)
 	}
-	return pats, nil
+	return accounts, nil
 }
 
-func (r *LocalRepository) GetPAT(id string) (*domain.PAT, error) {
+func (r *LocalRepository) GetAccount(id string) (*domain.Account, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	for _, pat := range r.config.PATs {
-		if pat.ID == id {
-			return &pat, nil
-		}
+	index := r.accountIndex(id)
+	if index < 0 {
+		return nil, fmt.Errorf("%w: %s", errAccountNotFound, id)
 	}
-
-	return nil, fmt.Errorf("PAT not found: %s", id)
+	account := r.withSelection(r.config.Accounts[index])
+	return &account, nil
 }
 
-func (r *LocalRepository) SavePAT(pat domain.PAT) error {
+func (r *LocalRepository) SaveAccount(account domain.Account) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	found := false
-	for i, p := range r.config.PATs {
-		if p.ID == pat.ID {
-			r.config.PATs[i] = pat
-			found = true
-			logger.Log("Updating existing PAT: %s (Provider: %s)", pat.Name, pat.Provider)
-			break
-		}
+	account.IsSelected = false
+	account.IsPrimary = false
+	if index := r.accountIndex(account.ID); index >= 0 {
+		r.config.Accounts[index] = account
+		logger.Log("Updating account: %s (Provider: %s)", account.Name, account.Provider)
+		return r.save()
 	}
 
-	if !found {
-		r.config.PATs = append(r.config.PATs, pat)
-		logger.Log("Adding new PAT: %s (Provider: %s)", pat.Name, pat.Provider)
+	r.config.Accounts = append(r.config.Accounts, account)
+	r.adoptLegacyFavorites(account)
+	r.config.SelectedAccounts = append(r.config.SelectedAccounts, account.ID)
+	if r.config.PrimaryAccount == "" {
+		r.config.PrimaryAccount = account.ID
 	}
-
+	logger.Log("Adding account: %s (Provider: %s)", account.Name, account.Provider)
 	return r.save()
 }
 
-func (r *LocalRepository) DeletePAT(id string) error {
+func (r *LocalRepository) DeleteAccount(id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	for i, pat := range r.config.PATs {
-		if pat.ID == id {
-			logger.Log("Deleting PAT: %s (Provider: %s)", pat.Name, pat.Provider)
-			r.config.PATs = append(r.config.PATs[:i], r.config.PATs[i+1:]...)
-
-			if r.config.ActivePAT == id {
-				r.config.ActivePAT = ""
-				logger.Log("Cleared active PAT")
-			}
-
-			for i, selectedID := range r.config.SelectedPATs {
-				if selectedID == id {
-					r.config.SelectedPATs = append(r.config.SelectedPATs[:i], r.config.SelectedPATs[i+1:]...)
-					logger.Log("Removed PAT from selected list")
-
-					if r.config.PrimaryPAT == id {
-						if len(r.config.SelectedPATs) > 0 {
-							r.config.PrimaryPAT = r.config.SelectedPATs[0]
-							logger.Log("Changed primary PAT to: %s", r.config.PrimaryPAT)
-						} else {
-							r.config.PrimaryPAT = ""
-							logger.Log("Cleared primary PAT")
-						}
-					}
-					break
-				}
-			}
-
-			return r.save()
-		}
+	index := r.accountIndex(id)
+	if index < 0 {
+		logger.LogError("DELETE_ACCOUNT", id, errAccountNotFound)
+		return fmt.Errorf("%w: %s", errAccountNotFound, id)
 	}
 
-	logger.LogError("DELETE_PAT", id, fmt.Errorf("PAT not found"))
-	return fmt.Errorf("PAT not found: %s", id)
-}
-
-func (r *LocalRepository) SetActivePAT(id string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	for _, pat := range r.config.PATs {
-		if pat.ID == id {
-			logger.Log("Setting active PAT: %s (Provider: %s)", pat.Name, pat.Provider)
-			for i := range r.config.PATs {
-				r.config.PATs[i].IsActive = r.config.PATs[i].ID == id
-			}
-			r.config.ActivePAT = id
-			return r.save()
-		}
+	logger.Log("Deleting account: %s (Provider: %s)", r.config.Accounts[index].Name, r.config.Accounts[index].Provider)
+	r.config.Accounts = slices.Delete(r.config.Accounts, index, index+1)
+	r.deselect(id)
+	if len(r.config.SelectedAccounts) == 0 && len(r.config.Accounts) > 0 {
+		r.config.SelectedAccounts = []string{r.config.Accounts[0].ID}
+		r.config.PrimaryAccount = r.config.Accounts[0].ID
 	}
-
-	logger.LogError("SET_ACTIVE_PAT", id, fmt.Errorf("PAT not found"))
-	return fmt.Errorf("PAT not found: %s", id)
+	return r.save()
 }
 
-func (r *LocalRepository) GetActivePAT() (*domain.PAT, error) {
+func (r *LocalRepository) GetSelectedAccounts() ([]domain.Account, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 
-	if r.config.ActivePAT == "" {
-		logger.LogError("GET_ACTIVE_PAT", "", fmt.Errorf("no active PAT set"))
-		return nil, fmt.Errorf("no active PAT set")
-	}
-
-	for _, pat := range r.config.PATs {
-		if pat.ID == r.config.ActivePAT {
-			logger.Log("Retrieved active PAT: %s (Provider: %s)", pat.Name, pat.Provider)
-			return &pat, nil
+	selected := make([]domain.Account, 0, len(r.config.SelectedAccounts))
+	for _, id := range r.config.SelectedAccounts {
+		if index := r.accountIndex(id); index >= 0 {
+			selected = append(selected, r.withSelection(r.config.Accounts[index]))
 		}
 	}
 
-	logger.LogError("GET_ACTIVE_PAT", r.config.ActivePAT, fmt.Errorf("active PAT not found"))
-	return nil, fmt.Errorf("active PAT not found: %s", r.config.ActivePAT)
-}
-
-func (r *LocalRepository) GetSelectedPATs() ([]domain.PAT, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	if len(r.config.SelectedPATs) == 0 {
-		logger.Log("No PATs selected")
-		return []domain.PAT{}, nil
-	}
-
-	selected := make([]domain.PAT, 0, len(r.config.SelectedPATs))
-	for _, id := range r.config.SelectedPATs {
-		for _, pat := range r.config.PATs {
-			if pat.ID == id {
-				patCopy := pat
-				patCopy.IsSelected = true
-				patCopy.IsPrimary = (id == r.config.PrimaryPAT)
-				selected = append(selected, patCopy)
-				break
-			}
-		}
-	}
-
-	logger.Log("Retrieved %d selected PATs (primary: %s)", len(selected), r.config.PrimaryPAT)
+	logger.Log("Retrieved %d selected accounts (primary: %s)", len(selected), r.config.PrimaryAccount)
 	return selected, nil
 }
 
-func (r *LocalRepository) SetSelectedPATs(ids []string, primaryID string) error {
+// ToggleAccountSelection keeps at least one account selected, and moves the primary account to
+// the first selected one when the primary is deselected.
+func (r *LocalRepository) ToggleAccountSelection(id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if len(ids) == 0 {
-		return fmt.Errorf("must select at least one PAT")
+	if r.accountIndex(id) < 0 {
+		return fmt.Errorf("%w: %s", errAccountNotFound, id)
 	}
 
-	for _, id := range ids {
-		found := false
-		for _, pat := range r.config.PATs {
-			if pat.ID == id {
-				found = true
-				break
-			}
+	if !slices.Contains(r.config.SelectedAccounts, id) {
+		r.config.SelectedAccounts = append(r.config.SelectedAccounts, id)
+		if len(r.config.SelectedAccounts) == 1 {
+			r.config.PrimaryAccount = id
 		}
-		if !found {
-			return fmt.Errorf("PAT not found: %s", id)
-		}
+		logger.Log("Selected account: %s", id)
+		return r.save()
 	}
 
-	primaryFound := false
-	for _, id := range ids {
-		if id == primaryID {
-			primaryFound = true
-			break
-		}
+	if len(r.config.SelectedAccounts) == 1 {
+		return errLastSelectedAccount
 	}
-	if !primaryFound {
-		return fmt.Errorf("primary PAT must be in selected set")
-	}
-
-	r.config.SelectedPATs = ids
-	r.config.PrimaryPAT = primaryID
-
-	for i := range r.config.PATs {
-		r.config.PATs[i].IsSelected = false
-		r.config.PATs[i].IsPrimary = false
-		for _, id := range ids {
-			if r.config.PATs[i].ID == id {
-				r.config.PATs[i].IsSelected = true
-				if id == primaryID {
-					r.config.PATs[i].IsPrimary = true
-				}
-				break
-			}
-		}
-	}
-
-	logger.Log("Set %d selected PATs (primary: %s)", len(ids), primaryID)
+	r.deselect(id)
+	logger.Log("Deselected account: %s (primary: %s)", id, r.config.PrimaryAccount)
 	return r.save()
 }
 
-func (r *LocalRepository) GetPrimaryPAT() (*domain.PAT, error) {
+func (r *LocalRepository) RemovedLegacyCredentials() bool {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
-
-	if r.config.PrimaryPAT == "" {
-		logger.LogError("GET_PRIMARY_PAT", "", fmt.Errorf("no primary PAT set"))
-		return nil, fmt.Errorf("no primary PAT set")
-	}
-
-	for _, pat := range r.config.PATs {
-		if pat.ID == r.config.PrimaryPAT {
-			patCopy := pat
-			patCopy.IsPrimary = true
-			logger.Log("Retrieved primary PAT: %s (Provider: %s)", pat.Name, pat.Provider)
-			return &patCopy, nil
-		}
-	}
-
-	logger.LogError("GET_PRIMARY_PAT", r.config.PrimaryPAT, fmt.Errorf("primary PAT not found"))
-	return nil, fmt.Errorf("primary PAT not found: %s", r.config.PrimaryPAT)
+	return r.removedLegacyCredentials
 }
 
-func (r *LocalRepository) TogglePATSelection(id string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	found := false
-	for _, pat := range r.config.PATs {
-		if pat.ID == id {
-			found = true
-			break
-		}
-	}
-	if !found {
-		return fmt.Errorf("PAT not found: %s", id)
-	}
-
-	isSelected := false
-	selectedIndex := -1
-	for i, selectedID := range r.config.SelectedPATs {
-		if selectedID == id {
-			isSelected = true
-			selectedIndex = i
-			break
-		}
-	}
-
-	if isSelected {
-		if len(r.config.SelectedPATs) == 1 {
-			return fmt.Errorf("cannot deselect the last PAT")
-		}
-
-		r.config.SelectedPATs = append(r.config.SelectedPATs[:selectedIndex], r.config.SelectedPATs[selectedIndex+1:]...)
-
-		if r.config.PrimaryPAT == id {
-			r.config.PrimaryPAT = r.config.SelectedPATs[0]
-			logger.Log("Deselected PAT and changed primary to: %s", r.config.PrimaryPAT)
-		} else {
-			logger.Log("Deselected PAT: %s", id)
-		}
-	} else {
-		r.config.SelectedPATs = append(r.config.SelectedPATs, id)
-		if len(r.config.SelectedPATs) == 1 {
-			r.config.PrimaryPAT = id
-			logger.Log("Selected first PAT and set as primary: %s", id)
-		} else {
-			logger.Log("Selected PAT: %s", id)
-		}
-	}
-
-	for i := range r.config.PATs {
-		r.config.PATs[i].IsSelected = false
-		r.config.PATs[i].IsPrimary = false
-		for _, selectedID := range r.config.SelectedPATs {
-			if r.config.PATs[i].ID == selectedID {
-				r.config.PATs[i].IsSelected = true
-				if selectedID == r.config.PrimaryPAT {
-					r.config.PATs[i].IsPrimary = true
-				}
-				break
-			}
-		}
-	}
-
-	return r.save()
+func (r *LocalRepository) accountIndex(id string) int {
+	return slices.IndexFunc(r.config.Accounts, func(account domain.Account) bool { return account.ID == id })
 }
 
-func (r *LocalRepository) SetPrimaryPAT(id string) error {
-	r.mu.Lock()
-	defer r.mu.Unlock()
+func (r *LocalRepository) withSelection(account domain.Account) domain.Account {
+	account.IsSelected = slices.Contains(r.config.SelectedAccounts, account.ID)
+	account.IsPrimary = account.IsSelected && account.ID == r.config.PrimaryAccount
+	return account
+}
 
-	isSelected := false
-	for _, selectedID := range r.config.SelectedPATs {
-		if selectedID == id {
-			isSelected = true
-			break
-		}
+// deselect removes the account from the selection, handing the primary role to the first
+// remaining selected account.
+func (r *LocalRepository) deselect(id string) {
+	r.config.SelectedAccounts = slices.DeleteFunc(r.config.SelectedAccounts, func(selected string) bool { return selected == id })
+	if r.config.PrimaryAccount != id {
+		return
 	}
-	if !isSelected {
-		return fmt.Errorf("cannot set non-selected PAT as primary: %s", id)
+	r.config.PrimaryAccount = ""
+	if len(r.config.SelectedAccounts) > 0 {
+		r.config.PrimaryAccount = r.config.SelectedAccounts[0]
 	}
-
-	r.config.PrimaryPAT = id
-
-	for i := range r.config.PATs {
-		r.config.PATs[i].IsPrimary = (r.config.PATs[i].ID == id)
-	}
-
-	logger.Log("Set primary PAT: %s", id)
-	return r.save()
 }
 
 func (r *LocalRepository) ListRepositoryLinks() ([]domain.RepositoryLink, error) {

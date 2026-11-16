@@ -7,7 +7,7 @@ type PushedBranch struct {
 	Repository Repo
 	Branch     string
 	PushedAt   time.Time
-	PATID      string
+	AccountID  string
 }
 
 // Key identifies the branch in suggestions and commands, as "<repository full name>:<branch>".

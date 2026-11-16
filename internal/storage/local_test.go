@@ -21,194 +21,6 @@ func TestNewLocalRepository(t *testing.T) {
 	}
 }
 
-func TestSaveAndLoadPAT(t *testing.T) {
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", oldHome)
-
-	repo, err := NewLocalRepository()
-	if err != nil {
-		t.Fatalf("Failed to create repository: %v", err)
-	}
-
-	testPAT := domain.PAT{
-		ID:       "test-id",
-		Name:     "Test PAT",
-		Token:    "ghp_test123",
-		Provider: domain.ProviderGitHub,
-		Username: "testuser",
-		IsActive: false,
-	}
-
-	err = repo.SavePAT(testPAT)
-	if err != nil {
-		t.Fatalf("Failed to save PAT: %v", err)
-	}
-
-	pats, err := repo.ListPATs()
-	if err != nil {
-		t.Fatalf("Failed to list PATs: %v", err)
-	}
-
-	if len(pats) != 1 {
-		t.Fatalf("Expected 1 PAT, got %d", len(pats))
-	}
-
-	if pats[0].Name != testPAT.Name {
-		t.Errorf("Expected PAT name %s, got %s", testPAT.Name, pats[0].Name)
-	}
-
-	if pats[0].Token != testPAT.Token {
-		t.Errorf("Expected PAT token %s, got %s", testPAT.Token, pats[0].Token)
-	}
-}
-
-func TestUpdatePAT(t *testing.T) {
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", oldHome)
-
-	repo, err := NewLocalRepository()
-	if err != nil {
-		t.Fatalf("Failed to create repository: %v", err)
-	}
-
-	originalPAT := domain.PAT{
-		ID:       "test-id",
-		Name:     "Original Name",
-		Token:    "ghp_original",
-		Provider: domain.ProviderGitHub,
-		Username: "original",
-		IsActive: false,
-	}
-
-	err = repo.SavePAT(originalPAT)
-	if err != nil {
-		t.Fatalf("Failed to save original PAT: %v", err)
-	}
-
-	updatedPAT := domain.PAT{
-		ID:       "test-id",
-		Name:     "Updated Name",
-		Token:    "ghp_updated",
-		Provider: domain.ProviderGitHub,
-		Username: "updated",
-		IsActive: false,
-	}
-
-	err = repo.SavePAT(updatedPAT)
-	if err != nil {
-		t.Fatalf("Failed to update PAT: %v", err)
-	}
-
-	pats, err := repo.ListPATs()
-	if err != nil {
-		t.Fatalf("Failed to list PATs: %v", err)
-	}
-
-	if len(pats) != 1 {
-		t.Fatalf("Expected 1 PAT after update, got %d", len(pats))
-	}
-
-	if pats[0].Name != "Updated Name" {
-		t.Errorf("Expected updated name 'Updated Name', got %s", pats[0].Name)
-	}
-
-	if pats[0].Token != "ghp_updated" {
-		t.Errorf("Expected updated token 'ghp_updated', got %s", pats[0].Token)
-	}
-
-	if pats[0].Username != "updated" {
-		t.Errorf("Expected updated username 'updated', got %s", pats[0].Username)
-	}
-}
-
-func TestDeletePAT(t *testing.T) {
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", oldHome)
-
-	repo, err := NewLocalRepository()
-	if err != nil {
-		t.Fatalf("Failed to create repository: %v", err)
-	}
-
-	testPAT := domain.PAT{
-		ID:       "test-id",
-		Name:     "Test PAT",
-		Token:    "ghp_test123",
-		Provider: domain.ProviderGitHub,
-		Username: "testuser",
-		IsActive: false,
-	}
-
-	err = repo.SavePAT(testPAT)
-	if err != nil {
-		t.Fatalf("Failed to save PAT: %v", err)
-	}
-
-	err = repo.DeletePAT("test-id")
-	if err != nil {
-		t.Fatalf("Failed to delete PAT: %v", err)
-	}
-
-	pats, err := repo.ListPATs()
-	if err != nil {
-		t.Fatalf("Failed to list PATs: %v", err)
-	}
-
-	if len(pats) != 0 {
-		t.Fatalf("Expected 0 PATs after delete, got %d", len(pats))
-	}
-}
-
-func TestSetActivePAT(t *testing.T) {
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", oldHome)
-
-	repo, err := NewLocalRepository()
-	if err != nil {
-		t.Fatalf("Failed to create repository: %v", err)
-	}
-
-	testPAT := domain.PAT{
-		ID:       "test-id",
-		Name:     "Test PAT",
-		Token:    "ghp_test123",
-		Provider: domain.ProviderGitHub,
-		Username: "testuser",
-		IsActive: false,
-	}
-
-	err = repo.SavePAT(testPAT)
-	if err != nil {
-		t.Fatalf("Failed to save PAT: %v", err)
-	}
-
-	err = repo.SetActivePAT("test-id")
-	if err != nil {
-		t.Fatalf("Failed to set active PAT: %v", err)
-	}
-
-	activePAT, err := repo.GetActivePAT()
-	if err != nil {
-		t.Fatalf("Failed to get active PAT: %v", err)
-	}
-
-	if activePAT.ID != "test-id" {
-		t.Errorf("Expected active PAT ID 'test-id', got %s", activePAT.ID)
-	}
-
-	if !activePAT.IsActive {
-		t.Error("Expected PAT to be active, but IsActive is false")
-	}
-}
-
 func TestConfigFilePath(t *testing.T) {
 	tmpDir := t.TempDir()
 	oldHome := os.Getenv("HOME")
@@ -521,7 +333,7 @@ func TestReloadPicksUpExternalConfigChanges(t *testing.T) {
 		t.Fatal("Expected to find HideOldOtherPRs field in config file")
 	}
 
-	if err := os.WriteFile(repo.ConfigPath(), []byte(edited), 0600); err != nil {
+	if err := os.WriteFile(repo.ConfigPath(), []byte(edited), 0o600); err != nil {
 		t.Fatalf("Failed to write edited config file: %v", err)
 	}
 
@@ -550,7 +362,7 @@ func TestTogglePipelineFavoritePersists(t *testing.T) {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
 
-	isFavorite, err := repo.TogglePipelineFavorite("pipeline:pat:Proj:1")
+	isFavorite, err := repo.TogglePipelineFavorite("pipeline:account:Proj:1")
 	if err != nil || !isFavorite {
 		t.Fatalf("Expected favorite added, got %v (err %v)", isFavorite, err)
 	}
@@ -560,11 +372,11 @@ func TestTogglePipelineFavoritePersists(t *testing.T) {
 		t.Fatalf("Failed to reload repository: %v", err)
 	}
 	favorites, _ := reloaded.ListPipelineFavorites()
-	if len(favorites) != 1 || favorites[0] != "pipeline:pat:Proj:1" {
+	if len(favorites) != 1 || favorites[0] != "pipeline:account:Proj:1" {
 		t.Fatalf("Expected persisted favorite, got %v", favorites)
 	}
 
-	isFavorite, err = reloaded.TogglePipelineFavorite("pipeline:pat:Proj:1")
+	isFavorite, err = reloaded.TogglePipelineFavorite("pipeline:account:Proj:1")
 	if err != nil || isFavorite {
 		t.Fatalf("Expected favorite removed, got %v (err %v)", isFavorite, err)
 	}
@@ -585,7 +397,7 @@ func TestMarkPipelineViewedAndSortModePersist(t *testing.T) {
 	}
 
 	viewedAt := time.Date(2026, 11, 11, 12, 0, 0, 0, time.UTC)
-	if err := repo.MarkPipelineViewed("pipeline:pat:Proj:1", viewedAt); err != nil {
+	if err := repo.MarkPipelineViewed("pipeline:account:Proj:1", viewedAt); err != nil {
 		t.Fatalf("Failed to mark viewed: %v", err)
 	}
 	if err := repo.SaveSettings(domain.Settings{PipelineSortMode: domain.PipelineSortStatus}); err != nil {
@@ -598,7 +410,7 @@ func TestMarkPipelineViewedAndSortModePersist(t *testing.T) {
 	}
 
 	lastViewed, _ := reloaded.ListPipelineLastViewed()
-	if !lastViewed["pipeline:pat:Proj:1"].Equal(viewedAt) {
+	if !lastViewed["pipeline:account:Proj:1"].Equal(viewedAt) {
 		t.Errorf("Expected persisted view time, got %v", lastViewed)
 	}
 	settings, _ := reloaded.GetSettings()
@@ -616,7 +428,7 @@ func TestSaveAndLoadSession_SurvivesReload(t *testing.T) {
 	}
 	session := domain.Session{
 		View:           domain.SessionViewPRInspect,
-		PRKey:          "pat/owner/repo#42",
+		PRKey:          "account/owner/repo#42",
 		PRListPaneOpen: true,
 	}
 	if err := repo.SaveSession(session); err != nil {
@@ -640,11 +452,11 @@ func TestLoad_WritesTheDefaultAutoRefreshIntervalToTheConfigFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	configDir := filepath.Join(home, ".lgtmfaster")
-	if err := os.MkdirAll(configDir, 0700); err != nil {
+	if err := os.MkdirAll(configDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	configPath := filepath.Join(configDir, "config.json")
-	if err := os.WriteFile(configPath, []byte(`{"settings": {"HideOldOtherPRsDays": 7}}`), 0600); err != nil {
+	if err := os.WriteFile(configPath, []byte(`{"settings": {"HideOldOtherPRsDays": 7}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 

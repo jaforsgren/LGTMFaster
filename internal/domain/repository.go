@@ -2,40 +2,24 @@ package domain
 
 import "time"
 
-type PAT struct {
-	ID           string
-	Name         string
-	Token        string
-	Provider     ProviderType
-	Username     string
-	Organization string
-	IsActive     bool
-	IsSelected   bool
-	IsPrimary    bool
-}
-
 type Repository interface {
-	ListPATs() ([]PAT, error)
+	ListAccounts() ([]Account, error)
 
-	GetPAT(id string) (*PAT, error)
+	GetAccount(id string) (*Account, error)
 
-	SavePAT(pat PAT) error
+	// SaveAccount adds or updates an account. A new account is selected, and becomes the primary
+	// one when no other account is selected.
+	SaveAccount(account Account) error
 
-	DeletePAT(id string) error
+	DeleteAccount(id string) error
 
-	SetActivePAT(id string) error
+	GetSelectedAccounts() ([]Account, error)
 
-	GetActivePAT() (*PAT, error)
+	ToggleAccountSelection(id string) error
 
-	GetSelectedPATs() ([]PAT, error)
-
-	SetSelectedPATs(ids []string, primaryID string) error
-
-	GetPrimaryPAT() (*PAT, error)
-
-	TogglePATSelection(id string) error
-
-	SetPrimaryPAT(id string) error
+	// RemovedLegacyCredentials reports whether loading the config dropped personal access tokens
+	// from an earlier version, whose users have to sign in again.
+	RemovedLegacyCredentials() bool
 
 	ListRepositoryLinks() ([]RepositoryLink, error)
 

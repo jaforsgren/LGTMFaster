@@ -59,3 +59,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_GITHUB_TOKEN: ${{ secrets.HOMEBREW_TAP_GITHUB_TOKEN }}
+          # Public OAuth client IDs, kept as repository variables rather than secrets.
+          LGTMFASTER_GITHUB_CLIENT_ID: ${{ vars.LGTMFASTER_GITHUB_CLIENT_ID }}
+          LGTMFASTER_AZURE_CLIENT_ID: ${{ vars.LGTMFASTER_AZURE_CLIENT_ID }}

@@ -86,13 +86,15 @@ type PullRequest struct {
 	// ReviewedByMe is set once the current user voted on or reviewed the pull request.
 	ReviewedByMe bool
 	ProviderType ProviderType
-	PATID        string
+	AccountID    string
 }
 
 const (
 	DefaultHideOldOtherPRsDays        = 30
 	DefaultPipelineAutoRefreshSeconds = 15
 	DefaultRecentBranchMinutes        = 60
+	// DefaultAzureTenant lets any Microsoft Entra work or school account sign in.
+	DefaultAzureTenant = "organizations"
 )
 
 type Settings struct {
@@ -108,6 +110,11 @@ type Settings struct {
 	RecentBranchMinutes int
 	// TopBarHidden collapses the top bar to give the content its rows; T toggles it.
 	TopBarHidden bool
+	// GitHubClientID and AzureClientID override the OAuth applications built into the binary;
+	// AzureTenant is the Microsoft Entra tenant new Azure DevOps sign-ins use.
+	GitHubClientID string `json:",omitempty"`
+	AzureClientID  string `json:",omitempty"`
+	AzureTenant    string
 }
 
 // WithDefaults fills in the settings that are missing or out of range.
@@ -120,6 +127,21 @@ func (s Settings) WithDefaults() Settings {
 	}
 	if s.RecentBranchMinutes <= 0 {
 		s.RecentBranchMinutes = DefaultRecentBranchMinutes
+	}
+	if s.AzureTenant == "" {
+		s.AzureTenant = DefaultAzureTenant
+	}
+	return s
+}
+
+// WithClientID makes provider sign in with clientID; refresh tokens only work with the OAuth
+// application that issued them, so an account signed in with another one needs it saved.
+func (s Settings) WithClientID(provider ProviderType, clientID string) Settings {
+	switch provider {
+	case ProviderGitHub:
+		s.GitHubClientID = clientID
+	case ProviderAzureDevOps:
+		s.AzureClientID = clientID
 	}
 	return s
 }
@@ -199,12 +221,12 @@ type PRIdentifier struct {
 }
 
 type PRGroup struct {
-	PATName   string
-	PATID     string
-	Provider  ProviderType
-	Username  string
-	IsPrimary bool
-	PRs       []PullRequest
+	AccountName string
+	AccountID   string
+	Provider    ProviderType
+	Username    string
+	IsPrimary   bool
+	PRs         []PullRequest
 }
 
 type RepositoryLink struct {

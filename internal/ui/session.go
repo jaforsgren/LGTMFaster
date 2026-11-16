@@ -9,7 +9,7 @@ import (
 const noSessionMessage = "No previous session to resume"
 
 var sessionViews = map[ViewState]domain.SessionView{
-	ViewPATs:         domain.SessionViewPATs,
+	ViewAccounts:     domain.SessionViewAccounts,
 	ViewPRList:       domain.SessionViewPRList,
 	ViewPRInspect:    domain.SessionViewPRInspect,
 	ViewPipelineList: domain.SessionViewPipelines,
@@ -84,7 +84,7 @@ func (m Model) loadSession() Model {
 		}
 	}
 
-	if session.View != "" && session.View != domain.SessionViewPATs {
+	if session.View != "" && session.View != domain.SessionViewAccounts {
 		m.lastSession = &session
 	}
 	return m
@@ -113,7 +113,7 @@ func handleSessionCommand(m Model, args []string) (Model, tea.Cmd) {
 	return m.resumePRs(true)
 }
 
-// startResumedView opens the view family of the session being resumed, once the PATs are loaded.
+// startResumedView opens the view family of the session being resumed, once the accounts are loaded.
 func (m Model) startResumedView() (Model, tea.Cmd, bool) {
 	if m.resume == nil || !m.resume.IsPipelineView() {
 		return m, nil, false
@@ -123,7 +123,7 @@ func (m Model) startResumedView() (Model, tea.Cmd, bool) {
 }
 
 // resumePRs selects the session's PR as soon as it is listed, and reopens it if it was inspected.
-// Once every PAT has loaded without finding it, the resume is given up.
+// Once every account has loaded without finding it, the resume is given up.
 func (m Model) resumePRs(loadingDone bool) (Model, tea.Cmd) {
 	if m.resume == nil || m.resume.IsPipelineView() {
 		return m, nil

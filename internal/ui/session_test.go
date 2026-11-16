@@ -5,10 +5,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/johanforsgren/lgtmfaster/internal/signin/signintest"
 )
 
 func sessionTestPR() domain.PullRequest {
-	return domain.PullRequest{Number: 42, PATID: testPATID, Repository: domain.Repo{FullName: "owner/repo"}}
+	return domain.PullRequest{Number: 42, AccountID: testAccountID, Repository: domain.Repo{FullName: "owner/repo"}}
 }
 
 func quitsWith(cmd tea.Cmd) bool {
@@ -21,7 +22,7 @@ func quitsWith(cmd tea.Cmd) bool {
 
 func TestCtrlC_QuitsFromEveryViewAndSavesTheSession(t *testing.T) {
 	for _, state := range allViewStates {
-		repository := &mockRepository{pats: map[string]*domain.PAT{}}
+		repository := &mockRepository{accounts: map[string]*domain.Account{}}
 		m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
 		m.repository = repository
 		m.state = state
@@ -57,11 +58,11 @@ func TestCaptureSession_RecordsInspectedPRAndOpenPanes(t *testing.T) {
 
 func TestLoadSession_ReopensPanesAndKeepsTheSessionForResume(t *testing.T) {
 	repository := &mockRepository{
-		pats:    map[string]*domain.PAT{},
-		session: domain.Session{View: domain.SessionViewPRList, PRKey: "key", PipelineRunsPaneOpen: true},
+		accounts: map[string]*domain.Account{},
+		session:  domain.Session{View: domain.SessionViewPRList, PRKey: "key", PipelineRunsPaneOpen: true},
 	}
 
-	m := NewModel(repository)
+	m := NewModel(repository, signintest.NewAuthenticator())
 
 	if !m.pipelineRunsView.IsPreviewOpen() || m.prListView.IsPreviewOpen() {
 		t.Error("expected only the saved runs pane to be reopened")
@@ -71,18 +72,6 @@ func TestLoadSession_ReopensPanesAndKeepsTheSessionForResume(t *testing.T) {
 	}
 	if m.lastSession == nil || m.lastSession.PRKey != "key" {
 		t.Errorf("expected the session kept for :session, got %+v", m.lastSession)
-	}
-}
-
-func TestStartup_OpensTheDashboard(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}, session: domain.Session{View: domain.SessionViewPipelines}}
-	m := NewModel(repository)
-
-	updated, cmd := m.Update(PATsLoadedMsg{pats: []domain.PAT{{ID: testPATID, Name: "ado", Provider: domain.ProviderGitHub, IsSelected: true, IsPrimary: true}}})
-	m = updated.(Model)
-
-	if m.state != ViewDashboard || cmd == nil {
-		t.Errorf("expected startup on the dashboard while PRs load, got %v", m.state)
 	}
 }
 
@@ -123,8 +112,8 @@ func TestSessionCommand_WithoutASession(t *testing.T) {
 	}
 }
 
-func TestLoadSession_PATsViewHasNothingToResume(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, session: domain.Session{View: domain.SessionViewPATs}})
+func TestLoadSession_AccountsViewHasNothingToResume(t *testing.T) {
+	m := NewModel(&mockRepository{accounts: map[string]*domain.Account{}, session: domain.Session{View: domain.SessionViewAccounts}}, signintest.NewAuthenticator())
 
 	if m.resume != nil {
 		t.Errorf("expected nothing to resume, got %+v", m.resume)
@@ -187,7 +176,7 @@ func TestResumePipelines_ReopensTheRunThroughItsPipeline(t *testing.T) {
 		t.Fatalf("expected the runs of the saved pipeline, got %v", m.state)
 	}
 
-	m, _ = m.handlePipelineRunsLoaded(PipelineRunsLoadedMsg{pipeline: pipeline.Identifier(), patID: pipeline.PATID, runs: []domain.PipelineRun{run}})
+	m, _ = m.handlePipelineRunsLoaded(PipelineRunsLoadedMsg{pipeline: pipeline.Identifier(), accountID: pipeline.AccountID, runs: []domain.PipelineRun{run}})
 
 	if m.state != ViewPipelineRun || m.pipelineRunView.GetRun().ID != run.ID {
 		t.Errorf("expected the saved run to be reopened, got %v", m.state)

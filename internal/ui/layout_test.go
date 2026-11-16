@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/johanforsgren/lgtmfaster/internal/signin/signintest"
 	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
 )
 
@@ -18,7 +19,7 @@ const (
 
 func sizedTestModel(t *testing.T, width, height int) Model {
 	t.Helper()
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}})
+	m := NewModel(&mockRepository{accounts: map[string]*domain.Account{}}, signintest.NewAuthenticator())
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: height})
 	return updated.(Model)
 }
@@ -150,7 +151,7 @@ func TestView_TopBarTogglesAndTheContentFillsItsRows(t *testing.T) {
 }
 
 func TestNewModel_StartsWithTheSavedTopBarSetting(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{TopBarHidden: true}})
+	m := NewModel(&mockRepository{accounts: map[string]*domain.Account{}, settings: domain.Settings{TopBarHidden: true}}, signintest.NewAuthenticator())
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: layoutTestWidth, Height: layoutTestHeight})
 
 	assertFillsTerminal(t, "saved hidden top bar", updated.(Model), layoutTestWidth, layoutTestHeight)

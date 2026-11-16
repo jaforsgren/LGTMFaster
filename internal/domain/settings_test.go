@@ -33,3 +33,17 @@ func TestPipelineAutoRefreshInterval_DefaultsTo15Seconds(t *testing.T) {
 		t.Errorf("expected an invalid interval to fall back to 15s, got %s", got)
 	}
 }
+
+func TestSettingsWithClientID_SetsOnlyThatProvider(t *testing.T) {
+	settings := Settings{GitHubClientID: "github", AzureClientID: "azure"}
+
+	azure := settings.WithClientID(ProviderAzureDevOps, "flag-azure")
+	github := settings.WithClientID(ProviderGitHub, "flag-github")
+
+	if azure.AzureClientID != "flag-azure" || azure.GitHubClientID != "github" {
+		t.Errorf("Expected only the Azure client ID to change, got %+v", azure)
+	}
+	if github.GitHubClientID != "flag-github" || github.AzureClientID != "azure" {
+		t.Errorf("Expected only the GitHub client ID to change, got %+v", github)
+	}
+}
