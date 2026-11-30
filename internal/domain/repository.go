@@ -41,8 +41,6 @@ type Repository interface {
 
 	GetRepositoryLink(id string) (*RepositoryLink, error)
 
-	GetRepositoryLinkByRepoFullName(repoFullName string) (*RepositoryLink, error)
-
 	SaveRepositoryLink(link RepositoryLink) error
 
 	DeleteRepositoryLink(id string) error

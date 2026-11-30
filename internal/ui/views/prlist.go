@@ -25,6 +25,7 @@ const (
 	loadingCommentsText = "loading..."
 	noLinkedWorkItemIDs = "none"
 	prDetailLabelWidth  = 12
+	prLocalCloneLabel   = "Local"
 )
 
 type prCategoryAppearance struct {
@@ -92,6 +93,7 @@ type PRListViewModel struct {
 	// workItemIDs caches each PR's linked work items, fetched only while sorting or filtering by them.
 	workItemIDs        map[string][]int
 	workItemIDsPending map[string]bool
+	repoLinks          RepositoryLinks
 	sortMode           domain.PRSortMode
 	cursor             listCursor
 	filter             listFilter
@@ -113,6 +115,11 @@ func NewPRListView() *PRListViewModel {
 		cursor:             newListCursor(),
 		filter:             newListFilter("Filter by title, author, repo, PR or work item number..."),
 	}
+}
+
+// SetRepositoryLinks marks the pull requests whose repository is linked to a local clone.
+func (m *PRListViewModel) SetRepositoryLinks(links RepositoryLinks) {
+	m.repoLinks = links
 }
 
 func (m *PRListViewModel) SetSize(width, height int) {
@@ -460,9 +467,9 @@ func (m *PRListViewModel) View() string {
 		columns := m.columns()
 		b.WriteString(renderListRows(columns, len(m.visiblePRs), m.cursor, func(i int) listRow {
 			if m.showClosed {
-				return closedPRRow(m.visiblePRs[i], m.split.IsOpen())
+				return closedPRRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.isLinked(m.visiblePRs[i]))
 			}
-			return prRow(m.visiblePRs[i], m.split.IsOpen())
+			return prRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.isLinked(m.visiblePRs[i]))
 		}))
 	}
 
@@ -485,22 +492,23 @@ func (m *PRListViewModel) title() string {
 	return title + listMutedStyle.Render("  sorted by "+PRSortModeLabel(m.sortMode))
 }
 
-func prRow(pr domain.PullRequest, compact bool) listRow {
-	return prRowWith(pr, compact, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
+func prRow(pr domain.PullRequest, compact, linked bool) listRow {
+	return prRowWith(pr, compact, linked, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
 }
 
 // closedPRRow badges whether the pull request was merged or abandoned and dates it by its closing.
-func closedPRRow(pr domain.PullRequest, compact bool) listRow {
-	return prRowWith(pr, compact, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
+func closedPRRow(pr domain.PullRequest, compact, linked bool) listRow {
+	return prRowWith(pr, compact, linked, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
 }
 
-func prRowWith(pr domain.PullRequest, compact bool, badge, age string) listRow {
+func prRowWith(pr domain.PullRequest, compact, linked bool, badge, age string) listRow {
 	appearance := prCategoryAppearanceFor(pr.Category)
 	number := fmt.Sprintf("#%d", pr.Number)
 
-	values := []string{badge, prTitle(pr), pr.Repository.FullName, number, pr.Author.Username, age}
+	title := prTitle(pr, linked)
+	values := []string{badge, title, pr.Repository.FullName, number, pr.Author.Username, age}
 	if compact {
-		values = []string{badge, prTitle(pr), number, age}
+		values = []string{badge, title, number, age}
 	}
 	return listRow{
 		icon:   renderListIcon(appearance.icon, appearance.color),
@@ -509,12 +517,17 @@ func prRowWith(pr domain.PullRequest, compact bool, badge, age string) listRow {
 	}
 }
 
-// prTitle marks a draft in front of its title, where it survives truncation.
-func prTitle(pr domain.PullRequest) string {
+// prTitle marks a linked repository and a draft in front of the title, where they survive
+// truncation.
+func prTitle(pr domain.PullRequest, linked bool) string {
+	title := pr.Title
 	if pr.IsDraft {
-		return draftTitlePrefix + pr.Title
+		title = draftTitlePrefix + title
 	}
-	return pr.Title
+	if linked {
+		title = linkedRepoTitlePrefix + title
+	}
+	return title
 }
 
 func (m *PRListViewModel) detailPanes() []detailPane {
@@ -559,6 +572,9 @@ func (m *PRListViewModel) prInfoLines(pr domain.PullRequest) []string {
 	)
 	if ids, loaded := m.workItemIDs[pr.Key()]; loaded {
 		details = append(details, prDetail{workItemsPaneTitle, formatWorkItemIDs(ids)})
+	}
+	if link, linked := m.repoLinks.For(&pr); linked {
+		details = append(details, prDetail{prLocalCloneLabel, link.LocalPath})
 	}
 
 	lines := make([]string, 0, len(details))

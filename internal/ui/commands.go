@@ -155,7 +155,7 @@ func (cr *CommandRegistry) registerCommands() {
 			Description: "Link PR to local repository",
 			ShortHelp:   ":link",
 			Handler:     handleLinkCommand,
-			AvailableIn: []ViewState{ViewPRInspect, ViewPRList},
+			AvailableIn: []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
 		},
 		{
 			Name:        "repos",
@@ -625,14 +625,14 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Link to local repo",
 			ShortHelp:   keyLinkRepo,
 			Handler:     handleLinkKey,
-			AvailableIn: []ViewState{ViewPRInspect},
+			AvailableIn: []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
 		},
 		{
 			Keys:               []string{keyCheckout},
 			Description:        "Checkout branch",
 			ShortHelp:          keyCheckout,
 			Handler:            handleCheckoutKey,
-			AvailableIn:        []ViewState{ViewPRInspect},
+			AvailableIn:        []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
 			RequiresLinkedRepo: true,
 		},
 		{
@@ -640,7 +640,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description:        "Open local repo folder",
 			ShortHelp:          keyOpenFolder,
 			Handler:            handleOpenFolderKey,
-			AvailableIn:        []ViewState{ViewPRInspect},
+			AvailableIn:        []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
 			RequiresLinkedRepo: true,
 		},
 		{
@@ -648,7 +648,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description:        "Pull latest changes",
 			ShortHelp:          keyPull,
 			Handler:            handlePullKey,
-			AvailableIn:        []ViewState{ViewPRInspect},
+			AvailableIn:        []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
 			RequiresLinkedRepo: true,
 		},
 		{
@@ -1659,32 +1659,7 @@ func openWithSystem(url string) error {
 }
 
 func handleLinkCommand(m Model, args []string) (Model, tea.Cmd) {
-	var pr *domain.PullRequest
-
-	if m.state == ViewPRInspect {
-		pr = m.prInspect.GetPR()
-	} else if m.state == ViewPRList {
-		pr = m.prListView.GetSelectedPR()
-	}
-
-	if pr == nil {
-		m.statusBar.SetMessage("No PR selected", true)
-		return m, nil
-	}
-
-	if len(args) > 0 {
-		path := strings.Join(args, " ")
-		m.repoLinkView.ActivateWithPath(pr.Repository.FullName, path)
-	} else {
-		existingLink, _ := m.repository.GetRepositoryLinkByRepoFullName(pr.Repository.FullName)
-		if existingLink != nil {
-			m.repoLinkView.ActivateWithPath(pr.Repository.FullName, existingLink.LocalPath)
-		} else {
-			m.repoLinkView.Activate(pr.Repository.FullName)
-		}
-	}
-
-	return m, nil
+	return m.openLinkDialog(strings.Join(args, " ")), nil
 }
 
 func handleReposCommand(m Model, args []string) (Model, tea.Cmd) {
@@ -1706,52 +1681,23 @@ func handleSettingsCommand(m Model, args []string) (Model, tea.Cmd) {
 // handleCheckoutKey checks out the PR's branch, except in the diff, where g is the first key of the
 // vim gg motion.
 func handleCheckoutKey(m Model) (Model, tea.Cmd) {
-	if m.state != ViewPRInspect {
-		return m, nil
-	}
-	if m.prInspect.GetMode() == views.PRInspectModeDiff {
+	if m.state == ViewPRInspect && m.prInspect.GetMode() == views.PRInspectModeDiff {
 		m.prInspect.PressG()
 		return m, nil
 	}
-	newModel, cmd := m.handleCheckoutBranch()
-	return newModel.(Model), cmd
+	return m.checkoutSelectedPR()
 }
 
 func handleOpenFolderKey(m Model) (Model, tea.Cmd) {
-	if m.state != ViewPRInspect {
-		return m, nil
-	}
-	newModel, cmd := m.handleOpenRepoFolder()
-	return newModel.(Model), cmd
+	return m.openSelectedRepoFolder(), nil
 }
 
 func handlePullKey(m Model) (Model, tea.Cmd) {
-	if m.state != ViewPRInspect {
-		return m, nil
-	}
-	newModel, cmd := m.handlePullChanges()
-	return newModel.(Model), cmd
+	return m.pullSelectedPR(), nil
 }
 
 func handleLinkKey(m Model) (Model, tea.Cmd) {
-	if m.state != ViewPRInspect {
-		return m, nil
-	}
-
-	pr := m.prInspect.GetPR()
-	if pr == nil {
-		m.statusBar.SetMessage("No PR selected", true)
-		return m, nil
-	}
-
-	existingLink, _ := m.repository.GetRepositoryLinkByRepoFullName(pr.Repository.FullName)
-	if existingLink != nil {
-		m.repoLinkView.ActivateWithPath(pr.Repository.FullName, existingLink.LocalPath)
-	} else {
-		m.repoLinkView.Activate(pr.Repository.FullName)
-	}
-
-	return m, nil
+	return m.openLinkDialog(""), nil
 }
 
 // openCommentsMarkdown writes every comment of the inspected pull request, with the code each is

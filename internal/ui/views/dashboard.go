@@ -158,12 +158,19 @@ type DashboardViewModel struct {
 	lastViewed map[string]time.Time
 	newsWindow time.Duration
 	sections   [][]domain.PullRequest
+	repoLinks  RepositoryLinks
+	modes      []DashboardMode
 	cursors    []listCursor
 	focus      int
 	// focusChosen stops the focus from following the first filled pane once the user moved it.
 	focusChosen bool
 	width       int
 	height      int
+}
+
+// SetRepositoryLinks marks the pull requests whose repository is linked to a local clone.
+func (m *DashboardViewModel) SetRepositoryLinks(links RepositoryLinks) {
+	m.repoLinks = links
 }
 
 func NewDashboardView() *DashboardViewModel {
@@ -541,7 +548,7 @@ func (m *DashboardViewModel) layout() dashboardLayout {
 		}
 	}
 	return dashboardLayout{
-		widths:     splitEvenly(outerSize(m.width, paneHorizontalPadding), len(dashboardColumnPanes), paneHorizontalPadding),
+		widths:     splitEvenly(outerSize(m.width, paneHorizontalPadding)-m.modesOuterWidth(), len(dashboardColumnPanes), paneHorizontalPadding),
 		heights:    heights,
 		gridHeight: gridOuter,
 		runs:       runs,
@@ -568,7 +575,7 @@ func (m *DashboardViewModel) wantedRows(sections []int) []int {
 
 // gridNeededOuter is the height of the column whose lists need the most rows.
 func (m *DashboardViewModel) gridNeededOuter() int {
-	tallest := minDashboardGridOuter()
+	tallest := max(minDashboardGridOuter(), m.modesNeededOuter())
 	for _, sections := range dashboardColumnPanes {
 		needed := 0
 		for _, want := range m.wantedRows(sections) {
@@ -648,6 +655,9 @@ func (m *DashboardViewModel) View() string {
 			panes = append(panes, blankRows(outerSize(width, paneHorizontalPadding), spare))
 		}
 		columns[column] = lipgloss.JoinVertical(lipgloss.Left, panes...)
+	}
+	if m.showsModes() {
+		columns = append(columns, m.renderModes(layout.gridHeight))
 	}
 	grid := lipgloss.JoinHorizontal(lipgloss.Top, columns...)
 	runs := renderPaddedPane(m.renderRuns(), m.width, layout.runs.inner, layout.runs.padding, m.paneBorderColor(dashboardRunsPane))
@@ -774,7 +784,8 @@ func (m *DashboardViewModel) loadingSuffix(needs dashboardDetail) string {
 func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
 	news := m.newsOf(pr)
 	latest := news[0]
-	row := prRowWith(pr, true, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
+	linked := m.repoLinks.isLinked(pr)
+	row := prRowWith(pr, true, linked, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
 	appearance := activityAppearances[latest.Kind]
 	row.icon = renderListIcon(appearance.icon, appearance.color)
 
@@ -782,7 +793,7 @@ func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
 	if more := len(news) - 1; more > 0 {
 		description = fmt.Sprintf(dashboardNewsMoreFormat, description, more)
 	}
-	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr), description)
+	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr, linked), description)
 	return row
 }
 
@@ -795,7 +806,7 @@ func describeActivity(activity domain.Activity) string {
 
 // prRow shows the checks in the icon column once they are known, and names the failing ones.
 func (m *DashboardViewModel) prRow(pr domain.PullRequest) listRow {
-	row := prRow(pr, true)
+	row := prRow(pr, true, m.repoLinks.isLinked(pr))
 	checks, loaded := m.checks[pr.Key()]
 	switch {
 	case loaded:

@@ -17,6 +17,7 @@ type mockRepository struct {
 	prLastViewed       map[string]time.Time
 	settings           domain.Settings
 	session            domain.Session
+	repositoryLinks    []domain.RepositoryLink
 }
 
 func (m *mockRepository) ListPATs() ([]domain.PAT, error) {
@@ -90,14 +91,10 @@ func (m *mockRepository) SetActivePAT(id string) error {
 }
 
 func (m *mockRepository) ListRepositoryLinks() ([]domain.RepositoryLink, error) {
-	return nil, nil
+	return m.repositoryLinks, nil
 }
 
 func (m *mockRepository) GetRepositoryLink(id string) (*domain.RepositoryLink, error) {
-	return nil, nil
-}
-
-func (m *mockRepository) GetRepositoryLinkByRepoFullName(repoFullName string) (*domain.RepositoryLink, error) {
 	return nil, nil
 }
 

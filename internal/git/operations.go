@@ -12,10 +12,10 @@ import (
 )
 
 type RepoStatus struct {
-	IsGitRepo           bool
-	CurrentBranch       string
+	IsGitRepo             bool
+	CurrentBranch         string
 	HasUncommittedChanges bool
-	LocalPath           string
+	LocalPath             string
 }
 
 func ExpandPath(path string) (string, error) {
@@ -98,38 +98,17 @@ func GetRepoStatus(repoPath string) (*RepoStatus, error) {
 	return status, nil
 }
 
-func CheckoutBranch(repoPath, branchName string) error {
-	expandedPath, err := ExpandPath(repoPath)
+// TopLevel is the root of the working tree path is in, so linking from a subfolder links the clone.
+func TopLevel(path string) (string, error) {
+	expandedPath, err := ExpandPath(path)
 	if err != nil {
-		return err
+		return "", err
 	}
-
-	hasChanges, err := HasUncommittedChanges(expandedPath)
+	root, err := runGit(expandedPath, "rev-parse", "--show-toplevel")
 	if err != nil {
-		return err
+		return "", fmt.Errorf("%w: %s", ErrNotGitRepository, expandedPath)
 	}
-	if hasChanges {
-		return fmt.Errorf("cannot checkout: uncommitted changes in repository")
-	}
-
-	cmd := exec.Command("git", "-C", expandedPath, "fetch", "--prune")
-	if err := cmd.Run(); err != nil {
-		logger.Log("git fetch failed (continuing): %v", err)
-	}
-
-	cmd = exec.Command("git", "-C", expandedPath, "checkout", branchName)
-	output, err := cmd.CombinedOutput()
-	if err != nil {
-		checkoutErr := fmt.Errorf("checkout failed: %s", strings.TrimSpace(string(output)))
-		cmd = exec.Command("git", "-C", expandedPath, "checkout", "-b", branchName, "origin/"+branchName)
-		output, err = cmd.CombinedOutput()
-		if err != nil {
-			return fmt.Errorf("%v; also failed to create tracking branch: %s", checkoutErr, strings.TrimSpace(string(output)))
-		}
-	}
-
-	logger.Log("Checked out branch %s in %s", branchName, expandedPath)
-	return nil
+	return root, nil
 }
 
 func Pull(repoPath string) error {

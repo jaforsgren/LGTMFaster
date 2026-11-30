@@ -267,52 +267,6 @@ func TestSaveAndListRepositoryLinks(t *testing.T) {
 	}
 }
 
-func TestGetRepositoryLinkByRepoFullName(t *testing.T) {
-	tmpDir := t.TempDir()
-	oldHome := os.Getenv("HOME")
-	os.Setenv("HOME", tmpDir)
-	defer os.Setenv("HOME", oldHome)
-
-	repo, err := NewLocalRepository()
-	if err != nil {
-		t.Fatalf("Failed to create repository: %v", err)
-	}
-
-	link := domain.RepositoryLink{
-		ID:           "link-1",
-		RemoteURL:    "git@github.com:owner/repo.git",
-		RepoFullName: "owner/repo",
-		LocalPath:    "/home/user/projects/repo",
-	}
-
-	err = repo.SaveRepositoryLink(link)
-	if err != nil {
-		t.Fatalf("Failed to save repository link: %v", err)
-	}
-
-	found, err := repo.GetRepositoryLinkByRepoFullName("owner/repo")
-	if err != nil {
-		t.Fatalf("Failed to get link by repo name: %v", err)
-	}
-
-	if found == nil {
-		t.Fatal("Expected to find link, got nil")
-	}
-
-	if found.ID != link.ID {
-		t.Errorf("Expected ID %s, got %s", link.ID, found.ID)
-	}
-
-	notFound, err := repo.GetRepositoryLinkByRepoFullName("other/repo")
-	if err != nil {
-		t.Fatalf("Unexpected error: %v", err)
-	}
-
-	if notFound != nil {
-		t.Error("Expected nil for non-existent repo, got link")
-	}
-}
-
 func TestUpdateRepositoryLink(t *testing.T) {
 	tmpDir := t.TempDir()
 	oldHome := os.Getenv("HOME")

@@ -47,6 +47,10 @@ func (m *StatusBarModel) Message() string {
 	return m.message
 }
 
+func (m *StatusBarModel) IsError() bool {
+	return m.isError
+}
+
 // View renders the message over the help hints in exactly StatusBarHeight rows; both are truncated
 // because wrapping would push the layout past the terminal.
 func (m *StatusBarModel) View(help string) string {

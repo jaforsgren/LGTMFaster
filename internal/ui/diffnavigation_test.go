@@ -67,7 +67,7 @@ func TestGKey_ChecksOutOutsideTheDiff(t *testing.T) {
 	m.prInspect.SwitchToDescription()
 
 	m = pressKeys(m, "g")
-	if m.prInspect.PendingMotion() != "" || !strings.Contains(m.View(), "No local repository linked") {
+	if m.prInspect.PendingMotion() != "" || !strings.Contains(m.View(), "not linked to a local clone") {
 		t.Error("expected g to try a checkout in the description")
 	}
 }

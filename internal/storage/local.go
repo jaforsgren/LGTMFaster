@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"sync"
 	"time"
 
@@ -470,20 +471,6 @@ func (r *LocalRepository) GetRepositoryLink(id string) (*domain.RepositoryLink, 
 	return nil, fmt.Errorf("repository link not found: %s", id)
 }
 
-func (r *LocalRepository) GetRepositoryLinkByRepoFullName(repoFullName string) (*domain.RepositoryLink, error) {
-	r.mu.RLock()
-	defer r.mu.RUnlock()
-
-	for _, link := range r.config.RepositoryLinks {
-		if link.RepoFullName == repoFullName {
-			logger.Log("Found repository link for %s -> %s", repoFullName, link.LocalPath)
-			return &link, nil
-		}
-	}
-
-	return nil, nil
-}
-
 func (r *LocalRepository) SaveRepositoryLink(link domain.RepositoryLink) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -500,7 +487,9 @@ func (r *LocalRepository) SaveRepositoryLink(link domain.RepositoryLink) error {
 
 	if !found {
 		for i, l := range r.config.RepositoryLinks {
-			if l.RepoFullName == link.RepoFullName {
+			// Case-insensitive: a link made from a clone's remote may differ in case from the
+			// repository name the provider reports.
+			if strings.EqualFold(l.RepoFullName, link.RepoFullName) {
 				r.config.RepositoryLinks[i] = link
 				found = true
 				logger.Log("Updating repository link by repo name: %s -> %s", link.RepoFullName, link.LocalPath)

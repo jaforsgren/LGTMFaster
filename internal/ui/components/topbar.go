@@ -217,10 +217,6 @@ func (m *TopBarModel) SetExcludedFiles(state ExcludedFilesState) {
 	m.excludedFiles = state
 }
 
-func (m *TopBarModel) HasLinkedRepo() bool {
-	return m.linkedRepoPath != ""
-}
-
 // View lays the context, the accounts and the shortcuts out as headed sections divided by
 // vertical rules.
 func (m *TopBarModel) View() string {

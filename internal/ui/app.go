@@ -13,7 +13,6 @@ import (
 	"github.com/google/uuid"
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
 	"github.com/johanforsgren/lgtmfaster/internal/editor"
-	"github.com/johanforsgren/lgtmfaster/internal/git"
 	"github.com/johanforsgren/lgtmfaster/internal/logger"
 	"github.com/johanforsgren/lgtmfaster/internal/provider/factory"
 	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
@@ -78,6 +77,10 @@ type Model struct {
 	descriptionEditView *views.DescriptionEditViewModel
 	logsView            *views.LogsViewModel
 	repoLinkView        *views.RepoLinkViewModel
+	// repoLinks are the local clones pull requests' repositories are linked to.
+	repoLinks views.RepositoryLinks
+	// checkoutRunning refuses a second checkout while one is still changing a clone.
+	checkoutRunning     bool
 	reposView           *views.ReposViewModel
 	pipelineListView    *views.PipelineListViewModel
 	pipelineRunsView    *views.PipelineRunsViewModel
@@ -185,6 +188,8 @@ func NewModel(repository domain.Repository) Model {
 	if settingsErr == nil {
 		m.setDiffExclusions(settings.DiffExclusions)
 	}
+	m = m.reloadRepositoryLinks()
+	m.dashboardView.SetModes(m.commandRegistry.Modes())
 	return m.loadSession()
 }
 
@@ -247,7 +252,17 @@ func (m Model) isInInputMode() bool {
 	return false
 }
 
+// Update refreshes the top bar's shortcuts after every message: which ones apply depends on the
+// selected pull request (is its repository linked?), and nearly any key or load can change that.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	next, cmd := m.update(msg)
+	if model, ok := next.(Model); ok {
+		model.updateShortcuts()
+	}
+	return next, cmd
+}
+
+func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	var cmds []tea.Cmd
 
@@ -399,7 +414,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			if m.repoLinkView.IsActive() {
 				switch key {
 				case "enter":
-					return m.handleRepoLinkConfirm()
+					return m.confirmRepoLink()
 				case "tab":
 					m.repoLinkView.SelectSuggestion()
 					return m, nil
@@ -948,6 +963,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case PipelineTriggeredMsg:
 		return m.handlePipelineTriggered(msg)
+
+	case CheckoutFinishedMsg:
+		return m.handleCheckoutFinished(msg), nil
 
 	case ClearStatusMsg:
 		m.statusBar.ClearMessage()
@@ -1637,7 +1655,7 @@ func (m Model) getProviderForPAT(patID string) domain.Provider {
 }
 
 func (m Model) updateShortcuts() {
-	hasLinkedRepo := m.topBar.HasLinkedRepo()
+	_, hasLinkedRepo := m.repoLinks.For(m.selectedPR())
 	shortcuts := m.commandRegistry.GetContextualShortcuts(m.state, hasLinkedRepo)
 	m.topBar.SetShortcuts(shortcuts)
 }
@@ -1725,39 +1743,6 @@ type PRGroupLoadedMsg struct {
 	LoadError error
 }
 
-func (m Model) handleRepoLinkConfirm() (tea.Model, tea.Cmd) {
-	if !m.repoLinkView.IsValidRepo() {
-		m.statusBar.SetMessage("Invalid path: not a git repository", true)
-		return m, nil
-	}
-
-	path := m.repoLinkView.GetValidatedPath()
-	repoFullName := m.repoLinkView.GetRepoFullName()
-
-	remoteURL, err := git.GetRemoteURL(path)
-	if err != nil {
-		logger.LogError("GET_REMOTE_URL", path, err)
-	}
-
-	link := domain.RepositoryLink{
-		ID:           uuid.New().String(),
-		RemoteURL:    remoteURL,
-		RepoFullName: repoFullName,
-		LocalPath:    path,
-		LinkedAt:     time.Now(),
-	}
-
-	if err := m.repository.SaveRepositoryLink(link); err != nil {
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to save link: %v", err), true)
-		return m, nil
-	}
-
-	m.repoLinkView.Deactivate()
-	m.statusBar.SetMessage(fmt.Sprintf("Linked %s to %s", repoFullName, path), false)
-	m.updateShortcuts()
-	return m, nil
-}
-
 func (m Model) handleReposOpenFolder() (tea.Model, tea.Cmd) {
 	link := m.reposView.GetSelectedLink()
 	if link == nil {
@@ -1784,95 +1769,11 @@ func (m Model) handleReposDeleteLink() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
+	m = m.reloadRepositoryLinks()
 	links, _ := m.repository.ListRepositoryLinks()
 	m.reposView.SetLinks(links)
 	m.statusBar.SetMessage(fmt.Sprintf("Unlinked %s", link.RepoFullName), false)
 	return m, nil
-}
-
-func (m Model) handleCheckoutBranch() (tea.Model, tea.Cmd) {
-	pr := m.prInspect.GetPR()
-	if pr == nil {
-		return m, nil
-	}
-
-	link, err := m.repository.GetRepositoryLinkByRepoFullName(pr.Repository.FullName)
-	if err != nil || link == nil {
-		m.statusBar.SetMessage("No local repository linked", true)
-		return m, nil
-	}
-
-	branch := pr.SourceBranch
-	if err := git.CheckoutBranch(link.LocalPath, branch); err != nil {
-		m.statusBar.SetMessage(fmt.Sprintf("Checkout failed: %v", err), true)
-		return m, nil
-	}
-
-	m.statusBar.SetMessage(fmt.Sprintf("Checked out branch %s", branch), false)
-	return m, nil
-}
-
-func (m Model) handlePullChanges() (tea.Model, tea.Cmd) {
-	pr := m.prInspect.GetPR()
-	if pr == nil {
-		return m, nil
-	}
-
-	link, err := m.repository.GetRepositoryLinkByRepoFullName(pr.Repository.FullName)
-	if err != nil || link == nil {
-		m.statusBar.SetMessage("No local repository linked", true)
-		return m, nil
-	}
-
-	if err := git.Pull(link.LocalPath); err != nil {
-		m.statusBar.SetMessage(fmt.Sprintf("Pull failed: %v", err), true)
-		return m, nil
-	}
-
-	m.statusBar.SetMessage("Pulled latest changes", false)
-	return m, nil
-}
-
-func (m Model) handleOpenRepoFolder() (tea.Model, tea.Cmd) {
-	pr := m.prInspect.GetPR()
-	if pr == nil {
-		return m, nil
-	}
-
-	link, err := m.repository.GetRepositoryLinkByRepoFullName(pr.Repository.FullName)
-	if err != nil || link == nil {
-		m.statusBar.SetMessage("No local repository linked", true)
-		return m, nil
-	}
-
-	if err := openFolder(link.LocalPath); err != nil {
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to open folder: %v", err), true)
-		return m, nil
-	}
-
-	m.statusBar.SetMessage(fmt.Sprintf("Opened %s", link.LocalPath), false)
-	return m, nil
-}
-
-func (m Model) updateLinkedRepoInfo(pr *domain.PullRequest) {
-	if pr == nil {
-		m.topBar.ClearLinkedRepo()
-		return
-	}
-
-	link, err := m.repository.GetRepositoryLinkByRepoFullName(pr.Repository.FullName)
-	if err != nil || link == nil {
-		m.topBar.ClearLinkedRepo()
-		return
-	}
-
-	status, err := git.GetRepoStatus(link.LocalPath)
-	if err != nil {
-		m.topBar.SetLinkedRepo(link.LocalPath, "")
-		return
-	}
-
-	m.topBar.SetLinkedRepo(link.LocalPath, status.CurrentBranch)
 }
 
 func topBarAccounts(pats []domain.PAT) []components.Account {

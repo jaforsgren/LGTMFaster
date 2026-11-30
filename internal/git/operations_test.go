@@ -280,20 +280,6 @@ func TestGetRepoStatus(t *testing.T) {
 	}
 }
 
-func TestCheckoutBranch_WithUncommittedChanges(t *testing.T) {
-	tmpDir := setupTestGitRepo(t)
-
-	testFile := filepath.Join(tmpDir, "test.txt")
-	if err := os.WriteFile(testFile, []byte("test"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	err := CheckoutBranch(tmpDir, "newbranch")
-	if err == nil {
-		t.Error("Expected error when checking out with uncommitted changes")
-	}
-}
-
 func TestPull_WithUncommittedChanges(t *testing.T) {
 	tmpDir := setupTestGitRepo(t)
 

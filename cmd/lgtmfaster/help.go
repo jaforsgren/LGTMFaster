@@ -22,6 +22,7 @@ func helpPage() usage.Page {
 			programName + " [-debug <file>]",
 			programName + " -prs | -pl",
 			programName + " -pr [pull request options]",
+			programName + " " + linkCommand + " [folder]",
 		},
 		Sections: []usage.Section{
 			{Title: "Options:", Options: []usage.Option{optionDebug, optionHelp}},
@@ -36,6 +37,7 @@ func helpPage() usage.Page {
 			{Command: programName + " -pr -t develop -a 1234", Help: "into develop, linked to work item 1234"},
 			{Command: programName + " -pr -de", Help: "write the description in $EDITOR first"},
 			{Command: programName + ` -pr -i -a "1234,5678"`, Help: "open the TUI's new PR form, prefilled"},
+			{Command: programName + " " + linkCommand, Help: "link this clone to its origin repository, for checking out its PRs (g)"},
 		},
 	}
 }

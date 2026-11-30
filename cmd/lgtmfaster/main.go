@@ -15,21 +15,34 @@ import (
 	"github.com/johanforsgren/lgtmfaster/internal/listing"
 	"github.com/johanforsgren/lgtmfaster/internal/logger"
 	"github.com/johanforsgren/lgtmfaster/internal/provider/factory"
+	"github.com/johanforsgren/lgtmfaster/internal/repolink"
 	"github.com/johanforsgren/lgtmfaster/internal/storage"
 	"github.com/johanforsgren/lgtmfaster/internal/ui"
 	"github.com/johanforsgren/lgtmfaster/internal/usage"
 )
 
-// currentRepository is where -pr looks for the branch to open a pull request from.
+// currentRepository is where -pr looks for the branch to open a pull request from, and what link
+// links when given no folder.
 const currentRepository = "."
 
-var errListingWithPR = errors.New("-prs and -pl cannot be combined with -pr")
+// linkCommand links a local clone: "lgtmfaster link [folder]".
+const linkCommand = "link"
+
+var (
+	errListingWithPR    = errors.New("-prs and -pl cannot be combined with -pr")
+	errUnknownCommand   = errors.New("unknown command")
+	errLinkWithOptions  = errors.New(linkCommand + " cannot be combined with -pr, -prs or -pl")
+	errTooManyLinkPaths = errors.New(linkCommand + " takes at most one folder")
+)
 
 func main() {
 	debugLog, prFlags, listFlags := registerFlags(flag.CommandLine)
 	flag.Usage = func() { usage.Write(flag.CommandLine.Output(), helpPage()) }
 	flag.Parse()
 	if err := validateFlags(prFlags, listFlags); err != nil {
+		exitWithError("Error: %v\n", err)
+	}
+	if err := validateCommand(flag.Args(), prFlags, listFlags); err != nil {
 		exitWithError("Error: %v\n", err)
 	}
 
@@ -55,6 +68,11 @@ func main() {
 		exitWithError("Error initializing storage: %v\n", err)
 	}
 	logger.Log("Storage initialized successfully")
+
+	if flag.NArg() > 0 {
+		linkClone(repo, linkFolder(flag.Args()))
+		return
+	}
 
 	if listFlags.Requested() {
 		printListing(listFlags, repo)
@@ -87,6 +105,41 @@ func validateFlags(prFlags *headless.Flags, listFlags *listing.Flags) error {
 		return errListingWithPR
 	}
 	return nil
+}
+
+// validateCommand accepts no arguments, or the link command with at most one folder and no other
+// mode.
+func validateCommand(args []string, prFlags *headless.Flags, listFlags *listing.Flags) error {
+	if len(args) == 0 {
+		return nil
+	}
+	if args[0] != linkCommand {
+		return fmt.Errorf("%w: %s", errUnknownCommand, args[0])
+	}
+	if len(args) > 2 {
+		return errTooManyLinkPaths
+	}
+	if prFlags.PR || listFlags.Requested() {
+		return errLinkWithOptions
+	}
+	return nil
+}
+
+func linkFolder(args []string) string {
+	if len(args) > 1 {
+		return args[1]
+	}
+	return currentRepository
+}
+
+// linkClone links the clone folder is in to the repository its origin points at, so the TUI can
+// check out that repository's pull requests there.
+func linkClone(repo domain.Repository, folder string) {
+	link, err := repolink.LinkClone(repo, folder)
+	if err != nil {
+		exitWithError("Error: %v\n", err)
+	}
+	fmt.Printf("Linked %s to %s\n", link.RepoFullName, link.LocalPath)
 }
 
 // printListing prints the pull requests or pipelines the flags ask for; ctrl+c cancels the requests.
