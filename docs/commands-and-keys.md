@@ -1,5 +1,16 @@
 # Commands and keys
 
+## Opening things
+
+cmdban, postOffice and LGTMFaster use the same keys to open an item outside the TUI:
+
+| Key | Action |
+|---|---|
+| `ctrl+g` | Edit in `$EDITOR`; the change is saved back |
+| `o` | View read-only in `$EDITOR` (markdown, report) |
+| `ctrl+o` | Open in the browser |
+| `O` | Open what the item lives in: the board in the browser, the file in Finder, the repository folder |
+
 ## Commands
 
 `:` opens the command bar; `tab` completes command names (and branches after `:pr `).
@@ -70,11 +81,11 @@ The details pane (`tab`) shows the PR's info, including how many comment threads
 | `a` / `r` | Approve / request changes, posting the queued comments too |
 | `ctrl+s` | Submit the review |
 | `C` | Commits; `enter` opens a commit's diff, `q` steps back (commit → commits → PR diff → description) |
-| `c` | Comments view; `ctrl+o` there opens all comments as markdown |
+| `c` | Comments view; `o` there opens all comments read-only in `$EDITOR` as markdown |
 | `e` | Edit the description (`ctrl+g` opens `$EDITOR`) |
 | `m` | Merge |
 | `L` | Link the repository to a local folder |
-| `g` / `P` / `o` | Check out the branch / pull / open the folder (linked repositories) |
+| `g` / `P` / `O` | Check out the branch / pull / open the folder (linked repositories) |
 
 Inline comments show the file, line and surrounding code while you write them. They are queued (💭 in the diff) and posted with the review.
 

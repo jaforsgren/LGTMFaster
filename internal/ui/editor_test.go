@@ -42,3 +42,21 @@ func TestCommentsMarkdownClosed_RemovesTheFileAndReportsEditorErrors(t *testing.
 		t.Error("expected the editor error in the status bar")
 	}
 }
+
+func TestCommentsView_OpenReadOnlyKeyOpensTheEditorNotTheBrowser(t *testing.T) {
+	opened := recordOpened(t)
+	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m.commentDetailView.Activate(nil, nil)
+	t.Cleanup(func() {
+		files, _ := filepath.Glob(filepath.Join(os.TempDir(), fmt.Sprintf(commentsMarkdownFilePattern, 0)))
+		for _, file := range files {
+			os.Remove(file)
+		}
+	})
+
+	_, cmd := pressKey(t, m, keyOpenReadOnly)
+
+	if cmd == nil || len(*opened) != 0 {
+		t.Errorf("expected an editor command and nothing handed to the system, got %v", *opened)
+	}
+}

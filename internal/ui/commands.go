@@ -636,9 +636,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			RequiresLinkedRepo: true,
 		},
 		{
-			Keys:               []string{keyOpenFolder},
+			Keys:               []string{keyOpenLocation},
 			Description:        "Open local repo folder",
-			ShortHelp:          keyOpenFolder,
+			ShortHelp:          keyOpenLocation,
 			Handler:            handleOpenFolderKey,
 			AvailableIn:        []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
 			RequiresLinkedRepo: true,

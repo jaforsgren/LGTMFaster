@@ -234,7 +234,7 @@ func (m *ReposViewModel) View() string {
 		Foreground(lipgloss.Color("#6B7280")).
 		Italic(true)
 
-	help := "j/k: Navigate | o: Open folder | d: Delete link | r: Refresh | Esc: Close"
+	help := "j/k: Navigate | O: Open folder | d: Delete link | r: Refresh | Esc: Close"
 	b.WriteString(helpStyle.Render(help))
 
 	boxStyle := lipgloss.NewStyle().

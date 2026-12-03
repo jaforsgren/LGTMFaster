@@ -21,7 +21,8 @@ const (
 
 const (
 	mergeRunsTitleFormat = "Runs of #%d %s, merged as %s"
-	mergeRunsHelp        = "↑/↓: move | enter: open run | ctrl+o: open in browser | esc: close"
+	keyOpenBrowser       = "ctrl+o"
+	mergeRunsHelp        = "↑/↓: move | enter: open run | " + keyOpenBrowser + ": open in browser | esc: close"
 	loadingMergeRunsList = "Looking for the runs that built the merge commit..."
 	noMergeRunsList      = "No pipeline run built the merge commit on the target branch."
 	mergeRunsInset       = 4
@@ -94,7 +95,7 @@ func (m *MergeRunsViewModel) HandleKey(msg tea.KeyMsg) MergeRunsAction {
 		if m.Selected() != nil {
 			return MergeRunsActionOpen
 		}
-	case "ctrl+o":
+	case keyOpenBrowser:
 		if m.Selected() != nil {
 			return MergeRunsActionOpenBrowser
 		}

@@ -71,7 +71,7 @@ func (m *CommentDetailViewModel) View() string {
 		Foreground(lipgloss.Color("#6B7280")).
 		Italic(true)
 
-	help := helpStyle.Render("\nq/Esc: Back to Diff | ctrl+o: Open as markdown")
+	help := helpStyle.Render("\nq/Esc: Back to Diff | o: Open read-only in editor")
 
 	return content + "\n" + help
 }

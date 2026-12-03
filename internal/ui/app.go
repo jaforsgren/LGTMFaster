@@ -302,7 +302,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				switch key {
 				case "ctrl+s":
 					return m, m.submitReview()
-				case "ctrl+g":
+				case keyOpenEditor:
 					content := m.reviewView.GetValue()
 					return m, m.openExternalEditor(content, EditorSourceReview)
 				case "esc":
@@ -343,7 +343,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					}
 					m.inlineCommentView.Deactivate()
 					return m, nil
-				case "ctrl+g":
+				case keyOpenEditor:
 					content := m.inlineCommentView.GetValue()
 					return m, m.openExternalEditor(content, EditorSourceInlineComment)
 				case "esc":
@@ -360,7 +360,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				case "esc", "q":
 					m.commentDetailView.Deactivate()
 					return m, nil
-				case keyOpenBrowser:
+				case keyOpenReadOnly:
 					return m.openCommentsMarkdown()
 				default:
 					cmd = m.commentDetailView.Update(msg)
@@ -399,7 +399,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				switch key {
 				case "ctrl+s":
 					return m, m.saveDescription()
-				case "ctrl+g":
+				case keyOpenEditor:
 					content := m.descriptionEditView.GetValue()
 					return m, m.openExternalEditor(content, EditorSourceDescriptionEdit)
 				case "esc":
@@ -444,7 +444,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				case "k", "up":
 					m.reposView.MoveUp()
 					return m, nil
-				case "o":
+				case keyOpenLocation:
 					return m.handleReposOpenFolder()
 				case "d":
 					return m.handleReposDeleteLink()

@@ -165,3 +165,20 @@ func TestPRList_MarksPRsOfLinkedRepositories(t *testing.T) {
 		t.Errorf("expected only the linked repository's PR marked:\n%s", view)
 	}
 }
+
+func TestOpenFolderKey_OpensTheLinkedClone(t *testing.T) {
+	var folders []string
+	previous := openFolder
+	openFolder = func(path string) error {
+		folders = append(folders, path)
+		return nil
+	}
+	t.Cleanup(func() { openFolder = previous })
+	m := linkTestModel(t)
+
+	pressKey(t, m, keyOpenLocation)
+
+	if len(folders) != 1 || folders[0] != linkedTestClone {
+		t.Errorf("expected %s opened, got %v", linkedTestClone, folders)
+	}
+}
