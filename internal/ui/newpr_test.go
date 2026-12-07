@@ -261,7 +261,7 @@ func TestNewPRPrefix_AnotherKeyDropsItAndRunsAsUsual(t *testing.T) {
 func TestNewPRShortcut_ShownInTheTopBar(t *testing.T) {
 	registry := NewCommandRegistry()
 	for _, view := range []ViewState{ViewPRList, ViewDashboard} {
-		shortcuts := strings.Join(registry.GetContextualShortcuts(view, false), "\n")
+		shortcuts := strings.Join(registry.GetContextualShortcuts(view, shortcutSelection{}), "\n")
 		if !strings.Contains(shortcuts, "<"+keyNewPRPrefix+keyNewPR+"> New pull request") {
 			t.Errorf("view %v: expected the pr shortcut listed, got %q", view, shortcuts)
 		}

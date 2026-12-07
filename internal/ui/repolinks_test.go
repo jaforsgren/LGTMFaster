@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
 	"github.com/johanforsgren/lgtmfaster/internal/git"
+	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
 )
 
 const (
@@ -163,6 +164,57 @@ func TestPRList_MarksPRsOfLinkedRepositories(t *testing.T) {
 	view := m.prListView.View()
 	if !strings.Contains(view, "⌂ Linked") || strings.Contains(view, "⌂ Unlinked") {
 		t.Errorf("expected only the linked repository's PR marked:\n%s", view)
+	}
+}
+
+// fakeCurrentBranch makes every clone report branch as checked out.
+func fakeCurrentBranch(t *testing.T, branch string) {
+	t.Helper()
+	original := currentBranch
+	currentBranch = func(string) (string, error) { return branch, nil }
+	t.Cleanup(func() { currentBranch = original })
+}
+
+func readBranches(t *testing.T, m Model) Model {
+	t.Helper()
+	cmd := m.readCheckedOutBranches()
+	if cmd == nil {
+		t.Fatal("expected the branches read")
+	}
+	next, _ := m.Update(cmd())
+	return next.(Model)
+}
+
+func TestCheckedOutBranches_MarkThePRWhoseBranchIsCheckedOut(t *testing.T) {
+	m := linkTestModel(t)
+	fakeCurrentBranch(t, "feature/a")
+
+	m = readBranches(t, m)
+
+	view := m.prListView.View()
+	if !strings.Contains(view, "⎇ Linked") || strings.Contains(view, "⌂ Linked") {
+		t.Errorf("expected the PR marked as checked out:\n%s", view)
+	}
+}
+
+func TestCheckedOutBranches_ShowInTheTopBarOfTheInspectedPR(t *testing.T) {
+	m := linkTestModel(t)
+	pr := *m.prListView.GetSelectedPR()
+	m.state = ViewPRInspect
+	m.prInspect.SetPR(&pr)
+	m.topBar.SetView(components.ViewNamePRInspect)
+	m.topBar.SetContext(pr.Repository.FullName, "1")
+
+	fakeCurrentBranch(t, "main")
+	m = readBranches(t, m)
+	if bar := m.topBar.View(); !strings.Contains(bar, "not checked out") || !strings.Contains(bar, "[main]") {
+		t.Errorf("expected not checked out on main, got:\n%s", bar)
+	}
+
+	fakeCurrentBranch(t, pr.SourceBranch)
+	m = readBranches(t, m)
+	if bar := m.topBar.View(); strings.Contains(bar, "not checked out") || !strings.Contains(bar, "checked out") {
+		t.Errorf("expected checked out, got:\n%s", bar)
 	}
 }
 

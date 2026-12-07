@@ -127,6 +127,17 @@ func (m *PRInspectViewModel) SetComments(comments []domain.Comment) {
 	m.updateViewport()
 }
 
+// SetDraft records the new draft state when prKey is the inspected pull request.
+func (m *PRInspectViewModel) SetDraft(prKey string, isDraft bool) {
+	if m.pr == nil || m.pr.Key() != prKey {
+		return
+	}
+	updated := *m.pr
+	updated.IsDraft = isDraft
+	m.pr = &updated
+	m.updateViewport()
+}
+
 func (m *PRInspectViewModel) GetPR() *domain.PullRequest {
 	return m.pr
 }

@@ -263,3 +263,46 @@ func TestTopBarView_MergeConflictBadge(t *testing.T) {
 		}
 	}
 }
+
+const (
+	longClonePath  = "/Users/someone/DEV/company/product/Product.Internal.Backend"
+	longBranchName = "CR-008-2355-protected-persona-head-office-address"
+	diffTerminal   = 180
+)
+
+func linkedDiffTopBar(checkedOut bool) *TopBarModel {
+	m := NewTopBar()
+	m.SetWidth(diffTerminal)
+	m.SetView(ViewNamePRDiff)
+	m.SetContext("product-internal/product-internal-backend", "2355")
+	m.SetLinkedRepo(longClonePath, longBranchName, checkedOut)
+	m.SetShortcuts(testShortcuts(6))
+	return m
+}
+
+func TestTopBarView_LongLinkedCloneLeavesRoomForShortcuts(t *testing.T) {
+	for _, checkedOut := range []bool{true, false} {
+		m := linkedDiffTopBar(checkedOut)
+		if view := m.View(); !strings.Contains(view, "Action 0") {
+			t.Errorf("checked out %v: expected the shortcuts beside a long linked clone, got:\n%s", checkedOut, view)
+		}
+	}
+}
+
+func TestTopBarView_NamesTheCloneBranchOnlyWhenItIsAnother(t *testing.T) {
+	checkedOut := linkedDiffTopBar(true)
+	if strings.Contains(checkedOut.View(), "[CR-008") {
+		t.Error("expected no branch when the PR's branch is checked out")
+	}
+	other := linkedDiffTopBar(false)
+	if !strings.Contains(other.View(), "[CR-008") {
+		t.Error("expected the clone's branch when another one is checked out")
+	}
+}
+
+func TestBuildContextInfo_CapsTheColumnWidth(t *testing.T) {
+	m := linkedDiffTopBar(false)
+	if width := columnWidth(m.buildContextInfo()); width > topBarContextMax {
+		t.Errorf("context column is %d wide, want at most %d", width, topBarContextMax)
+	}
+}

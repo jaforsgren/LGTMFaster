@@ -18,6 +18,8 @@ const (
 	remoteBranchPrefix    = remoteName + "/"
 	checkoutLogOperation  = "CHECKOUT"
 	repairLogOperation    = "CHECKOUT_REPAIR"
+	// maxNamedFiles is how many changed files a refused checkout names; the status bar is one line.
+	maxNamedFiles = 3
 )
 
 // inProgressMarkers are the files git keeps in its directory while a merge, rebase, cherry-pick,
@@ -125,9 +127,22 @@ func ensureCheckoutPossible(repoPath, branch string) error {
 		return err
 	}
 	if len(changes) > 0 {
-		return fmt.Errorf("%w in %d file(s); commit or stash them first", ErrUncommittedChanges, len(changes))
+		return fmt.Errorf("%w in %d file(s) (%s); commit or stash them first", ErrUncommittedChanges, len(changes), namedFiles(changes))
 	}
 	return nil
+}
+
+// namedFiles names the first changed files of git status --porcelain lines ("XY path").
+func namedFiles(changes []string) string {
+	names := make([]string, 0, maxNamedFiles)
+	for _, change := range changes[:min(len(changes), maxNamedFiles)] {
+		_, path, _ := strings.Cut(strings.TrimSpace(change), " ")
+		names = append(names, strings.TrimSpace(path))
+	}
+	if len(changes) > maxNamedFiles {
+		names = append(names, "…")
+	}
+	return strings.Join(names, ", ")
 }
 
 // switchToBranch moves HEAD to the branch and brings it up to origin's when it is only behind;
@@ -221,9 +236,10 @@ func currentRef(repoPath string) (string, error) {
 	return commit, nil
 }
 
-// changedFiles lists every uncommitted change, untracked files included, as git status shows it.
+// changedFiles lists the uncommitted changes to tracked files. Untracked files do not count: they
+// survive switching branches, and when one is in the way git refuses the switch itself.
 func changedFiles(repoPath string) ([]string, error) {
-	output, err := runGit(repoPath, "status", "--porcelain")
+	output, err := runGit(repoPath, "status", "--porcelain", "--untracked-files=no")
 	if err != nil {
 		return nil, fmt.Errorf("failed to check git status: %v", err)
 	}

@@ -487,22 +487,27 @@ func (c *Client) CreatePullRequestReview(ctx context.Context, projectID string, 
 }
 
 func (c *Client) UpdatePullRequestDescription(ctx context.Context, projectID string, repoID string, pullRequestID int, description string) error {
-	updateRequest := git.GitPullRequest{
-		Description: &description,
+	if err := c.updatePullRequest(ctx, projectID, repoID, pullRequestID, git.GitPullRequest{Description: &description}); err != nil {
+		return fmt.Errorf("failed to update pull request description: %w", err)
 	}
+	return nil
+}
 
+func (c *Client) UpdatePullRequestDraft(ctx context.Context, projectID string, repoID string, pullRequestID int, isDraft bool) error {
+	if err := c.updatePullRequest(ctx, projectID, repoID, pullRequestID, git.GitPullRequest{IsDraft: &isDraft}); err != nil {
+		return fmt.Errorf("failed to update pull request draft state: %w", err)
+	}
+	return nil
+}
+
+func (c *Client) updatePullRequest(ctx context.Context, projectID string, repoID string, pullRequestID int, update git.GitPullRequest) error {
 	_, err := c.gitClient.UpdatePullRequest(ctx, git.UpdatePullRequestArgs{
 		RepositoryId:           &repoID,
 		PullRequestId:          &pullRequestID,
 		Project:                &projectID,
-		GitPullRequestToUpdate: &updateRequest,
+		GitPullRequestToUpdate: &update,
 	})
-
-	if err != nil {
-		return fmt.Errorf("failed to update pull request description: %w", err)
-	}
-
-	return nil
+	return err
 }
 
 // CompletePullRequest sends the pull request's current source commit along, which Azure DevOps

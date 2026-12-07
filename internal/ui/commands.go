@@ -40,11 +40,19 @@ type KeyBinding struct {
 	Handler            KeyHandler
 	AvailableIn        []ViewState
 	RequiresLinkedRepo bool
+	RequiresOwnOpenPR  bool
 	// Navigation bindings are listed in the status bar help line instead of the top bar shortcuts.
 	Navigation bool
 }
 
 const helpSeparator = " | "
+
+// shortcutSelection describes the selected pull request, which decides whether the shortcuts that
+// only apply to some pull requests are listed.
+type shortcutSelection struct {
+	hasLinkedRepo bool
+	isOwnOpenPR   bool
+}
 
 var allViewStates = []ViewState{ViewPATs, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard}
 
@@ -509,6 +517,14 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			AvailableIn: []ViewState{ViewPRInspect},
 		},
 		{
+			Keys:              []string{keyToggleDraft},
+			Description:       "Toggle draft",
+			ShortHelp:         keyToggleDraft,
+			Handler:           handleToggleDraftKey,
+			AvailableIn:       []ViewState{ViewPRInspect, ViewPRList, ViewDashboard},
+			RequiresOwnOpenPR: true,
+		},
+		{
 			Keys:        []string{keyInlineComment},
 			Description: "Inline comment on line",
 			ShortHelp:   keyInlineComment,
@@ -948,9 +964,9 @@ func (cr *CommandRegistry) GenerateHelpText() string {
 }
 
 // GetContextualShortcuts lists the view's actions for the top bar.
-func (cr *CommandRegistry) GetContextualShortcuts(state ViewState, hasLinkedRepo bool) []string {
+func (cr *CommandRegistry) GetContextualShortcuts(state ViewState, selection shortcutSelection) []string {
 	var shortcuts []string
-	for _, kb := range cr.visibleBindings(state, hasLinkedRepo, false) {
+	for _, kb := range cr.visibleBindings(state, selection, false) {
 		shortcuts = append(shortcuts, fmt.Sprintf("<%s> %s", kb.ShortHelp, kb.Description))
 	}
 	return shortcuts
@@ -959,7 +975,7 @@ func (cr *CommandRegistry) GetContextualShortcuts(state ViewState, hasLinkedRepo
 // NavigationHelp lists the view's navigation keys for the status bar help line.
 func (cr *CommandRegistry) NavigationHelp(state ViewState) string {
 	var hints []string
-	for _, kb := range cr.visibleBindings(state, false, true) {
+	for _, kb := range cr.visibleBindings(state, shortcutSelection{}, true) {
 		hints = append(hints, kb.ShortHelp+": "+kb.Description)
 	}
 	return strings.Join(hints, helpSeparator)
@@ -967,7 +983,7 @@ func (cr *CommandRegistry) NavigationHelp(state ViewState) string {
 
 // visibleBindings returns one binding per hint, in registration order, that is either a
 // navigation binding or an action binding as navigation asks.
-func (cr *CommandRegistry) visibleBindings(state ViewState, hasLinkedRepo, navigation bool) []*KeyBinding {
+func (cr *CommandRegistry) visibleBindings(state ViewState, selection shortcutSelection, navigation bool) []*KeyBinding {
 	var bindings []*KeyBinding
 	seen := make(map[string]bool)
 
@@ -975,7 +991,10 @@ func (cr *CommandRegistry) visibleBindings(state ViewState, hasLinkedRepo, navig
 		if kb.Navigation != navigation || !isInViews(state, kb.AvailableIn) {
 			continue
 		}
-		if kb.RequiresLinkedRepo && !hasLinkedRepo {
+		if kb.RequiresLinkedRepo && !selection.hasLinkedRepo {
+			continue
+		}
+		if kb.RequiresOwnOpenPR && !selection.isOwnOpenPR {
 			continue
 		}
 		if kb.Description == "" || kb.ShortHelp == "" || seen[kb.ShortHelp] {
@@ -1669,6 +1688,7 @@ func handleReposCommand(m Model, args []string) (Model, tea.Cmd) {
 		return m, nil
 	}
 
+	m = m.reloadRepositoryLinks()
 	m.reposView.SetLinks(links)
 	m.reposView.Activate()
 	return m, nil

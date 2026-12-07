@@ -95,6 +95,11 @@ type PullRequest struct {
 	PATID        string
 }
 
+// IsOwnOpen reports whether the user authored the pull request and it is still open.
+func (pr PullRequest) IsOwnOpen() bool {
+	return pr.Category == PRCategoryAuthored && pr.Status == PRStatusOpen
+}
+
 // IsClosed reports whether the pull request was merged or abandoned.
 func (pr PullRequest) IsClosed() bool {
 	return pr.Status == PRStatusMerged || pr.Status == PRStatusClosed

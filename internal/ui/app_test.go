@@ -196,6 +196,8 @@ type mockProvider struct {
 	mergeRuns          []domain.PipelineRun
 	mergeRunsErr       error
 	lastMerge          *domain.MergeCommit
+	draftCalls         []bool
+	draftErr           error
 }
 
 func (m *mockProvider) ListPullRequests(ctx context.Context, username string) ([]domain.PullRequest, error) {
@@ -238,6 +240,11 @@ func (m *mockProvider) MergePullRequest(ctx context.Context, identifier domain.P
 
 func (m *mockProvider) UpdatePullRequestDescription(ctx context.Context, identifier domain.PRIdentifier, description string) error {
 	return nil
+}
+
+func (m *mockProvider) SetPullRequestDraft(ctx context.Context, identifier domain.PRIdentifier, isDraft bool) error {
+	m.draftCalls = append(m.draftCalls, isDraft)
+	return m.draftErr
 }
 
 func (m *mockProvider) ListRecentlyPushedBranches(ctx context.Context, since time.Time) ([]domain.PushedBranch, error) {

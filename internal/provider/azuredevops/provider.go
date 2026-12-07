@@ -375,6 +375,24 @@ func (p *Provider) UpdatePullRequestDescription(ctx context.Context, identifier 
 	return nil
 }
 
+func (p *Provider) SetPullRequestDraft(ctx context.Context, identifier domain.PRIdentifier, isDraft bool) error {
+	logger.Log("AzureDevOps: Setting PR #%d in %s draft=%v", identifier.Number, identifier.Repository, isDraft)
+
+	projectID, repoID, err := p.resolveProjectAndRepoWithCache(ctx, identifier.Repository)
+	if err != nil {
+		logger.LogError("AZDO_SET_PR_DRAFT", identifier.Repository, err)
+		return err
+	}
+
+	if err := p.client.UpdatePullRequestDraft(ctx, projectID, repoID, identifier.Number, isDraft); err != nil {
+		logger.LogError("AZDO_SET_PR_DRAFT", fmt.Sprintf("%s#%d", identifier.Repository, identifier.Number), err)
+		return err
+	}
+
+	logger.Log("AzureDevOps: Successfully set PR #%d draft=%v", identifier.Number, isDraft)
+	return nil
+}
+
 // toDomainPullRequest converts a pull request, falling back to a built web URL when the API
 // response has no link to one.
 func (p *Provider) toDomainPullRequest(pr *git.GitPullRequest, projectName, repoName, currentUser string) domain.PullRequest {

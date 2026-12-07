@@ -24,8 +24,16 @@ const (
 	checkoutFailedFormat    = "Checkout of %s failed: %v (in %s; see :logs)"
 )
 
-// checkoutPRBranch is a variable so the tests can check out without a real clone.
-var checkoutPRBranch = git.CheckoutPRBranch
+// checkoutPRBranch and currentBranch are variables so the tests can do without real clones.
+var (
+	checkoutPRBranch = git.CheckoutPRBranch
+	currentBranch    = git.GetCurrentBranch
+)
+
+// CheckedOutBranchesMsg maps each linked clone's path to the branch checked out there.
+type CheckedOutBranchesMsg struct {
+	branches map[string]string
+}
 
 // CheckoutFinishedMsg carries the outcome of checking out a pull request's branch in its clone.
 type CheckoutFinishedMsg struct {
@@ -42,7 +50,7 @@ func (m Model) reloadRepositoryLinks() Model {
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to load repository links: %v", err), true)
 		return m
 	}
-	m.repoLinks = views.NewRepositoryLinks(links)
+	m.repoLinks = views.NewRepositoryLinks(links, m.checkedOutBranches)
 	m.prListView.SetRepositoryLinks(m.repoLinks)
 	m.dashboardView.SetRepositoryLinks(m.repoLinks)
 	return m
@@ -95,7 +103,7 @@ func (m Model) confirmRepoLink() (Model, tea.Cmd) {
 	m = m.reloadRepositoryLinks()
 	m.updateLinkedRepoInfo(m.prInspect.GetPR())
 	m.statusBar.SetMessage(fmt.Sprintf("Linked %s to %s", link.RepoFullName, link.LocalPath), false)
-	return m, nil
+	return m, m.readCheckedOutBranches()
 }
 
 // checkoutSelectedPR checks out the selected pull request's source branch in its linked clone,
@@ -119,16 +127,45 @@ func (m Model) checkoutSelectedPR() (Model, tea.Cmd) {
 	}
 }
 
-func (m Model) handleCheckoutFinished(msg CheckoutFinishedMsg) Model {
+// handleCheckoutFinished reports the outcome and rereads the branches, which a failed checkout
+// may have changed too before it was repaired.
+func (m Model) handleCheckoutFinished(msg CheckoutFinishedMsg) (Model, tea.Cmd) {
 	m.checkoutRunning = false
 	if msg.err != nil {
 		logger.LogError(checkoutLogOperation, msg.link.LocalPath, msg.err)
 		m.statusBar.SetMessage(fmt.Sprintf(checkoutFailedFormat, msg.result.Branch, msg.err, msg.link.LocalPath), true)
-		return m
+		return m, m.readCheckedOutBranches()
 	}
 	logger.Log("UI: %s in %s", msg.result.Summary(), msg.link.LocalPath)
 	// A diverged branch is checked out but not up to date, which the user has to sort out.
 	m.statusBar.SetMessage(fmt.Sprintf(checkoutSucceededFormat, msg.result.Summary(), msg.link.LocalPath), msg.result.Diverged)
+	return m, m.readCheckedOutBranches()
+}
+
+// readCheckedOutBranches reads, in the background, the branch each linked clone has checked out,
+// which the lists and the top bar compare with the pull requests' branches.
+func (m Model) readCheckedOutBranches() tea.Cmd {
+	links, err := m.repository.ListRepositoryLinks()
+	if err != nil || len(links) == 0 {
+		return nil
+	}
+	return func() tea.Msg {
+		branches := make(map[string]string, len(links))
+		for _, link := range links {
+			branch, err := currentBranch(link.LocalPath)
+			if err != nil {
+				logger.LogError(repoLinksLogOperation, link.LocalPath, err)
+				continue
+			}
+			branches[link.LocalPath] = branch
+		}
+		return CheckedOutBranchesMsg{branches: branches}
+	}
+}
+
+func (m Model) handleCheckedOutBranches(msg CheckedOutBranchesMsg) Model {
+	m.checkedOutBranches = msg.branches
+	m = m.reloadRepositoryLinks()
 	if m.state == ViewPRInspect {
 		m.updateLinkedRepoInfo(m.prInspect.GetPR())
 	}
@@ -162,18 +199,14 @@ func (m Model) openSelectedRepoFolder() Model {
 	return m
 }
 
-// updateLinkedRepoInfo shows the inspected pull request's clone and its checked out branch in the
-// top bar.
+// updateLinkedRepoInfo shows the inspected pull request's clone in the top bar, with the branch
+// checked out there and whether it is the pull request's.
 func (m Model) updateLinkedRepoInfo(pr *domain.PullRequest) {
 	link, ok := m.repoLinks.For(pr)
 	if !ok {
 		m.topBar.ClearLinkedRepo()
 		return
 	}
-	status, err := git.GetRepoStatus(link.LocalPath)
-	if err != nil {
-		m.topBar.SetLinkedRepo(link.LocalPath, "")
-		return
-	}
-	m.topBar.SetLinkedRepo(link.LocalPath, status.CurrentBranch)
+	branch, _ := m.repoLinks.CheckedOutBranch(link)
+	m.topBar.SetLinkedRepo(link.LocalPath, branch, m.repoLinks.IsCheckedOut(pr))
 }

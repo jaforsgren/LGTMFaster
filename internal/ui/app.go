@@ -79,6 +79,8 @@ type Model struct {
 	repoLinkView        *views.RepoLinkViewModel
 	// repoLinks are the local clones pull requests' repositories are linked to.
 	repoLinks views.RepositoryLinks
+	// checkedOutBranches maps each linked clone's path to its checked out branch, as last read.
+	checkedOutBranches map[string]string
 	// checkoutRunning refuses a second checkout while one is still changing a clone.
 	checkoutRunning     bool
 	reposView           *views.ReposViewModel
@@ -194,7 +196,7 @@ func NewModel(repository domain.Repository) Model {
 }
 
 func (m Model) Init() tea.Cmd {
-	return m.loadPATs()
+	return tea.Batch(m.loadPATs(), m.readCheckedOutBranches())
 }
 
 func (m Model) isInInputMode() bool {
@@ -739,13 +741,13 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.topBar.SetPRBreakdown(authored, assigned, other)
 		if msg.background {
 			m.topBar.SetLastRefresh(time.Now())
-			return m, tea.Batch(m.loadPRListDetails(), m.refreshDashboardPRs())
+			return m, tea.Batch(m.loadPRListDetails(), m.refreshDashboardPRs(), m.readCheckedOutBranches())
 		}
 		var resultsCmd, resumeCmd tea.Cmd
 		m, resultsCmd = m.showPRResults()
 		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d pull requests", len(msg.prs)), false)
 		m, resumeCmd = m.resumePRs(true)
-		return m, tea.Batch(clearStatusAfterDelay(4*time.Second), resultsCmd, resumeCmd)
+		return m, tea.Batch(clearStatusAfterDelay(4*time.Second), resultsCmd, resumeCmd, m.readCheckedOutBranches())
 
 	case MergeRunsLoadedMsg:
 		return m.handleMergeRunsLoaded(msg)
@@ -817,6 +819,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.prInspect.SetPR(pr)
 		}
 		return m, clearStatusAfterDelay(4 * time.Second)
+
+	case PRDraftToggledMsg:
+		return m.handlePRDraftToggled(msg)
+
+	case PRDraftToggleErrorMsg:
+		return m.handlePRDraftToggleError(msg)
 
 	case DescriptionUpdateErrorMsg:
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to update description: %v", msg.err), true)
@@ -965,7 +973,10 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handlePipelineTriggered(msg)
 
 	case CheckoutFinishedMsg:
-		return m.handleCheckoutFinished(msg), nil
+		return m.handleCheckoutFinished(msg)
+
+	case CheckedOutBranchesMsg:
+		return m.handleCheckedOutBranches(msg), nil
 
 	case ClearStatusMsg:
 		m.statusBar.ClearMessage()
@@ -1655,8 +1666,13 @@ func (m Model) getProviderForPAT(patID string) domain.Provider {
 }
 
 func (m Model) updateShortcuts() {
-	_, hasLinkedRepo := m.repoLinks.For(m.selectedPR())
-	shortcuts := m.commandRegistry.GetContextualShortcuts(m.state, hasLinkedRepo)
+	pr := m.selectedPR()
+	_, hasLinkedRepo := m.repoLinks.For(pr)
+	selection := shortcutSelection{
+		hasLinkedRepo: hasLinkedRepo,
+		isOwnOpenPR:   pr != nil && pr.IsOwnOpen(),
+	}
+	shortcuts := m.commandRegistry.GetContextualShortcuts(m.state, selection)
 	m.topBar.SetShortcuts(shortcuts)
 }
 

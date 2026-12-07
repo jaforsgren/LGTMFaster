@@ -475,10 +475,10 @@ func TestPipelineKeyBindingsRegistered(t *testing.T) {
 func TestPipelineShortcutsShowApprovalOnlyInRunView(t *testing.T) {
 	registry := NewCommandRegistry()
 
-	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRun, false), "Approve stage") {
+	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRun, shortcutSelection{}), "Approve stage") {
 		t.Error("expected approve shortcut in run view")
 	}
-	if containsShortcut(registry.GetContextualShortcuts(ViewPipelineList, false), "Approve stage") {
+	if containsShortcut(registry.GetContextualShortcuts(ViewPipelineList, shortcutSelection{}), "Approve stage") {
 		t.Error("expected no approve shortcut in pipeline list")
 	}
 }
@@ -557,16 +557,16 @@ func TestFoldKeys_OnlyActInPipelineList(t *testing.T) {
 func TestPipelineShortcutsIncludeNewKeys(t *testing.T) {
 	registry := NewCommandRegistry()
 
-	listShortcuts := registry.GetContextualShortcuts(ViewPipelineList, false)
+	listShortcuts := registry.GetContextualShortcuts(ViewPipelineList, shortcutSelection{})
 	for _, description := range []string{"Fold/unfold", "Fold/unfold all", "Toggle favorite", "Toggle details pane", "Open in browser"} {
 		if !containsShortcut(listShortcuts, description) {
 			t.Errorf("expected %q in pipeline list shortcuts", description)
 		}
 	}
-	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRuns, false), "Toggle details pane") {
+	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRuns, shortcutSelection{}), "Toggle details pane") {
 		t.Error("expected details pane shortcut in runs view")
 	}
-	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRun, false), "Toggle favorite") {
+	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRun, shortcutSelection{}), "Toggle favorite") {
 		t.Error("expected favorite shortcut in run view")
 	}
 }
@@ -623,7 +623,7 @@ func TestEnterPipelineRuns_MarksPipelineViewed(t *testing.T) {
 }
 
 func TestSortShortcut_ShownOnceInTopBar(t *testing.T) {
-	shortcuts := NewCommandRegistry().GetContextualShortcuts(ViewPipelineList, false)
+	shortcuts := NewCommandRegistry().GetContextualShortcuts(ViewPipelineList, shortcutSelection{})
 
 	count := 0
 	for _, shortcut := range shortcuts {

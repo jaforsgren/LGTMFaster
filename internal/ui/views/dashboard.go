@@ -61,10 +61,6 @@ type dashboardSection struct {
 	orderedAt func(pr domain.PullRequest, state dashboardPRState) time.Time
 }
 
-func isOwnOpenPR(pr domain.PullRequest) bool {
-	return pr.Category == domain.PRCategoryAuthored && pr.Status == domain.PRStatusOpen
-}
-
 // followsPR reports whether the user authored or reviews the open pull request, whose activity the
 // News pane follows.
 func followsPR(pr domain.PullRequest) bool {
@@ -86,16 +82,16 @@ var dashboardSections = []dashboardSection{
 		return pr.Category == domain.PRCategoryAssigned && !pr.ReviewedByMe && !pr.IsDraft && pr.Status == domain.PRStatusOpen
 	}, byUpdate},
 	{"Created by you", 0, dashboardDetailNone, func(pr domain.PullRequest, _ dashboardPRState) bool {
-		return isOwnOpenPR(pr)
+		return pr.IsOwnOpen()
 	}, byUpdate},
 	{"News", 1, dashboardDetailActivity, func(pr domain.PullRequest, state dashboardPRState) bool {
 		return followsPR(pr) && len(state.news) > 0
 	}, byLatestNews},
 	{"Failing checks", 1, dashboardDetailChecks, func(pr domain.PullRequest, state dashboardPRState) bool {
-		return isOwnOpenPR(pr) && state.checksLoaded && state.checks.State == domain.CheckStateFailing
+		return pr.IsOwnOpen() && state.checksLoaded && state.checks.State == domain.CheckStateFailing
 	}, byUpdate},
 	{"Ready to merge", 1, dashboardDetailChecks, func(pr domain.PullRequest, state dashboardPRState) bool {
-		return isOwnOpenPR(pr) && !pr.IsDraft && pr.ApprovalStatus == domain.ApprovalStatusApproved &&
+		return pr.IsOwnOpen() && !pr.IsDraft && pr.ApprovalStatus == domain.ApprovalStatusApproved &&
 			pr.MergeConflicts == domain.MergeConflictNone &&
 			state.checksLoaded && (state.checks.State == domain.CheckStatePassing || state.checks.State == domain.CheckStateNone)
 	}, byUpdate},
@@ -228,7 +224,7 @@ func (m *DashboardViewModel) PendingChecks() []domain.PullRequest {
 	var pending []domain.PullRequest
 	for _, pr := range m.prs {
 		key := pr.Key()
-		if _, loaded := m.checks[key]; loaded || m.checksPending[key] || !isOwnOpenPR(pr) {
+		if _, loaded := m.checks[key]; loaded || m.checksPending[key] || !pr.IsOwnOpen() {
 			continue
 		}
 		m.checksPending[key] = true
@@ -784,8 +780,8 @@ func (m *DashboardViewModel) loadingSuffix(needs dashboardDetail) string {
 func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
 	news := m.newsOf(pr)
 	latest := news[0]
-	linked := m.repoLinks.isLinked(pr)
-	row := prRowWith(pr, true, linked, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
+	clone := m.repoLinks.stateOf(pr)
+	row := prRowWith(pr, true, clone, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
 	appearance := activityAppearances[latest.Kind]
 	row.icon = renderListIcon(appearance.icon, appearance.color)
 
@@ -793,7 +789,7 @@ func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
 	if more := len(news) - 1; more > 0 {
 		description = fmt.Sprintf(dashboardNewsMoreFormat, description, more)
 	}
-	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr, linked), description)
+	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr, clone), description)
 	return row
 }
 
@@ -806,7 +802,7 @@ func describeActivity(activity domain.Activity) string {
 
 // prRow shows the checks in the icon column once they are known, and names the failing ones.
 func (m *DashboardViewModel) prRow(pr domain.PullRequest) listRow {
-	row := prRow(pr, true, m.repoLinks.isLinked(pr))
+	row := prRow(pr, true, m.repoLinks.stateOf(pr))
 	checks, loaded := m.checks[pr.Key()]
 	switch {
 	case loaded:

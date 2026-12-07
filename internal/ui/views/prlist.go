@@ -2,6 +2,7 @@ package views
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -144,6 +145,31 @@ func (m *PRListViewModel) SetPRGroups(groups []domain.PRGroup) {
 	m.sourceGroups = groups
 	m.sourcePRs = flattenGroups(groups)
 	m.rebuild()
+}
+
+// SetDraft records a pull request's new draft state.
+func (m *PRListViewModel) SetDraft(prKey string, isDraft bool) {
+	if m.sourceGroups == nil {
+		m.SetPRs(withDraft(m.sourcePRs, prKey, isDraft))
+		return
+	}
+	groups := make([]domain.PRGroup, len(m.sourceGroups))
+	for i, group := range m.sourceGroups {
+		group.PRs = withDraft(group.PRs, prKey, isDraft)
+		groups[i] = group
+	}
+	m.SetPRGroups(groups)
+}
+
+// withDraft copies the pull requests, so slices shared with the caller's groups are left alone.
+func withDraft(prs []domain.PullRequest, prKey string, isDraft bool) []domain.PullRequest {
+	updated := slices.Clone(prs)
+	for i := range updated {
+		if updated[i].Key() == prKey {
+			updated[i].IsDraft = isDraft
+		}
+	}
+	return updated
 }
 
 func (m *PRListViewModel) SetClosedPRs(prs []domain.PullRequest) {
@@ -467,9 +493,9 @@ func (m *PRListViewModel) View() string {
 		columns := m.columns()
 		b.WriteString(renderListRows(columns, len(m.visiblePRs), m.cursor, func(i int) listRow {
 			if m.showClosed {
-				return closedPRRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.isLinked(m.visiblePRs[i]))
+				return closedPRRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.stateOf(m.visiblePRs[i]))
 			}
-			return prRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.isLinked(m.visiblePRs[i]))
+			return prRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.stateOf(m.visiblePRs[i]))
 		}))
 	}
 
@@ -492,20 +518,20 @@ func (m *PRListViewModel) title() string {
 	return title + listMutedStyle.Render("  sorted by "+PRSortModeLabel(m.sortMode))
 }
 
-func prRow(pr domain.PullRequest, compact, linked bool) listRow {
-	return prRowWith(pr, compact, linked, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
+func prRow(pr domain.PullRequest, compact bool, clone cloneState) listRow {
+	return prRowWith(pr, compact, clone, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
 }
 
 // closedPRRow badges whether the pull request was merged or abandoned and dates it by its closing.
-func closedPRRow(pr domain.PullRequest, compact, linked bool) listRow {
-	return prRowWith(pr, compact, linked, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
+func closedPRRow(pr domain.PullRequest, compact bool, clone cloneState) listRow {
+	return prRowWith(pr, compact, clone, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
 }
 
-func prRowWith(pr domain.PullRequest, compact, linked bool, badge, age string) listRow {
+func prRowWith(pr domain.PullRequest, compact bool, clone cloneState, badge, age string) listRow {
 	appearance := prCategoryAppearanceFor(pr.Category)
 	number := fmt.Sprintf("#%d", pr.Number)
 
-	title := prTitle(pr, linked)
+	title := prTitle(pr, clone)
 	values := []string{badge, title, pr.Repository.FullName, number, pr.Author.Username, age}
 	if compact {
 		values = []string{badge, title, number, age}
@@ -517,17 +543,13 @@ func prRowWith(pr domain.PullRequest, compact, linked bool, badge, age string) l
 	}
 }
 
-// prTitle marks a linked repository and a draft in front of the title, where they survive
-// truncation.
-func prTitle(pr domain.PullRequest, linked bool) string {
+// prTitle marks the clone state and a draft in front of the title, where they survive truncation.
+func prTitle(pr domain.PullRequest, clone cloneState) string {
 	title := pr.Title
 	if pr.IsDraft {
 		title = draftTitlePrefix + title
 	}
-	if linked {
-		title = linkedRepoTitlePrefix + title
-	}
-	return title
+	return cloneTitlePrefixes[clone] + title
 }
 
 func (m *PRListViewModel) detailPanes() []detailPane {
@@ -573,8 +595,8 @@ func (m *PRListViewModel) prInfoLines(pr domain.PullRequest) []string {
 	if ids, loaded := m.workItemIDs[pr.Key()]; loaded {
 		details = append(details, prDetail{workItemsPaneTitle, formatWorkItemIDs(ids)})
 	}
-	if link, linked := m.repoLinks.For(&pr); linked {
-		details = append(details, prDetail{prLocalCloneLabel, link.LocalPath})
+	if local, linked := m.repoLinks.localDetail(pr); linked {
+		details = append(details, prDetail{prLocalCloneLabel, local})
 	}
 
 	lines := make([]string, 0, len(details))

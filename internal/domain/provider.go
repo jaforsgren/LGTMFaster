@@ -27,6 +27,9 @@ type Provider interface {
 
 	UpdatePullRequestDescription(ctx context.Context, identifier PRIdentifier, description string) error
 
+	// SetPullRequestDraft converts the pull request to a draft, or marks it ready for review.
+	SetPullRequestDraft(ctx context.Context, identifier PRIdentifier, isDraft bool) error
+
 	// ListRecentlyPushedBranches returns the branches the user pushed since the given time.
 	ListRecentlyPushedBranches(ctx context.Context, since time.Time) ([]PushedBranch, error)
 

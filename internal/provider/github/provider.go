@@ -245,6 +245,30 @@ func (p *Provider) UpdatePullRequestDescription(ctx context.Context, identifier 
 	return nil
 }
 
+func (p *Provider) SetPullRequestDraft(ctx context.Context, identifier domain.PRIdentifier, isDraft bool) error {
+	logger.Log("GitHub: Setting PR #%d in %s draft=%v", identifier.Number, identifier.Repository, isDraft)
+
+	owner, repo, err := common.ParseGitHubRepository(identifier.Repository)
+	if err != nil {
+		logger.LogError("GITHUB_SET_PR_DRAFT", identifier.Repository, err)
+		return err
+	}
+
+	pr, err := p.client.GetPullRequest(ctx, owner, repo, identifier.Number)
+	if err != nil {
+		logger.LogError("GITHUB_SET_PR_DRAFT", fmt.Sprintf("%s/%s#%d", owner, repo, identifier.Number), err)
+		return fmt.Errorf("%s", common.ExtractErrorMessage(err))
+	}
+
+	if err := p.client.SetPullRequestDraft(ctx, pr.GetNodeID(), isDraft); err != nil {
+		logger.LogError("GITHUB_SET_PR_DRAFT", fmt.Sprintf("%s/%s#%d", owner, repo, identifier.Number), err)
+		return fmt.Errorf("%s", common.ExtractErrorMessage(err))
+	}
+
+	logger.Log("GitHub: Successfully set PR #%d draft=%v", identifier.Number, isDraft)
+	return nil
+}
+
 func (p *Provider) convertPullRequest(ghPR *github.PullRequest, currentUser string) domain.PullRequest {
 	category := domain.PRCategoryOther
 	if ghPR.User != nil && ghPR.User.Login != nil && *ghPR.User.Login == currentUser {

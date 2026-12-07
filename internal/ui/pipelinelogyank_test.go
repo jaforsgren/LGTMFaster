@@ -61,10 +61,10 @@ func TestYankLogs_AreHintedInTheTopBar(t *testing.T) {
 	m, _ := yankLogsTestModel(t)
 	hint := fmt.Sprintf("<%s%s/%s%s> Copy step log / run logs", keyYankPrefix, keyYankStepLog, keyYankPrefix, keyYankRunLogs)
 
-	if !slices.Contains(m.commandRegistry.GetContextualShortcuts(ViewPipelineLog, false), hint) {
+	if !slices.Contains(m.commandRegistry.GetContextualShortcuts(ViewPipelineLog, shortcutSelection{}), hint) {
 		t.Errorf("expected %q among the log view's shortcuts", hint)
 	}
-	if slices.Contains(m.commandRegistry.GetContextualShortcuts(ViewPRList, false), hint) {
+	if slices.Contains(m.commandRegistry.GetContextualShortcuts(ViewPRList, shortcutSelection{}), hint) {
 		t.Error("expected the log yanks only in the log view")
 	}
 }

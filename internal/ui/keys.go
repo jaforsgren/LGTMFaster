@@ -46,6 +46,7 @@ const (
 	keyRequestChange   = "r"
 	keyViewDiff        = "d"
 	keyMerge           = "m"
+	keyToggleDraft     = "W"
 	keyInlineComment   = "i"
 	keyToggleDiff      = "f"
 	keyWhitespace      = "w"

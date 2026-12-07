@@ -144,16 +144,62 @@ func TestCheckoutPRBranch_LeavesDivergedBranchAsIs(t *testing.T) {
 
 func TestCheckoutPRBranch_RefusesUncommittedChanges(t *testing.T) {
 	f := newCheckoutFixture(t)
-	if err := os.WriteFile(filepath.Join(f.clone, "untracked.txt"), []byte("x"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(f.clone, testFileName), []byte("edited"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	_, err := CheckoutPRBranch(f.clone, testFeatureBranch)
-	if !errors.Is(err, ErrUncommittedChanges) {
-		t.Fatalf("err = %v, want ErrUncommittedChanges", err)
+	if !errors.Is(err, ErrUncommittedChanges) || !strings.Contains(err.Error(), "("+testFileName+")") {
+		t.Fatalf("err = %v, want ErrUncommittedChanges naming %s", err, testFileName)
 	}
 	if got := f.currentBranch(); got != testMainBranch {
 		t.Errorf("current branch = %s, want %s untouched", got, testMainBranch)
+	}
+}
+
+func TestCheckoutPRBranch_IgnoresUntrackedFiles(t *testing.T) {
+	f := newCheckoutFixture(t)
+	untracked := filepath.Join(f.clone, "notes.md")
+	if err := os.WriteFile(untracked, []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := CheckoutPRBranch(f.clone, testFeatureBranch); err != nil {
+		t.Fatalf("checkout: %v", err)
+	}
+	if got := f.currentBranch(); got != testFeatureBranch {
+		t.Errorf("current branch = %s, want %s", got, testFeatureBranch)
+	}
+	if content, err := os.ReadFile(untracked); err != nil || string(content) != "mine" {
+		t.Errorf("untracked file = %q, %v; want it kept", content, err)
+	}
+}
+
+func TestCheckoutPRBranch_LeavesEverythingWhenAnUntrackedFileIsInTheWay(t *testing.T) {
+	f := newCheckoutFixture(t)
+	const blocking = "added-on-feature.txt"
+	if err := os.WriteFile(filepath.Join(f.pusher, blocking), []byte("theirs"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	f.git(f.pusher, "add", blocking)
+	f.git(f.pusher, "commit", "-m", "add file")
+	f.git(f.pusher, "push", "origin", testFeatureBranch)
+	if err := os.WriteFile(filepath.Join(f.clone, blocking), []byte("mine"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	_, err := CheckoutPRBranch(f.clone, testFeatureBranch)
+	if !errors.Is(err, ErrCheckoutFailed) || errors.Is(err, ErrRepairFailed) {
+		t.Fatalf("err = %v, want ErrCheckoutFailed with the repository restored", err)
+	}
+	if got := f.currentBranch(); got != testMainBranch {
+		t.Errorf("current branch = %s, want %s untouched", got, testMainBranch)
+	}
+	if content, _ := os.ReadFile(filepath.Join(f.clone, blocking)); string(content) != "mine" {
+		t.Errorf("untracked file = %q, want it kept", content)
+	}
+	if refExists(f.clone, localBranchRefPrefix+testFeatureBranch) {
+		t.Errorf("branch %s was left behind", testFeatureBranch)
 	}
 }
 
@@ -243,6 +289,16 @@ func TestCheckoutPRBranch_RemovesCreatedBranchWhenSwitchFails(t *testing.T) {
 	}
 	if refExists(f.clone, localBranchRefPrefix+testFeatureBranch) {
 		t.Errorf("created branch %s was not removed", testFeatureBranch)
+	}
+}
+
+func TestNamedFiles_NamesTheFirstFiles(t *testing.T) {
+	changes := []string{"M a.go", " M b.go", "MM c.go", "D  d.go"}
+	if got := namedFiles(changes); got != "a.go, b.go, c.go, …" {
+		t.Errorf("namedFiles = %q", got)
+	}
+	if got := namedFiles(changes[:1]); got != "a.go" {
+		t.Errorf("namedFiles = %q", got)
 	}
 }
 

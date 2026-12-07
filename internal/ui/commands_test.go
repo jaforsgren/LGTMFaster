@@ -809,7 +809,7 @@ func TestReviewView_GetReview_IncludesBody(t *testing.T) {
 func TestGetContextualShortcuts_ListsActionsNotNavigation(t *testing.T) {
 	registry := NewCommandRegistry()
 
-	shortcuts := registry.GetContextualShortcuts(ViewPRInspect, false)
+	shortcuts := registry.GetContextualShortcuts(ViewPRInspect, shortcutSelection{})
 
 	for _, description := range []string{"Yank current file diff", "Edit PR description", "Toggle diff view mode", "Open in browser", "Post comments (no vote)"} {
 		if !containsShortcut(shortcuts, description) {
@@ -845,7 +845,7 @@ func TestSplitListKeysAreTheSameInEveryList(t *testing.T) {
 	registry := NewCommandRegistry()
 
 	for _, state := range splitViewStates {
-		if !containsShortcut(registry.GetContextualShortcuts(state, false), "Toggle details pane") {
+		if !containsShortcut(registry.GetContextualShortcuts(state, shortcutSelection{}), "Toggle details pane") {
 			t.Errorf("expected the details pane toggle in view %v", state)
 		}
 		help := registry.NavigationHelp(state)

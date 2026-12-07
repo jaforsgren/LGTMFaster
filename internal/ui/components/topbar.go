@@ -35,15 +35,24 @@ const (
 	// TopBarHeight is the rendered height; View truncates lines so they never wrap and grow it.
 	TopBarHeight = topBarTitleRows + topBarHeadingRows + topBarSectionRows + topBarPaddingRows
 
-	topBarTitle           = "LGTMFaster"
-	topBarNameMax         = 25
-	topBarPathMax         = 35
+	topBarTitle   = "LGTMFaster"
+	topBarNameMax = 25
+	topBarPathMax = 35
+	// topBarContextMax caps the context column, so a long repository, path or branch name never
+	// leaves the shortcuts without room.
+	topBarContextMax      = 70
 	topBarSeparator       = " │ "
 	topBarShortcutsGap    = 3
 	accountActiveMarker   = "● "
 	accountPassiveMarker  = "○ "
 	truncationTail        = "..."
 	lastRefreshTimeFormat = "15:04:05"
+)
+
+const (
+	linkedCheckedOutText    = "⎇ checked out"
+	linkedNotCheckedOutText = "not checked out"
+	linkedSeparator         = " · "
 )
 
 var (
@@ -89,15 +98,17 @@ type TopBarModel struct {
 	shortcuts      []string
 	linkedRepoPath string
 	linkedBranch   string
-	pipelineRepo   string
-	pipelineName   string
-	pipelineRun    string
-	pipelineCount  int
-	commentThreads *domain.CommentThreads
-	excludedFiles  ExcludedFilesState
-	autoRefresh    bool
-	refreshEvery   time.Duration
-	lastRefresh    time.Time
+	// linkedCheckedOut is set when the inspected pull request's branch is the clone's.
+	linkedCheckedOut bool
+	pipelineRepo     string
+	pipelineName     string
+	pipelineRun      string
+	pipelineCount    int
+	commentThreads   *domain.CommentThreads
+	excludedFiles    ExcludedFilesState
+	autoRefresh      bool
+	refreshEvery     time.Duration
+	lastRefresh      time.Time
 }
 
 func NewTopBar() *TopBarModel {
@@ -163,14 +174,18 @@ func (m *TopBarModel) SetShortcuts(shortcuts []string) {
 	m.shortcuts = shortcuts
 }
 
-func (m *TopBarModel) SetLinkedRepo(path, branch string) {
+// SetLinkedRepo shows the clone of the inspected pull request's repository, the branch checked out
+// there (empty when unknown) and whether it is the pull request's.
+func (m *TopBarModel) SetLinkedRepo(path, branch string, checkedOut bool) {
 	m.linkedRepoPath = path
 	m.linkedBranch = branch
+	m.linkedCheckedOut = checkedOut
 }
 
 func (m *TopBarModel) ClearLinkedRepo() {
 	m.linkedRepoPath = ""
 	m.linkedBranch = ""
+	m.linkedCheckedOut = false
 }
 
 func (m *TopBarModel) SetPipelineContext(repo, pipeline, run string) {
@@ -330,6 +345,9 @@ func (m *TopBarModel) buildContextInfo() []string {
 			m.autoRefreshLine(),
 		)
 	}
+	for i := range lines {
+		lines[i] = ansi.Truncate(lines[i], topBarContextMax, truncationTail)
+	}
 	return lines
 }
 
@@ -359,10 +377,16 @@ func (m *TopBarModel) buildPRContextInfo() []string {
 	}
 
 	if m.linkedRepoPath != "" {
-		linkValue := valueWhiteStyle.Render(truncatePathStart(m.linkedRepoPath, topBarPathMax))
-		if m.linkedBranch != "" {
-			linkValue += " " + shortcutBlueStyle.Render("["+m.linkedBranch+"]")
+		// The checkout state and branch come first, so a narrow column cuts the path rather than them.
+		linkValue := dimStyle.Render(linkedNotCheckedOutText)
+		if m.linkedCheckedOut {
+			linkValue = activeStyle.Render(linkedCheckedOutText)
 		}
+		// A checked out clone is on the PR's own branch, so only another branch is worth naming.
+		if m.linkedBranch != "" && !m.linkedCheckedOut {
+			linkValue += " " + shortcutBlueStyle.Render("["+truncateName(m.linkedBranch, topBarNameMax)+"]")
+		}
+		linkValue += dimStyle.Render(linkedSeparator) + valueWhiteStyle.Render(truncatePathStart(m.linkedRepoPath, topBarPathMax))
 		lines = append(lines, "🔗 "+labelOrangeStyle.Render("Local: ")+linkValue)
 	}
 	return lines

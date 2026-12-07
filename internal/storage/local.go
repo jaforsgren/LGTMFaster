@@ -22,7 +22,15 @@ const (
 type LocalRepository struct {
 	configPath string
 	config     *Config
-	mu         sync.RWMutex
+	// diskStamp is the config file as this process last read or wrote it; a different file on
+	// disk was written by someone else (lgtmfaster link, a hand edit) and is read again first.
+	diskStamp fileStamp
+	mu        sync.RWMutex
+}
+
+type fileStamp struct {
+	modTime time.Time
+	size    int64
 }
 
 func NewLocalRepository() (*LocalRepository, error) {
@@ -61,17 +69,12 @@ func (r *LocalRepository) load() error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	logger.LogFileOpen(r.configPath)
-	data, err := os.ReadFile(r.configPath)
+	fresh, stamp, err := r.readConfig()
 	if err != nil {
-		logger.LogError("LOAD", r.configPath, err)
 		return err
 	}
-
-	if err := json.Unmarshal(data, r.config); err != nil {
-		logger.LogError("UNMARSHAL", r.configPath, err)
-		return err
-	}
+	*r.config = *fresh
+	r.diskStamp = stamp
 
 	needsSave := false
 
@@ -103,6 +106,78 @@ func (r *LocalRepository) load() error {
 	return nil
 }
 
+// readConfig reads and parses the config file into a new Config, with its stamp.
+func (r *LocalRepository) readConfig() (*Config, fileStamp, error) {
+	logger.LogFileOpen(r.configPath)
+	stamp, err := r.statConfig()
+	if err != nil {
+		logger.LogError("LOAD", r.configPath, err)
+		return nil, fileStamp{}, err
+	}
+	data, err := os.ReadFile(r.configPath)
+	if err != nil {
+		logger.LogError("LOAD", r.configPath, err)
+		return nil, fileStamp{}, err
+	}
+	fresh := &Config{PATs: []domain.PAT{}}
+	if err := json.Unmarshal(data, fresh); err != nil {
+		logger.LogError("UNMARSHAL", r.configPath, err)
+		return nil, fileStamp{}, err
+	}
+	return fresh, stamp, nil
+}
+
+func (r *LocalRepository) statConfig() (fileStamp, error) {
+	info, err := os.Stat(r.configPath)
+	if err != nil {
+		return fileStamp{}, err
+	}
+	return fileStamp{modTime: info.ModTime(), size: info.Size()}, nil
+}
+
+// changedOnDisk reports whether another process wrote the config since this one last read or
+// wrote it. The caller holds the lock.
+func (r *LocalRepository) changedOnDisk() bool {
+	stamp, err := r.statConfig()
+	return err == nil && stamp != r.diskStamp
+}
+
+// reloadIfChanged reads the config again when another process changed it. The caller holds the
+// write lock. The config is overwritten in place, since some methods hold pointers into it. A file
+// that cannot be read keeps the config in memory, which the next save writes back.
+func (r *LocalRepository) reloadIfChanged() {
+	if !r.changedOnDisk() {
+		return
+	}
+	fresh, stamp, err := r.readConfig()
+	if err != nil {
+		return
+	}
+	fresh.Settings = fresh.Settings.WithDefaults()
+	*r.config = *fresh
+	r.diskStamp = stamp
+	logger.Log("Config changed on disk, reloaded from %s", r.configPath)
+}
+
+// lock takes the write lock on the config as it is on disk, so a write never overwrites what
+// another process saved meanwhile.
+func (r *LocalRepository) lock() {
+	r.mu.Lock()
+	r.reloadIfChanged()
+}
+
+// rLock takes the read lock on the config as it is on disk.
+func (r *LocalRepository) rLock() {
+	r.mu.RLock()
+	if !r.changedOnDisk() {
+		return
+	}
+	r.mu.RUnlock()
+	r.lock()
+	r.mu.Unlock()
+	r.mu.RLock()
+}
+
 func (r *LocalRepository) save() error {
 	data, err := json.MarshalIndent(r.config, "", "  ")
 	if err != nil {
@@ -115,13 +190,16 @@ func (r *LocalRepository) save() error {
 		logger.LogError("SAVE", r.configPath, err)
 		return err
 	}
+	if stamp, err := r.statConfig(); err == nil {
+		r.diskStamp = stamp
+	}
 
 	logger.Log("Config saved successfully to %s", r.configPath)
 	return nil
 }
 
 func (r *LocalRepository) ListPATs() ([]domain.PAT, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	logger.Log("Listing PATs: found %d", len(r.config.PATs))
@@ -144,7 +222,7 @@ func (r *LocalRepository) ListPATs() ([]domain.PAT, error) {
 }
 
 func (r *LocalRepository) GetPAT(id string) (*domain.PAT, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	for _, pat := range r.config.PATs {
@@ -157,7 +235,7 @@ func (r *LocalRepository) GetPAT(id string) (*domain.PAT, error) {
 }
 
 func (r *LocalRepository) SavePAT(pat domain.PAT) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	found := false
@@ -179,7 +257,7 @@ func (r *LocalRepository) SavePAT(pat domain.PAT) error {
 }
 
 func (r *LocalRepository) DeletePAT(id string) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	for i, pat := range r.config.PATs {
@@ -219,7 +297,7 @@ func (r *LocalRepository) DeletePAT(id string) error {
 }
 
 func (r *LocalRepository) SetActivePAT(id string) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	for _, pat := range r.config.PATs {
@@ -238,7 +316,7 @@ func (r *LocalRepository) SetActivePAT(id string) error {
 }
 
 func (r *LocalRepository) GetActivePAT() (*domain.PAT, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	if r.config.ActivePAT == "" {
@@ -258,7 +336,7 @@ func (r *LocalRepository) GetActivePAT() (*domain.PAT, error) {
 }
 
 func (r *LocalRepository) GetSelectedPATs() ([]domain.PAT, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	if len(r.config.SelectedPATs) == 0 {
@@ -284,7 +362,7 @@ func (r *LocalRepository) GetSelectedPATs() ([]domain.PAT, error) {
 }
 
 func (r *LocalRepository) SetSelectedPATs(ids []string, primaryID string) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	if len(ids) == 0 {
@@ -337,7 +415,7 @@ func (r *LocalRepository) SetSelectedPATs(ids []string, primaryID string) error 
 }
 
 func (r *LocalRepository) GetPrimaryPAT() (*domain.PAT, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	if r.config.PrimaryPAT == "" {
@@ -359,7 +437,7 @@ func (r *LocalRepository) GetPrimaryPAT() (*domain.PAT, error) {
 }
 
 func (r *LocalRepository) TogglePATSelection(id string) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	found := false
@@ -424,7 +502,7 @@ func (r *LocalRepository) TogglePATSelection(id string) error {
 }
 
 func (r *LocalRepository) SetPrimaryPAT(id string) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	isSelected := false
@@ -449,7 +527,7 @@ func (r *LocalRepository) SetPrimaryPAT(id string) error {
 }
 
 func (r *LocalRepository) ListRepositoryLinks() ([]domain.RepositoryLink, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	logger.Log("Listing repository links: found %d", len(r.config.RepositoryLinks))
@@ -459,7 +537,7 @@ func (r *LocalRepository) ListRepositoryLinks() ([]domain.RepositoryLink, error)
 }
 
 func (r *LocalRepository) GetRepositoryLink(id string) (*domain.RepositoryLink, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	for _, link := range r.config.RepositoryLinks {
@@ -472,7 +550,7 @@ func (r *LocalRepository) GetRepositoryLink(id string) (*domain.RepositoryLink, 
 }
 
 func (r *LocalRepository) SaveRepositoryLink(link domain.RepositoryLink) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	found := false
@@ -507,7 +585,7 @@ func (r *LocalRepository) SaveRepositoryLink(link domain.RepositoryLink) error {
 }
 
 func (r *LocalRepository) DeleteRepositoryLink(id string) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	for i, link := range r.config.RepositoryLinks {
@@ -523,7 +601,7 @@ func (r *LocalRepository) DeleteRepositoryLink(id string) error {
 }
 
 func (r *LocalRepository) ListPipelineFavorites() ([]string, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	favorites := make([]string, len(r.config.PipelineFavorites))
@@ -532,7 +610,7 @@ func (r *LocalRepository) ListPipelineFavorites() ([]string, error) {
 }
 
 func (r *LocalRepository) TogglePipelineFavorite(key string) (bool, error) {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	for i, favorite := range r.config.PipelineFavorites {
@@ -566,7 +644,7 @@ func (r *LocalRepository) MarkPRViewed(key string, viewedAt time.Time) error {
 
 // listViewTimes copies a map of view times, so callers can keep it while the config changes.
 func (r *LocalRepository) listViewTimes(viewTimes *map[string]time.Time) map[string]time.Time {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	copied := make(map[string]time.Time, len(*viewTimes))
@@ -577,7 +655,7 @@ func (r *LocalRepository) listViewTimes(viewTimes *map[string]time.Time) map[str
 }
 
 func (r *LocalRepository) markViewed(viewTimes *map[string]time.Time, key string, viewedAt time.Time) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	if *viewTimes == nil {
@@ -588,14 +666,14 @@ func (r *LocalRepository) markViewed(viewTimes *map[string]time.Time, key string
 }
 
 func (r *LocalRepository) GetSettings() (domain.Settings, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	return r.config.Settings.WithDefaults(), nil
 }
 
 func (r *LocalRepository) SaveSettings(settings domain.Settings) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	r.config.Settings = settings.WithDefaults()
@@ -604,14 +682,14 @@ func (r *LocalRepository) SaveSettings(settings domain.Settings) error {
 }
 
 func (r *LocalRepository) GetSession() (domain.Session, error) {
-	r.mu.RLock()
+	r.rLock()
 	defer r.mu.RUnlock()
 
 	return r.config.Session, nil
 }
 
 func (r *LocalRepository) SaveSession(session domain.Session) error {
-	r.mu.Lock()
+	r.lock()
 	defer r.mu.Unlock()
 
 	r.config.Session = session
