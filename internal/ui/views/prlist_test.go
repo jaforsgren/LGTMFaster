@@ -233,3 +233,39 @@ func TestPRList_MarksDrafts(t *testing.T) {
 		t.Error("expected only drafts marked")
 	}
 }
+
+func TestFavoritesOnly_HidesOtherPRsAndExplainsEmptyList(t *testing.T) {
+	m := NewPRListView()
+	m.SetSize(120, 20)
+	starred := domain.PullRequest{Number: 1, Title: "Starred", PATID: "pat", Repository: domain.Repo{FullName: "Proj/api"}}
+	plain := domain.PullRequest{Number: 2, Title: "Plain", PATID: "pat", Repository: domain.Repo{FullName: "Proj/api"}}
+	m.SetPRs([]domain.PullRequest{starred, plain})
+
+	m.ToggleFavoritesOnly()
+	if !strings.Contains(m.View(), noFavoritePRsText) {
+		t.Error("expected the empty favorites text with no favorites")
+	}
+	if !strings.Contains(m.View(), favoritesOnlyHint) {
+		t.Error("expected the favorites only hint in the title")
+	}
+
+	m.SetFavorites(NewPRFavorites([]string{starred.Key()}))
+	if len(m.visiblePRs) != 1 || m.visiblePRs[0].Key() != starred.Key() {
+		t.Fatalf("expected only the favorite listed, got %v", m.visiblePRs)
+	}
+
+	m.ShowClosed(true)
+	m.SetClosedPRs([]domain.PullRequest{plain})
+	if len(m.visiblePRs) != 0 {
+		t.Errorf("expected the closed list filtered to favorites too, got %v", m.visiblePRs)
+	}
+}
+
+func TestPRTitle_MarksFavoriteFirst(t *testing.T) {
+	pr := domain.PullRequest{Title: "Fix", IsDraft: true}
+	got := prTitle(pr, prMarks{clone: cloneCheckedOut, favorite: true})
+	want := favoriteMarker + cloneTitlePrefixes[cloneCheckedOut] + draftTitlePrefix + "Fix"
+	if got != want {
+		t.Errorf("prTitle = %q, want %q", got, want)
+	}
+}

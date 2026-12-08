@@ -527,6 +527,44 @@ func TestTogglePipelineFavoritePersists(t *testing.T) {
 	}
 }
 
+func TestTogglePRFavoritePersists(t *testing.T) {
+	tmpDir := t.TempDir()
+	oldHome := os.Getenv("HOME")
+	os.Setenv("HOME", tmpDir)
+	defer os.Setenv("HOME", oldHome)
+
+	const key = "pat/Proj/api#1"
+	repo, err := NewLocalRepository()
+	if err != nil {
+		t.Fatalf("Failed to create repository: %v", err)
+	}
+
+	isFavorite, err := repo.TogglePRFavorite(key)
+	if err != nil || !isFavorite {
+		t.Fatalf("Expected favorite added, got %v (err %v)", isFavorite, err)
+	}
+	if pipelineFavorites, _ := repo.ListPipelineFavorites(); len(pipelineFavorites) != 0 {
+		t.Errorf("Expected PR favorites kept apart from pipeline favorites, got %v", pipelineFavorites)
+	}
+
+	reloaded, err := NewLocalRepository()
+	if err != nil {
+		t.Fatalf("Failed to reload repository: %v", err)
+	}
+	favorites, _ := reloaded.ListPRFavorites()
+	if len(favorites) != 1 || favorites[0] != key {
+		t.Fatalf("Expected persisted favorite, got %v", favorites)
+	}
+
+	isFavorite, err = reloaded.TogglePRFavorite(key)
+	if err != nil || isFavorite {
+		t.Fatalf("Expected favorite removed, got %v (err %v)", isFavorite, err)
+	}
+	if favorites, _ := reloaded.ListPRFavorites(); len(favorites) != 0 {
+		t.Errorf("Expected no favorites, got %v", favorites)
+	}
+}
+
 func TestMarkPipelineViewedAndSortModePersist(t *testing.T) {
 	tmpDir := t.TempDir()
 	oldHome := os.Getenv("HOME")

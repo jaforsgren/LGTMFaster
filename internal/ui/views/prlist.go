@@ -27,6 +27,7 @@ const (
 	noLinkedWorkItemIDs = "none"
 	prDetailLabelWidth  = 12
 	prLocalCloneLabel   = "Local"
+	noFavoritePRsText   = "No favorite pull requests. Press f on a pull request to add one."
 )
 
 type prCategoryAppearance struct {
@@ -95,6 +96,8 @@ type PRListViewModel struct {
 	workItemIDs        map[string][]int
 	workItemIDsPending map[string]bool
 	repoLinks          RepositoryLinks
+	favorites          PRFavorites
+	favoritesOnly      bool
 	sortMode           domain.PRSortMode
 	cursor             listCursor
 	filter             listFilter
@@ -121,6 +124,22 @@ func NewPRListView() *PRListViewModel {
 // SetRepositoryLinks marks the pull requests whose repository is linked to a local clone.
 func (m *PRListViewModel) SetRepositoryLinks(links RepositoryLinks) {
 	m.repoLinks = links
+}
+
+func (m *PRListViewModel) SetFavorites(favorites PRFavorites) {
+	m.favorites = favorites
+	m.rebuild()
+}
+
+func (m *PRListViewModel) ToggleFavoritesOnly() {
+	m.favoritesOnly = !m.favoritesOnly
+	m.cursor.Reset()
+	m.split.ResetScroll()
+	m.rebuild()
+}
+
+func (m *PRListViewModel) IsFavoritesOnly() bool {
+	return m.favoritesOnly
 }
 
 func (m *PRListViewModel) SetSize(width, height int) {
@@ -207,9 +226,10 @@ func (m *PRListViewModel) rebuild() {
 	}
 
 	if m.showClosed {
-		m.visiblePRs = m.sortPRs(m.filterPRs(m.closedPRs), sortClosedPRs, closedDate)
+		m.visiblePRs = m.sortPRs(m.filterPRs(m.filterFavorites(m.closedPRs)), sortClosedPRs, closedDate)
 	} else {
 		filtered := m.filterOldOtherPRs(m.sourcePRs)
+		filtered = m.filterFavorites(filtered)
 		filtered = m.filterPRs(filtered)
 		m.visiblePRs = m.sortPRs(filtered, sortOpenPRs, createdDate)
 	}
@@ -264,6 +284,19 @@ func (m *PRListViewModel) filterOldOtherPRs(prs []domain.PullRequest) []domain.P
 		return prs
 	}
 	return domain.WithoutOldOtherPRs(prs, m.settings.HideOldOtherPRsDays, time.Now())
+}
+
+func (m *PRListViewModel) filterFavorites(prs []domain.PullRequest) []domain.PullRequest {
+	if !m.favoritesOnly {
+		return prs
+	}
+	var out []domain.PullRequest
+	for _, pr := range prs {
+		if m.favorites.Has(pr) {
+			out = append(out, pr)
+		}
+	}
+	return out
 }
 
 func (m *PRListViewModel) filterPRs(prs []domain.PullRequest) []domain.PullRequest {
@@ -483,6 +516,9 @@ func (m *PRListViewModel) View() string {
 	b.WriteString("\n\n")
 
 	switch {
+	case len(m.visiblePRs) == 0 && m.favoritesOnly && m.filter.Text() == "":
+		b.WriteString(listMutedStyle.Render(noFavoritePRsText))
+		b.WriteString("\n")
 	case len(m.visiblePRs) == 0 && m.filter.Text() != "":
 		b.WriteString(listMutedStyle.Render("No pull requests match the filter."))
 		b.WriteString("\n")
@@ -492,10 +528,12 @@ func (m *PRListViewModel) View() string {
 	default:
 		columns := m.columns()
 		b.WriteString(renderListRows(columns, len(m.visiblePRs), m.cursor, func(i int) listRow {
+			pr := m.visiblePRs[i]
+			marks := newPRMarks(pr, m.repoLinks, m.favorites)
 			if m.showClosed {
-				return closedPRRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.stateOf(m.visiblePRs[i]))
+				return closedPRRow(pr, m.split.IsOpen(), marks)
 			}
-			return prRow(m.visiblePRs[i], m.split.IsOpen(), m.repoLinks.stateOf(m.visiblePRs[i]))
+			return prRow(pr, m.split.IsOpen(), marks)
 		}))
 	}
 
@@ -512,26 +550,29 @@ func (m *PRListViewModel) title() string {
 	if m.showClosed {
 		title = renderListTitle(prListTitle, closedPRListTitle)
 	}
-	if m.sortMode == domain.PRSortDefault {
-		return title
+	if m.sortMode != domain.PRSortDefault {
+		title += listMutedStyle.Render("  sorted by " + PRSortModeLabel(m.sortMode))
 	}
-	return title + listMutedStyle.Render("  sorted by "+PRSortModeLabel(m.sortMode))
+	if m.favoritesOnly {
+		title += listMutedStyle.Render(favoritesOnlyHint)
+	}
+	return title
 }
 
-func prRow(pr domain.PullRequest, compact bool, clone cloneState) listRow {
-	return prRowWith(pr, compact, clone, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
+func prRow(pr domain.PullRequest, compact bool, marks prMarks) listRow {
+	return prRowWith(pr, compact, marks, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
 }
 
 // closedPRRow badges whether the pull request was merged or abandoned and dates it by its closing.
-func closedPRRow(pr domain.PullRequest, compact bool, clone cloneState) listRow {
-	return prRowWith(pr, compact, clone, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
+func closedPRRow(pr domain.PullRequest, compact bool, marks prMarks) listRow {
+	return prRowWith(pr, compact, marks, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
 }
 
-func prRowWith(pr domain.PullRequest, compact bool, clone cloneState, badge, age string) listRow {
+func prRowWith(pr domain.PullRequest, compact bool, marks prMarks, badge, age string) listRow {
 	appearance := prCategoryAppearanceFor(pr.Category)
 	number := fmt.Sprintf("#%d", pr.Number)
 
-	title := prTitle(pr, clone)
+	title := prTitle(pr, marks)
 	values := []string{badge, title, pr.Repository.FullName, number, pr.Author.Username, age}
 	if compact {
 		values = []string{badge, title, number, age}
@@ -543,13 +584,18 @@ func prRowWith(pr domain.PullRequest, compact bool, clone cloneState, badge, age
 	}
 }
 
-// prTitle marks the clone state and a draft in front of the title, where they survive truncation.
-func prTitle(pr domain.PullRequest, clone cloneState) string {
+// prTitle marks a favorite, the clone state and a draft in front of the title, where they survive
+// truncation.
+func prTitle(pr domain.PullRequest, marks prMarks) string {
 	title := pr.Title
 	if pr.IsDraft {
 		title = draftTitlePrefix + title
 	}
-	return cloneTitlePrefixes[clone] + title
+	title = cloneTitlePrefixes[marks.clone] + title
+	if marks.favorite {
+		title = favoriteMarker + title
+	}
+	return title
 }
 
 func (m *PRListViewModel) detailPanes() []detailPane {

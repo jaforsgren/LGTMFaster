@@ -52,6 +52,12 @@ type Repository interface {
 
 	ListPipelineLastViewed() (map[string]time.Time, error)
 
+	// ListPRFavorites lists the PullRequest.Key of every favorite pull request.
+	ListPRFavorites() ([]string, error)
+
+	// TogglePRFavorite returns whether the pull request is a favorite after the toggle.
+	TogglePRFavorite(key string) (bool, error)
+
 	MarkPipelineViewed(key string, viewedAt time.Time) error
 
 	// ListPRLastViewed maps PullRequest.Key to when the pull request was last opened.

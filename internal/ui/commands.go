@@ -56,8 +56,6 @@ type shortcutSelection struct {
 
 var allViewStates = []ViewState{ViewPATs, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard}
 
-var pipelineViewStates = []ViewState{ViewPipelineList, ViewPipelineRuns, ViewPipelineRun}
-
 // splitViewStates are the lists with a details pane beside them.
 var splitViewStates = []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns}
 
@@ -763,7 +761,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Favorites only",
 			ShortHelp:   keyFavoritesOnly,
 			Handler:     handleFavoritesOnlyKey,
-			AvailableIn: []ViewState{ViewPipelineList},
+			AvailableIn: []ViewState{ViewPipelineList, ViewPRList},
 		},
 		{
 			Keys:        []string{keyAutoRefresh},
@@ -784,7 +782,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Toggle favorite",
 			ShortHelp:   keyFavorite,
 			Handler:     handleFavoriteKey,
-			AvailableIn: pipelineViewStates,
+			AvailableIn: []ViewState{ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPRList, ViewDashboard},
 		},
 	}
 }
@@ -1508,14 +1506,17 @@ func handleAutoRefreshKey(m Model) (Model, tea.Cmd) {
 }
 
 func handleFavoritesOnlyKey(m Model) (Model, tea.Cmd) {
+	if m.state == ViewPRList {
+		return m.togglePRFavoritesOnly()
+	}
 	return m.toggleFavoritesOnly()
 }
 
 func handleFavoriteKey(m Model) (Model, tea.Cmd) {
-	if !isPipelineView(m.state) {
-		return m, nil
+	if isPipelineView(m.state) {
+		return m.togglePipelineFavorite()
 	}
-	return m.togglePipelineFavorite()
+	return m.togglePRFavorite()
 }
 
 func handleLogsKey(m Model) (Model, tea.Cmd) {

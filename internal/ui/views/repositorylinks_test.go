@@ -38,7 +38,7 @@ func TestPRRow_MarksCloneState(t *testing.T) {
 		cloneCheckedOut: cloneTitlePrefixes[cloneCheckedOut] + draftTitlePrefix + pr.Title,
 	}
 	for clone, want := range tests {
-		if got := prRow(pr, false, clone).values[prTitleValue]; got != want {
+		if got := prRow(pr, false, prMarks{clone: clone}).values[prTitleValue]; got != want {
 			t.Errorf("clone state %d: title = %q, want %q", clone, got, want)
 		}
 	}

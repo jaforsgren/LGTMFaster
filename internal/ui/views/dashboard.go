@@ -155,6 +155,7 @@ type DashboardViewModel struct {
 	newsWindow time.Duration
 	sections   [][]domain.PullRequest
 	repoLinks  RepositoryLinks
+	favorites  PRFavorites
 	modes      []DashboardMode
 	cursors    []listCursor
 	focus      int
@@ -167,6 +168,10 @@ type DashboardViewModel struct {
 // SetRepositoryLinks marks the pull requests whose repository is linked to a local clone.
 func (m *DashboardViewModel) SetRepositoryLinks(links RepositoryLinks) {
 	m.repoLinks = links
+}
+
+func (m *DashboardViewModel) SetFavorites(favorites PRFavorites) {
+	m.favorites = favorites
 }
 
 func NewDashboardView() *DashboardViewModel {
@@ -780,8 +785,8 @@ func (m *DashboardViewModel) loadingSuffix(needs dashboardDetail) string {
 func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
 	news := m.newsOf(pr)
 	latest := news[0]
-	clone := m.repoLinks.stateOf(pr)
-	row := prRowWith(pr, true, clone, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
+	marks := newPRMarks(pr, m.repoLinks, m.favorites)
+	row := prRowWith(pr, true, marks, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
 	appearance := activityAppearances[latest.Kind]
 	row.icon = renderListIcon(appearance.icon, appearance.color)
 
@@ -789,7 +794,7 @@ func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
 	if more := len(news) - 1; more > 0 {
 		description = fmt.Sprintf(dashboardNewsMoreFormat, description, more)
 	}
-	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr, clone), description)
+	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr, marks), description)
 	return row
 }
 
@@ -802,7 +807,7 @@ func describeActivity(activity domain.Activity) string {
 
 // prRow shows the checks in the icon column once they are known, and names the failing ones.
 func (m *DashboardViewModel) prRow(pr domain.PullRequest) listRow {
-	row := prRow(pr, true, m.repoLinks.stateOf(pr))
+	row := prRow(pr, true, newPRMarks(pr, m.repoLinks, m.favorites))
 	checks, loaded := m.checks[pr.Key()]
 	switch {
 	case loaded:

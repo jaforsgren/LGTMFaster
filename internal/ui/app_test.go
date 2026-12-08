@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 type mockRepository struct {
 	pats               map[string]*domain.PAT
 	pipelineFavorites  []string
+	prFavorites        []string
 	pipelineLastViewed map[string]time.Time
 	prLastViewed       map[string]time.Time
 	settings           domain.Settings
@@ -111,14 +113,24 @@ func (m *mockRepository) ListPipelineFavorites() ([]string, error) {
 }
 
 func (m *mockRepository) TogglePipelineFavorite(key string) (bool, error) {
-	for i, favorite := range m.pipelineFavorites {
-		if favorite == key {
-			m.pipelineFavorites = append(m.pipelineFavorites[:i], m.pipelineFavorites[i+1:]...)
-			return false, nil
-		}
+	return toggleKey(&m.pipelineFavorites, key), nil
+}
+
+func (m *mockRepository) ListPRFavorites() ([]string, error) {
+	return m.prFavorites, nil
+}
+
+func (m *mockRepository) TogglePRFavorite(key string) (bool, error) {
+	return toggleKey(&m.prFavorites, key), nil
+}
+
+func toggleKey(keys *[]string, key string) bool {
+	if i := slices.Index(*keys, key); i >= 0 {
+		*keys = slices.Delete(*keys, i, i+1)
+		return false
 	}
-	m.pipelineFavorites = append(m.pipelineFavorites, key)
-	return true, nil
+	*keys = append(*keys, key)
+	return true
 }
 
 func (m *mockRepository) ListPipelineLastViewed() (map[string]time.Time, error) {

@@ -191,6 +191,7 @@ func NewModel(repository domain.Repository) Model {
 		m.setDiffExclusions(settings.DiffExclusions)
 	}
 	m = m.reloadRepositoryLinks()
+	m.applyPRFavorites()
 	m.dashboardView.SetModes(m.commandRegistry.Modes())
 	return m.loadSession()
 }

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -601,28 +602,41 @@ func (r *LocalRepository) DeleteRepositoryLink(id string) error {
 }
 
 func (r *LocalRepository) ListPipelineFavorites() ([]string, error) {
-	r.rLock()
-	defer r.mu.RUnlock()
-
-	favorites := make([]string, len(r.config.PipelineFavorites))
-	copy(favorites, r.config.PipelineFavorites)
-	return favorites, nil
+	return r.listFavorites(&r.config.PipelineFavorites), nil
 }
 
 func (r *LocalRepository) TogglePipelineFavorite(key string) (bool, error) {
+	return r.toggleFavorite(&r.config.PipelineFavorites, "pipeline", key)
+}
+
+func (r *LocalRepository) ListPRFavorites() ([]string, error) {
+	return r.listFavorites(&r.config.PRFavorites), nil
+}
+
+func (r *LocalRepository) TogglePRFavorite(key string) (bool, error) {
+	return r.toggleFavorite(&r.config.PRFavorites, "pull request", key)
+}
+
+// listFavorites takes a pointer so the config field is read under the lock, after a reload.
+func (r *LocalRepository) listFavorites(favorites *[]string) []string {
+	r.rLock()
+	defer r.mu.RUnlock()
+
+	return slices.Clone(*favorites)
+}
+
+func (r *LocalRepository) toggleFavorite(favorites *[]string, kind, key string) (bool, error) {
 	r.lock()
 	defer r.mu.Unlock()
 
-	for i, favorite := range r.config.PipelineFavorites {
-		if favorite == key {
-			r.config.PipelineFavorites = append(r.config.PipelineFavorites[:i], r.config.PipelineFavorites[i+1:]...)
-			logger.Log("Removed pipeline favorite: %s", key)
-			return false, r.save()
-		}
+	if i := slices.Index(*favorites, key); i >= 0 {
+		*favorites = slices.Delete(*favorites, i, i+1)
+		logger.Log("Removed %s favorite: %s", kind, key)
+		return false, r.save()
 	}
 
-	r.config.PipelineFavorites = append(r.config.PipelineFavorites, key)
-	logger.Log("Added pipeline favorite: %s", key)
+	*favorites = append(*favorites, key)
+	logger.Log("Added %s favorite: %s", kind, key)
 	return true, r.save()
 }
 
