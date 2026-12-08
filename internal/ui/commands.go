@@ -600,6 +600,13 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			AvailableIn: []ViewState{ViewPRList, ViewDashboard},
 		},
 		{
+			Keys:        []string{keyColorPrefix},
+			Description: "Color PR (0 clears)",
+			ShortHelp:   colorShortHelp,
+			Handler:     handleColorPrefixKey,
+			AvailableIn: []ViewState{ViewPRList, ViewDashboard},
+		},
+		{
 			Keys:        []string{keyNewPRPrefix},
 			Description: "New pull request",
 			ShortHelp:   keyNewPRPrefix + keyNewPR,
@@ -797,7 +804,7 @@ func (cr *CommandRegistry) registerPipelineSortBindings() {
 
 // registerPRSortBindings binds the number keys to the PR list's sort modes.
 func (cr *CommandRegistry) registerPRSortBindings() {
-	cr.registerSortBindings(ViewPRList, "Sort (def/new/name/ticket/repo/author)", len(domain.PRSortModes), func(i int) (string, KeyHandler) {
+	cr.registerSortBindings(ViewPRList, "Sort (def/new/name/ticket/repo/author/color)", len(domain.PRSortModes), func(i int) (string, KeyHandler) {
 		mode := domain.PRSortModes[i]
 		return views.PRSortModeLabel(mode), sortPRsHandler(mode)
 	})

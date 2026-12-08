@@ -15,6 +15,7 @@ type mockRepository struct {
 	pats               map[string]*domain.PAT
 	pipelineFavorites  []string
 	prFavorites        []string
+	prColors           map[string]domain.PRColor
 	pipelineLastViewed map[string]time.Time
 	prLastViewed       map[string]time.Time
 	settings           domain.Settings
@@ -122,6 +123,22 @@ func (m *mockRepository) ListPRFavorites() ([]string, error) {
 
 func (m *mockRepository) TogglePRFavorite(key string) (bool, error) {
 	return toggleKey(&m.prFavorites, key), nil
+}
+
+func (m *mockRepository) ListPRColors() (map[string]domain.PRColor, error) {
+	return m.prColors, nil
+}
+
+func (m *mockRepository) SetPRColor(key string, color domain.PRColor) error {
+	if color == domain.PRColorNone {
+		delete(m.prColors, key)
+		return nil
+	}
+	if m.prColors == nil {
+		m.prColors = make(map[string]domain.PRColor)
+	}
+	m.prColors[key] = color
+	return nil
 }
 
 func toggleKey(keys *[]string, key string) bool {

@@ -16,6 +16,7 @@ var prSortModeLabels = map[domain.PRSortMode]string{
 	domain.PRSortWorkItem:   "linked work item",
 	domain.PRSortRepository: "repository",
 	domain.PRSortAuthor:     "author",
+	domain.PRSortColor:      "color",
 }
 
 func PRSortModeLabel(mode domain.PRSortMode) string {
@@ -28,6 +29,7 @@ type prSorter struct {
 	mode        domain.PRSortMode
 	dateOf      func(domain.PullRequest) time.Time
 	workItemIDs map[string][]int
+	metadata    PRMetadata
 }
 
 func (s prSorter) sort(prs []domain.PullRequest) []domain.PullRequest {
@@ -51,6 +53,8 @@ func (s prSorter) compare(a, b domain.PullRequest) int {
 		return strings.Compare(strings.ToLower(a.Repository.FullName), strings.ToLower(b.Repository.FullName))
 	case domain.PRSortAuthor:
 		return strings.Compare(strings.ToLower(a.Author.Username), strings.ToLower(b.Author.Username))
+	case domain.PRSortColor:
+		return s.metadata.ColorOf(a).SortIndex() - s.metadata.ColorOf(b).SortIndex()
 	default:
 		return 0
 	}

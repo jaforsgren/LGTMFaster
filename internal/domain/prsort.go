@@ -11,6 +11,7 @@ const (
 	PRSortWorkItem   PRSortMode = "work_item"
 	PRSortRepository PRSortMode = "repository"
 	PRSortAuthor     PRSortMode = "author"
+	PRSortColor      PRSortMode = "color"
 )
 
 // PRSortModes is ordered by the number key that selects each mode.
@@ -21,6 +22,7 @@ var PRSortModes = []PRSortMode{
 	PRSortWorkItem,
 	PRSortRepository,
 	PRSortAuthor,
+	PRSortColor,
 }
 
 // OrDefault maps unset or unknown modes (e.g. hand-edited settings) to the default mode.

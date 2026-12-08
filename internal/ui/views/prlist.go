@@ -96,7 +96,7 @@ type PRListViewModel struct {
 	workItemIDs        map[string][]int
 	workItemIDsPending map[string]bool
 	repoLinks          RepositoryLinks
-	favorites          PRFavorites
+	metadata           PRMetadata
 	favoritesOnly      bool
 	sortMode           domain.PRSortMode
 	cursor             listCursor
@@ -126,8 +126,8 @@ func (m *PRListViewModel) SetRepositoryLinks(links RepositoryLinks) {
 	m.repoLinks = links
 }
 
-func (m *PRListViewModel) SetFavorites(favorites PRFavorites) {
-	m.favorites = favorites
+func (m *PRListViewModel) SetMetadata(metadata PRMetadata) {
+	m.metadata = metadata
 	m.rebuild()
 }
 
@@ -248,7 +248,7 @@ func (m *PRListViewModel) sortPRs(prs []domain.PullRequest, defaultSort func([]d
 	if m.sortMode == domain.PRSortDefault {
 		return defaultSort(prs)
 	}
-	return prSorter{mode: m.sortMode, dateOf: dateOf, workItemIDs: m.workItemIDs}.sort(prs)
+	return prSorter{mode: m.sortMode, dateOf: dateOf, workItemIDs: m.workItemIDs, metadata: m.metadata}.sort(prs)
 }
 
 func createdDate(pr domain.PullRequest) time.Time {
@@ -292,7 +292,7 @@ func (m *PRListViewModel) filterFavorites(prs []domain.PullRequest) []domain.Pul
 	}
 	var out []domain.PullRequest
 	for _, pr := range prs {
-		if m.favorites.Has(pr) {
+		if m.metadata.IsFavorite(pr) {
 			out = append(out, pr)
 		}
 	}
@@ -529,7 +529,7 @@ func (m *PRListViewModel) View() string {
 		columns := m.columns()
 		b.WriteString(renderListRows(columns, len(m.visiblePRs), m.cursor, func(i int) listRow {
 			pr := m.visiblePRs[i]
-			marks := newPRMarks(pr, m.repoLinks, m.favorites)
+			marks := newPRMarks(pr, m.repoLinks, m.metadata)
 			if m.showClosed {
 				return closedPRRow(pr, m.split.IsOpen(), marks)
 			}
@@ -581,7 +581,7 @@ func prRowWith(pr domain.PullRequest, compact bool, marks prMarks, badge, age st
 		icon:   renderListIcon(appearance.icon, appearance.color),
 		values: values,
 		style:  appearance.rowStyle,
-	}
+	}.withColor(marks.color)
 }
 
 // prTitle marks a favorite, the clone state and a draft in front of the title, where they survive

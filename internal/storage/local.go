@@ -3,6 +3,7 @@ package storage
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -615,6 +616,30 @@ func (r *LocalRepository) ListPRFavorites() ([]string, error) {
 
 func (r *LocalRepository) TogglePRFavorite(key string) (bool, error) {
 	return r.toggleFavorite(&r.config.PRFavorites, "pull request", key)
+}
+
+func (r *LocalRepository) ListPRColors() (map[string]domain.PRColor, error) {
+	r.rLock()
+	defer r.mu.RUnlock()
+
+	return maps.Clone(r.config.PRColors), nil
+}
+
+func (r *LocalRepository) SetPRColor(key string, color domain.PRColor) error {
+	r.lock()
+	defer r.mu.Unlock()
+
+	if color == domain.PRColorNone {
+		delete(r.config.PRColors, key)
+		logger.Log("Removed pull request color: %s", key)
+		return r.save()
+	}
+	if r.config.PRColors == nil {
+		r.config.PRColors = make(map[string]domain.PRColor)
+	}
+	r.config.PRColors[key] = color
+	logger.Log("Set pull request color: %s = %s", key, color)
+	return r.save()
 }
 
 // listFavorites takes a pointer so the config field is read under the lock, after a reload.

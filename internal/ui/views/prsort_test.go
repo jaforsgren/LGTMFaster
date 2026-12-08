@@ -31,6 +31,22 @@ func visibleNumbers(m *PRListViewModel) []int {
 	return numbers
 }
 
+func TestPRListSortByColor_FollowsThePaletteWithUncoloredLast(t *testing.T) {
+	m := NewPRListView()
+	prs := sortTestPRs()
+	m.SetPRs(prs)
+	m.SetMetadata(NewPRMetadata(nil, map[string]domain.PRColor{
+		prs[0].Key(): domain.PRColorBlue,
+		prs[2].Key(): domain.PRColorRed,
+	}))
+
+	m.SetSortMode(domain.PRSortColor)
+
+	if got := visibleNumbers(m); !slices.Equal(got, []int{3, 1, 2}) {
+		t.Errorf("expected red, blue, then uncolored, got %v", got)
+	}
+}
+
 func TestPRListSortModes(t *testing.T) {
 	tests := []struct {
 		mode domain.PRSortMode

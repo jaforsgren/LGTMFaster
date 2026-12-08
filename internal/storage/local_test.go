@@ -565,6 +565,38 @@ func TestTogglePRFavoritePersists(t *testing.T) {
 	}
 }
 
+func TestSetPRColorPersistsAndNoneRemovesIt(t *testing.T) {
+	tmpDir := t.TempDir()
+	oldHome := os.Getenv("HOME")
+	os.Setenv("HOME", tmpDir)
+	defer os.Setenv("HOME", oldHome)
+
+	const key = "pat/Proj/api#1"
+	repo, err := NewLocalRepository()
+	if err != nil {
+		t.Fatalf("Failed to create repository: %v", err)
+	}
+	if err := repo.SetPRColor(key, domain.PRColorBlue); err != nil {
+		t.Fatalf("Failed to set color: %v", err)
+	}
+
+	reloaded, err := NewLocalRepository()
+	if err != nil {
+		t.Fatalf("Failed to reload repository: %v", err)
+	}
+	colors, _ := reloaded.ListPRColors()
+	if colors[key] != domain.PRColorBlue {
+		t.Fatalf("Expected persisted blue, got %v", colors)
+	}
+
+	if err := reloaded.SetPRColor(key, domain.PRColorNone); err != nil {
+		t.Fatalf("Failed to remove color: %v", err)
+	}
+	if colors, _ := reloaded.ListPRColors(); len(colors) != 0 {
+		t.Errorf("Expected no colors, got %v", colors)
+	}
+}
+
 func TestMarkPipelineViewedAndSortModePersist(t *testing.T) {
 	tmpDir := t.TempDir()
 	oldHome := os.Getenv("HOME")

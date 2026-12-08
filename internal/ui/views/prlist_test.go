@@ -249,7 +249,7 @@ func TestFavoritesOnly_HidesOtherPRsAndExplainsEmptyList(t *testing.T) {
 		t.Error("expected the favorites only hint in the title")
 	}
 
-	m.SetFavorites(NewPRFavorites([]string{starred.Key()}))
+	m.SetMetadata(NewPRMetadata([]string{starred.Key()}, nil))
 	if len(m.visiblePRs) != 1 || m.visiblePRs[0].Key() != starred.Key() {
 		t.Fatalf("expected only the favorite listed, got %v", m.visiblePRs)
 	}
@@ -267,5 +267,17 @@ func TestPRTitle_MarksFavoriteFirst(t *testing.T) {
 	want := favoriteMarker + cloneTitlePrefixes[cloneCheckedOut] + draftTitlePrefix + "Fix"
 	if got != want {
 		t.Errorf("prTitle = %q, want %q", got, want)
+	}
+}
+
+func TestPRRow_ColorsTheRowInThePRColor(t *testing.T) {
+	pr := domain.PullRequest{Title: "Fix"}
+
+	row := prRow(pr, false, prMarks{color: domain.PRColorGreen})
+	if row.accent != prColorForegrounds[domain.PRColorGreen] {
+		t.Errorf("expected the green accent, got %v", row.accent)
+	}
+	if row := prRow(pr, false, prMarks{color: domain.PRColor("bogus")}); row.accent != nil {
+		t.Errorf("expected no accent for an unknown colour, got %v", row.accent)
 	}
 }

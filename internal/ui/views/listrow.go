@@ -43,11 +43,13 @@ type listColumn struct {
 }
 
 // listRow is one rendered line of a list: a coloured icon, then a cell per column in style. A
-// dividerAbove row is separated from the rows before it by a discreet rule.
+// dividerAbove row is separated from the rows before it by a discreet rule. An accent colours the
+// row's text even while it is selected.
 type listRow struct {
 	icon         string
 	values       []string
 	style        lipgloss.Style
+	accent       lipgloss.TerminalColor
 	dividerAbove bool
 }
 
@@ -84,6 +86,9 @@ func renderListRow(row listRow, columns []listColumn, selected bool) string {
 	if selected {
 		marker = selectedRowMarker
 		style = listSelectedRowStyle
+	}
+	if row.accent != nil {
+		style = style.Foreground(row.accent)
 	}
 	return style.Render(marker) + row.icon + " " + style.Render(strings.Join(cells, " "))
 }
