@@ -894,6 +894,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.setDiffExclusions(settings.DiffExclusions)
 		m.pipelineListView.SetSortMode(settings.PipelineSortMode)
 		m.topBarHidden = settings.TopBarHidden
+		m.applyPRMetadata()
 		m.resizeViews()
 		m.statusBar.SetMessage("Settings reloaded", false)
 		if isPipelineView(m.state) {

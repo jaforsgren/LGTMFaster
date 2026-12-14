@@ -15,7 +15,7 @@ type mockRepository struct {
 	pats               map[string]*domain.PAT
 	pipelineFavorites  []string
 	prFavorites        []string
-	prColors           map[string]domain.PRColor
+	prColors           map[string]string
 	pipelineLastViewed map[string]time.Time
 	prLastViewed       map[string]time.Time
 	settings           domain.Settings
@@ -125,19 +125,19 @@ func (m *mockRepository) TogglePRFavorite(key string) (bool, error) {
 	return toggleKey(&m.prFavorites, key), nil
 }
 
-func (m *mockRepository) ListPRColors() (map[string]domain.PRColor, error) {
+func (m *mockRepository) ListPRColors() (map[string]string, error) {
 	return m.prColors, nil
 }
 
-func (m *mockRepository) SetPRColor(key string, color domain.PRColor) error {
-	if color == domain.PRColorNone {
+func (m *mockRepository) SetPRColor(key string, name string) error {
+	if name == domain.NoPRColor {
 		delete(m.prColors, key)
 		return nil
 	}
 	if m.prColors == nil {
-		m.prColors = make(map[string]domain.PRColor)
+		m.prColors = make(map[string]string)
 	}
-	m.prColors[key] = color
+	m.prColors[key] = name
 	return nil
 }
 
@@ -178,6 +178,9 @@ func (m *mockRepository) GetSettings() (domain.Settings, error) {
 	settings := m.settings
 	if settings.HideOldOtherPRsDays <= 0 {
 		settings.HideOldOtherPRsDays = domain.DefaultHideOldOtherPRsDays
+	}
+	if settings.PRColors == nil {
+		settings.PRColors = domain.DefaultPRColors
 	}
 	return settings, nil
 }

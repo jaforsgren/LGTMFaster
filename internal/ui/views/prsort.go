@@ -54,7 +54,7 @@ func (s prSorter) compare(a, b domain.PullRequest) int {
 	case domain.PRSortAuthor:
 		return strings.Compare(strings.ToLower(a.Author.Username), strings.ToLower(b.Author.Username))
 	case domain.PRSortColor:
-		return s.metadata.ColorOf(a).SortIndex() - s.metadata.ColorOf(b).SortIndex()
+		return s.metadata.colorSortIndex(a) - s.metadata.colorSortIndex(b)
 	default:
 		return 0
 	}

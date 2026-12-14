@@ -2,35 +2,61 @@ package domain
 
 import "slices"
 
-// PRColor is the colour the user tagged a pull request with; it is local metadata only.
-type PRColor string
+// NoPRColor is the colour name of a pull request the user has not coloured.
+const NoPRColor = ""
 
-const (
-	PRColorNone   PRColor = ""
-	PRColorRed    PRColor = "red"
-	PRColorOrange PRColor = "orange"
-	PRColorYellow PRColor = "yellow"
-	PRColorGreen  PRColor = "green"
-	PRColorBlue   PRColor = "blue"
-	PRColorPurple PRColor = "purple"
-)
+// MaxPRColors is how many presets the colour chord's digit keys can pick, so only the first
+// MaxPRColors of the palette are reachable.
+const MaxPRColors = 6
 
-// PRColors is ordered by the number key that assigns each colour (1 is the first) and is the order
-// the colour sort mode lists them in.
-var PRColors = []PRColor{
-	PRColorRed,
-	PRColorOrange,
-	PRColorYellow,
-	PRColorGreen,
-	PRColorBlue,
-	PRColorPurple,
+// PRColor is a preset a pull request can be coloured with; it is local metadata only. Pull requests
+// store the preset's name, so changing a preset's Color recolours its pull requests.
+type PRColor struct {
+	Name  string `json:"name"`
+	Color string `json:"color"`
 }
 
-// SortIndex is the colour's position in PRColors; no colour, or one unknown from a hand-edited
-// config, sorts after every colour.
-func (c PRColor) SortIndex() int {
-	if i := slices.Index(PRColors, c); i >= 0 {
+// PRColorPalette is the configured presets, in the order the colour chord numbers them and the
+// colour sort mode lists them.
+type PRColorPalette []PRColor
+
+// DefaultPRColors are saturated enough to tell apart at a glance in a dark terminal.
+var DefaultPRColors = PRColorPalette{
+	{Name: "blue", Color: "#6c9bd2"},
+	{Name: "red", Color: "#c96a6a"},
+	{Name: "yellow", Color: "#ecd250"},
+	{Name: "green", Color: "#6fdc6a"},
+	{Name: "purple", Color: "#b98cff"},
+	{Name: "orange", Color: "#d09a6a"},
+}
+
+// Selectable returns the presets the colour chord can pick.
+func (p PRColorPalette) Selectable() PRColorPalette {
+	return p[:min(len(p), MaxPRColors)]
+}
+
+// ByName finds the preset a pull request refers to; a pull request can name one that was since
+// removed from the config.
+func (p PRColorPalette) ByName(name string) (PRColor, bool) {
+	i := p.indexOf(name)
+	if i < 0 {
+		return PRColor{}, false
+	}
+	return p[i], true
+}
+
+// SortIndex is the preset's position in the palette; no colour, or a name no longer in the
+// palette, sorts after every colour.
+func (p PRColorPalette) SortIndex(name string) int {
+	if i := p.indexOf(name); i >= 0 {
 		return i
 	}
-	return len(PRColors)
+	return len(p)
+}
+
+func (p PRColorPalette) indexOf(name string) int {
+	if name == NoPRColor {
+		return -1
+	}
+	return slices.IndexFunc(p, func(color PRColor) bool { return color.Name == name })
 }

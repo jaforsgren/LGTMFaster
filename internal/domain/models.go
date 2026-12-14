@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 type ProviderType string
 
@@ -132,6 +135,8 @@ type Settings struct {
 	// DiffExclusions are the patterns of the files X hides from a pull request's diff: "tests/" hides
 	// files under a folder of that name, "*.test.*" files whose name matches, "src/*.props" a path.
 	DiffExclusions []string
+	// PRColors are the presets C colours a pull request with, picked by their position.
+	PRColors PRColorPalette
 }
 
 // WithDefaults fills in the settings that are missing or out of range.
@@ -151,6 +156,9 @@ func (s Settings) WithDefaults() Settings {
 	if s.DiffExclusions == nil {
 		// An empty list rather than none, so the key is written to config.json, ready to fill in.
 		s.DiffExclusions = []string{}
+	}
+	if s.PRColors == nil {
+		s.PRColors = slices.Clone(DefaultPRColors)
 	}
 	return s
 }

@@ -59,7 +59,7 @@ const (
 	keyYankStepLog     = "y"
 	keyYankRunLogs     = "Y"
 	keyNewPRPrefix     = "p"
-	keyColorPrefix     = "c"
+	keyColorPrefix     = "C"
 	keyNewPR           = "r"
 	keySubmitReview    = "ctrl+s"
 	keyCheckout        = "g"

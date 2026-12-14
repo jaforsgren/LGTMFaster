@@ -576,7 +576,7 @@ func TestSetPRColorPersistsAndNoneRemovesIt(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
-	if err := repo.SetPRColor(key, domain.PRColorBlue); err != nil {
+	if err := repo.SetPRColor(key, domain.DefaultPRColors[0].Name); err != nil {
 		t.Fatalf("Failed to set color: %v", err)
 	}
 
@@ -585,11 +585,11 @@ func TestSetPRColorPersistsAndNoneRemovesIt(t *testing.T) {
 		t.Fatalf("Failed to reload repository: %v", err)
 	}
 	colors, _ := reloaded.ListPRColors()
-	if colors[key] != domain.PRColorBlue {
+	if colors[key] != domain.DefaultPRColors[0].Name {
 		t.Fatalf("Expected persisted blue, got %v", colors)
 	}
 
-	if err := reloaded.SetPRColor(key, domain.PRColorNone); err != nil {
+	if err := reloaded.SetPRColor(key, domain.NoPRColor); err != nil {
 		t.Fatalf("Failed to remove color: %v", err)
 	}
 	if colors, _ := reloaded.ListPRColors(); len(colors) != 0 {

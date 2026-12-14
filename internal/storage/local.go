@@ -618,27 +618,27 @@ func (r *LocalRepository) TogglePRFavorite(key string) (bool, error) {
 	return r.toggleFavorite(&r.config.PRFavorites, "pull request", key)
 }
 
-func (r *LocalRepository) ListPRColors() (map[string]domain.PRColor, error) {
+func (r *LocalRepository) ListPRColors() (map[string]string, error) {
 	r.rLock()
 	defer r.mu.RUnlock()
 
 	return maps.Clone(r.config.PRColors), nil
 }
 
-func (r *LocalRepository) SetPRColor(key string, color domain.PRColor) error {
+func (r *LocalRepository) SetPRColor(key string, name string) error {
 	r.lock()
 	defer r.mu.Unlock()
 
-	if color == domain.PRColorNone {
+	if name == domain.NoPRColor {
 		delete(r.config.PRColors, key)
 		logger.Log("Removed pull request color: %s", key)
 		return r.save()
 	}
 	if r.config.PRColors == nil {
-		r.config.PRColors = make(map[string]domain.PRColor)
+		r.config.PRColors = make(map[string]string)
 	}
-	r.config.PRColors[key] = color
-	logger.Log("Set pull request color: %s = %s", key, color)
+	r.config.PRColors[key] = name
+	logger.Log("Set pull request color: %s = %s", key, name)
 	return r.save()
 }
 

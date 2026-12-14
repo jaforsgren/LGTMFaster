@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
 )
 
@@ -249,7 +250,7 @@ func TestFavoritesOnly_HidesOtherPRsAndExplainsEmptyList(t *testing.T) {
 		t.Error("expected the favorites only hint in the title")
 	}
 
-	m.SetMetadata(NewPRMetadata([]string{starred.Key()}, nil))
+	m.SetMetadata(NewPRMetadata([]string{starred.Key()}, nil, domain.DefaultPRColors))
 	if len(m.visiblePRs) != 1 || m.visiblePRs[0].Key() != starred.Key() {
 		t.Fatalf("expected only the favorite listed, got %v", m.visiblePRs)
 	}
@@ -271,13 +272,17 @@ func TestPRTitle_MarksFavoriteFirst(t *testing.T) {
 }
 
 func TestPRRow_ColorsTheRowInThePRColor(t *testing.T) {
-	pr := domain.PullRequest{Title: "Fix"}
+	pr := domain.PullRequest{Title: "Fix", Number: 1}
+	green, _ := domain.DefaultPRColors.ByName("green")
+	metadata := NewPRMetadata(nil, map[string]string{pr.Key(): green.Name}, domain.DefaultPRColors)
 
-	row := prRow(pr, false, prMarks{color: domain.PRColorGreen})
-	if row.accent != prColorForegrounds[domain.PRColorGreen] {
+	row := prRow(pr, false, newPRMarks(pr, RepositoryLinks{}, metadata))
+	if row.accent != lipgloss.Color(green.Color) {
 		t.Errorf("expected the green accent, got %v", row.accent)
 	}
-	if row := prRow(pr, false, prMarks{color: domain.PRColor("bogus")}); row.accent != nil {
+
+	unknown := NewPRMetadata(nil, map[string]string{pr.Key(): "bogus"}, domain.DefaultPRColors)
+	if row := prRow(pr, false, newPRMarks(pr, RepositoryLinks{}, unknown)); row.accent != nil {
 		t.Errorf("expected no accent for an unknown colour, got %v", row.accent)
 	}
 }

@@ -581,7 +581,7 @@ func prRowWith(pr domain.PullRequest, compact bool, marks prMarks, badge, age st
 		icon:   renderListIcon(appearance.icon, appearance.color),
 		values: values,
 		style:  appearance.rowStyle,
-	}.withColor(marks.color)
+	}.withAccent(marks.accent)
 }
 
 // prTitle marks a favorite, the clone state and a draft in front of the title, where they survive

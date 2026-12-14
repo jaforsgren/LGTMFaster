@@ -58,11 +58,11 @@ type Repository interface {
 	// TogglePRFavorite returns whether the pull request is a favorite after the toggle.
 	TogglePRFavorite(key string) (bool, error)
 
-	// ListPRColors maps PullRequest.Key to the colour the user tagged the pull request with.
-	ListPRColors() (map[string]PRColor, error)
+	// ListPRColors maps PullRequest.Key to the name of the PRColor the user coloured it with.
+	ListPRColors() (map[string]string, error)
 
-	// SetPRColor tags the pull request with color; PRColorNone removes its colour.
-	SetPRColor(key string, color PRColor) error
+	// SetPRColor colours the pull request with the named PRColor; NoPRColor removes its colour.
+	SetPRColor(key string, name string) error
 
 	MarkPipelineViewed(key string, viewedAt time.Time) error
 

@@ -60,3 +60,13 @@ func TestSettingsWithDefaults_ListsNoDiffExclusionsUntilConfigured(t *testing.T)
 		t.Errorf("expected the configured exclusions kept, got %q", got)
 	}
 }
+
+func TestSettingsWithDefaults_KeepsConfiguredPRColors(t *testing.T) {
+	if got := (Settings{}).WithDefaults().PRColors; len(got) != len(DefaultPRColors) || got[0] != DefaultPRColors[0] {
+		t.Errorf("expected the default palette, got %v", got)
+	}
+	configured := PRColorPalette{{Name: "pink", Color: "#ff00ff"}}
+	if got := (Settings{PRColors: configured}).WithDefaults().PRColors; len(got) != 1 || got[0] != configured[0] {
+		t.Errorf("expected the configured palette kept, got %v", got)
+	}
+}

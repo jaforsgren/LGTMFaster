@@ -87,18 +87,21 @@ func TestColorPrefix_ColorsTheSelectedPRAndZeroClearsIt(t *testing.T) {
 	sortMode := m.prListView.SortMode()
 
 	m, _ = pressKey(t, m, keyColorPrefix)
+	if !strings.Contains(m.statusBar.Message(), domain.DefaultPRColors[1].Name) {
+		t.Fatalf("expected the presets listed after C, got %q", m.statusBar.Message())
+	}
 	m, _ = pressKey(t, m, "2")
-	if got := repository.prColors[favoriteTestPR.Key()]; got != domain.PRColorOrange {
-		t.Fatalf("expected c2 to color the selected PR orange, got %q", got)
+	if got := repository.prColors[favoriteTestPR.Key()]; got != domain.DefaultPRColors[1].Name {
+		t.Fatalf("expected C2 to color the selected PR %s, got %q", domain.DefaultPRColors[1].Name, got)
 	}
 	if m.prListView.SortMode() != sortMode {
-		t.Error("expected the digit after c to pick a colour, not a sort mode")
+		t.Error("expected the digit after C to pick a colour, not a sort mode")
 	}
 
 	m, _ = pressKey(t, m, keyColorPrefix)
 	m, _ = pressKey(t, m, clearPRColorKey)
 	if _, colored := repository.prColors[favoriteTestPR.Key()]; colored {
-		t.Error("expected c0 to remove the colour")
+		t.Error("expected C0 to remove the colour")
 	}
 }
 
@@ -106,9 +109,12 @@ func TestColorPrefix_IgnoresKeysOutsideThePalette(t *testing.T) {
 	m, repository := prMetadataTestModel(t)
 
 	m, _ = pressKey(t, m, keyColorPrefix)
-	m, _ = pressKey(t, m, strconv.Itoa(len(domain.PRColors)+1))
+	m, _ = pressKey(t, m, strconv.Itoa(domain.MaxPRColors+1))
 	if len(repository.prColors) != 0 {
 		t.Errorf("expected no colour for a key past the palette, got %v", repository.prColors)
+	}
+	if m.statusBar.Message() != "" {
+		t.Errorf("expected the preset prompt cleared, got %q", m.statusBar.Message())
 	}
 }
 
@@ -120,14 +126,14 @@ func TestColorPrefix_ColorsThePRSelectedOnTheDashboard(t *testing.T) {
 
 	m, _ = pressKey(t, m, keyColorPrefix)
 	m, _ = pressKey(t, m, "1")
-	if got := repository.prColors[selected.Key()]; got != domain.PRColorRed {
-		t.Errorf("expected the dashboard's selected PR colored red, got %q", got)
+	if got := repository.prColors[selected.Key()]; got != domain.DefaultPRColors[0].Name {
+		t.Errorf("expected the dashboard's selected PR colored %s, got %q", domain.DefaultPRColors[0].Name, got)
 	}
 }
 
 func TestSortKey_SortsByColor(t *testing.T) {
 	m, repository := prMetadataTestModel(t)
-	repository.prColors = map[string]domain.PRColor{otherTestPR.Key(): domain.PRColorRed}
+	repository.prColors = map[string]string{otherTestPR.Key(): domain.DefaultPRColors[0].Name}
 	m.applyPRMetadata()
 
 	m, _ = pressKey(t, m, strconv.Itoa(slices.Index(domain.PRSortModes, domain.PRSortColor)))
@@ -140,5 +146,25 @@ func TestSortKey_SortsByColor(t *testing.T) {
 	view := m.prListView.View()
 	if strings.Index(view, otherTestPR.Title) > strings.Index(view, favoriteTestPR.Title) {
 		t.Error("expected the colored PR listed first")
+	}
+}
+
+func TestColorPrefix_UsesTheConfiguredPalette(t *testing.T) {
+	m, repository := prMetadataTestModel(t)
+	repository.settings.PRColors = domain.PRColorPalette{{Name: "pink", Color: "#ff00ff"}}
+
+	m, _ = pressKey(t, m, keyColorPrefix)
+	if prompt := m.statusBar.Message(); !strings.Contains(prompt, "1 ") || !strings.Contains(prompt, "pink") || strings.Contains(prompt, "blue") {
+		t.Fatalf("expected only the configured preset listed, got %q", prompt)
+	}
+	m, _ = pressKey(t, m, "2")
+	if len(repository.prColors) != 0 {
+		t.Fatalf("expected no colour for a key past the configured palette, got %v", repository.prColors)
+	}
+
+	m, _ = pressKey(t, m, keyColorPrefix)
+	m, _ = pressKey(t, m, "1")
+	if got := repository.prColors[favoriteTestPR.Key()]; got != "pink" {
+		t.Errorf("expected the PR colored pink, got %q", got)
 	}
 }

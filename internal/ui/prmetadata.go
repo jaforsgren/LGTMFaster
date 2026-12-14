@@ -3,21 +3,25 @@ package ui
 import (
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
 	"github.com/johanforsgren/lgtmfaster/internal/logger"
 	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
 )
 
+// The colour chord: C, then a digit picks that preset from Settings.PRColors and 0 clears it.
 const (
 	prMetadataStatusDelay = 4 * time.Second
-	// clearPRColorKey after the colour prefix removes the colour; 1.. pick from domain.PRColors.
-	clearPRColorKey = "0"
+	clearPRColorKey       = "0"
+	prColorGlyph          = "◆"
+	firstPRColorNumber    = 1
 )
 
-var colorShortHelp = fmt.Sprintf("%s1-%d", keyColorPrefix, len(domain.PRColors))
+var colorShortHelp = fmt.Sprintf("%s %s-%d", keyColorPrefix, clearPRColorKey, domain.MaxPRColors)
 
 // applyPRMetadata hands the stored favorites and colours to the PR list and the dashboard.
 func (m Model) applyPRMetadata() {
@@ -31,7 +35,7 @@ func (m Model) applyPRMetadata() {
 		logger.LogError("LOAD_PR_COLORS", "storage", err)
 		return
 	}
-	metadata := views.NewPRMetadata(favorites, colors)
+	metadata := views.NewPRMetadata(favorites, colors, m.prColorPalette())
 	m.prListView.SetMetadata(metadata)
 	m.dashboardView.SetMetadata(metadata)
 }
@@ -73,51 +77,71 @@ func prName(pr domain.PullRequest) string {
 	return fmt.Sprintf("PR #%d", pr.Number)
 }
 
-// handleColorPrefixKey starts a colour motion; the next key picks the colour (c1..c6, c0 clears).
+// prColorPalette is the configured colour presets; the defaults when the settings can't be read.
+func (m Model) prColorPalette() domain.PRColorPalette {
+	settings, err := m.repository.GetSettings()
+	if err != nil {
+		logger.LogError("LOAD_PR_COLOR_PALETTE", "storage", err)
+		return domain.DefaultPRColors
+	}
+	return settings.PRColors
+}
+
+// handleColorPrefixKey starts the colour chord and lists the presets in the status bar, so the
+// chord's second key doesn't have to be memorised.
 func handleColorPrefixKey(m Model) (Model, tea.Cmd) {
+	if m.selectedPR() == nil {
+		m.statusBar.SetMessage(noPRSelectedMessage, true)
+		return m, nil
+	}
 	m.pendingPrefix = keyColorPrefix
+	m.statusBar.SetMessage(prColorPrompt(m.prColorPalette()), false)
 	return m, nil
 }
 
-// completeColor colours the selected pull request with the colour key picks and reports whether key
-// picked one.
+func prColorPrompt(palette domain.PRColorPalette) string {
+	parts := []string{clearPRColorKey + " clear"}
+	for i, preset := range palette.Selectable() {
+		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(preset.Color)).Render(prColorGlyph)
+		parts = append(parts, fmt.Sprintf("%d %s %s", firstPRColorNumber+i, glyph, preset.Name))
+	}
+	return "Color: " + strings.Join(parts, "  ")
+}
+
+// completeColor ends the colour chord, colouring the selected pull request with the preset key
+// picks, and reports whether key picked one; other keys then act as ordinary keys.
 func (m Model) completeColor(key string) (Model, tea.Cmd, bool) {
-	color, ok := prColorForKey(key)
-	if !ok {
+	m.statusBar.ClearMessage()
+	if key == clearPRColorKey {
+		m, cmd := m.setPRColor(domain.NoPRColor)
+		return m, cmd, true
+	}
+	presets := m.prColorPalette().Selectable()
+	number, err := strconv.Atoi(key)
+	if err != nil || number < firstPRColorNumber || number > len(presets) {
 		return m, nil, false
 	}
-	m, cmd := m.setPRColor(color)
+	m, cmd := m.setPRColor(presets[number-firstPRColorNumber].Name)
 	return m, cmd, true
 }
 
-func prColorForKey(key string) (domain.PRColor, bool) {
-	if key == clearPRColorKey {
-		return domain.PRColorNone, true
-	}
-	number, err := strconv.Atoi(key)
-	if err != nil || number < 1 || number > len(domain.PRColors) {
-		return domain.PRColorNone, false
-	}
-	return domain.PRColors[number-1], true
-}
-
-func (m Model) setPRColor(color domain.PRColor) (Model, tea.Cmd) {
+func (m Model) setPRColor(name string) (Model, tea.Cmd) {
 	pr := m.selectedPR()
 	if pr == nil {
 		m.statusBar.SetMessage(noPRSelectedMessage, true)
 		return m, nil
 	}
 
-	if err := m.repository.SetPRColor(pr.Key(), color); err != nil {
+	if err := m.repository.SetPRColor(pr.Key(), name); err != nil {
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to update color: %v", err), true)
 		return m, nil
 	}
 
 	m.applyPRMetadata()
-	if color == domain.PRColorNone {
+	if name == domain.NoPRColor {
 		m.statusBar.SetMessage(fmt.Sprintf("Removed the color of %s", prName(*pr)), false)
 	} else {
-		m.statusBar.SetMessage(fmt.Sprintf("Colored %s %s", prName(*pr), color), false)
+		m.statusBar.SetMessage(fmt.Sprintf("Colored %s %s", prName(*pr), name), false)
 	}
 	return m, clearStatusAfterDelay(prMetadataStatusDelay)
 }

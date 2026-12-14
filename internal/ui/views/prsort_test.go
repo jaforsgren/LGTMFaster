@@ -35,10 +35,10 @@ func TestPRListSortByColor_FollowsThePaletteWithUncoloredLast(t *testing.T) {
 	m := NewPRListView()
 	prs := sortTestPRs()
 	m.SetPRs(prs)
-	m.SetMetadata(NewPRMetadata(nil, map[string]domain.PRColor{
-		prs[0].Key(): domain.PRColorBlue,
-		prs[2].Key(): domain.PRColorRed,
-	}))
+	m.SetMetadata(NewPRMetadata(nil, map[string]string{
+		prs[0].Key(): "red",
+		prs[2].Key(): "blue",
+	}, domain.DefaultPRColors))
 
 	m.SetSortMode(domain.PRSortColor)
 
