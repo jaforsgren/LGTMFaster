@@ -84,8 +84,8 @@ The details pane (`tab`) shows the PR's info, including how many comment threads
 | `enter` | Write a review comment, posting the queued comments without voting |
 | `a` / `r` | Approve / request changes, posting the queued comments too |
 | `ctrl+s` | Submit the review |
-| `C` | Commits; `enter` opens a commit's diff, `q` steps back (commit → commits → PR diff → description) |
-| `c` | Comments view; `o` there opens all comments read-only in `$EDITOR` as markdown |
+| `c` | Commits; `enter` opens a commit's diff, `q` steps back (commit → commits → PR diff → description) |
+| `C` | Comments view; `o` there opens all comments read-only in `$EDITOR` as markdown |
 | `e` | Edit the description (`ctrl+g` opens `$EDITOR`) |
 | `m` | Merge |
 | `L` | Link the repository to a local folder |
