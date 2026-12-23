@@ -378,21 +378,25 @@ func TestDashboard_NewsSitsAboveFailingChecks(t *testing.T) {
 	}
 }
 
-func TestDashboard_PanesTakeOnlyTheRowsTheirListNeeds(t *testing.T) {
+func TestDashboard_PanesFillTheGridBeyondTheRowsTheirListNeeds(t *testing.T) {
 	m := loadedDashboard()
 	m.SetActiveRuns([]domain.PipelineRun{dashboardRun(1, "only", 5)})
 
 	layout := m.layout()
-	for _, section := range []int{sectionFailing, sectionReady} {
-		if got := layout.sectionHeight(section); got != fittedListRows(1) {
-			t.Errorf("expected section %d to fit its one PR in %d rows, got %d", section, fittedListRows(1), got)
-		}
-	}
 	if layout.runs.inner != fittedListRows(1) {
 		t.Errorf("expected the runs pane to fit its one run in %d rows, got %d", fittedListRows(1), layout.runs.inner)
 	}
-	if layout.sectionHeight(sectionReview) != fittedListRows(1) || layout.spareRows == 0 {
-		t.Errorf("expected every pane fitted and the spare rows left blank, got %+v", layout)
+	for _, sections := range dashboardColumnPanes {
+		used := 0
+		for _, section := range sections {
+			if got := layout.sectionHeight(section); m.sectionLen(section) > 0 && got < fittedListRows(1) {
+				t.Errorf("expected section %d to show its one PR in at least %d rows, got %d", section, fittedListRows(1), got)
+			}
+			used += layout.heights[section].outer()
+		}
+		if used != layout.gridHeight {
+			t.Errorf("expected the column %v to fill the grid's %d rows, got %d", sections, layout.gridHeight, used)
+		}
 	}
 	main := RenderMainWindow("", m.width, m.height)
 	if got := lipgloss.Height(m.View()); got != lipgloss.Height(main) {
@@ -431,9 +435,6 @@ func TestDashboard_RunsPaneSitsAtTheBottom(t *testing.T) {
 	m := loadedDashboard()
 	m.SetActiveRuns([]domain.PipelineRun{dashboardRun(1, "only", 5)})
 	layout := m.layout()
-	if layout.spareRows == 0 {
-		t.Fatal("expected rows no list needs")
-	}
 
 	lines := strings.Split(m.View(), "\n")
 
@@ -464,21 +465,44 @@ func TestDashboard_RunsPaneGrowsIntoRoomTheGridDoesNotNeed(t *testing.T) {
 	}
 }
 
+func stackOuter(heights []paneHeight) int {
+	total := 0
+	for _, height := range heights {
+		total += height.outer()
+	}
+	return total
+}
+
 func TestStackPanes_ShortListsLeaveTheRestToLongOnes(t *testing.T) {
 	heights := stackPanes(30, []int{fittedListRows(50), 0, fittedListRows(2)})
 
 	if heights[2].inner != fittedListRows(2) || heights[1] != collapsedPaneHeight {
 		t.Errorf("expected the short list fitted and the empty pane collapsed, got %+v", heights)
 	}
-	if fitted := stackPanes(30, []int{fittedListRows(1), 0}); fitted[0].inner != fittedListRows(1) {
-		t.Errorf("expected a short list to leave the rows it does not need, got %+v", fitted)
-	}
-	total := 0
-	for _, height := range heights {
-		total += height.outer()
-	}
-	if total != 30 {
+	if total := stackOuter(heights); total != 30 {
 		t.Errorf("expected the stack to fill 30 rows, got %d", total)
+	}
+}
+
+func TestStackPanes_ListsTakeTheRowsNoListNeeds(t *testing.T) {
+	heights := stackPanes(30, []int{0, fittedListRows(1)})
+
+	if heights[0] != collapsedPaneHeight || heights[1].inner <= fittedListRows(1) {
+		t.Errorf("expected the list to grow past its rows and the empty pane to stay collapsed, got %+v", heights)
+	}
+	if total := stackOuter(heights); total != 30 {
+		t.Errorf("expected the stack to fill 30 rows, got %d", total)
+	}
+}
+
+func TestStackPanes_EmptyPanesShareTheHeight(t *testing.T) {
+	heights := stackPanes(30, []int{0, 0, 0})
+
+	if total := stackOuter(heights); total != 30 {
+		t.Errorf("expected the stack to fill 30 rows, got %d", total)
+	}
+	if spread := heights[2].inner - heights[0].inner; spread < 0 || spread > 1 {
+		t.Errorf("expected the empty panes to share the rows evenly, got %+v", heights)
 	}
 }
 

@@ -557,19 +557,16 @@ func (h paneHeight) outer() int {
 	return outerSize(h.inner, h.padding)
 }
 
-// dashboardLayout holds the inner sizes of the panes, which together with the blank rows no list
-// needs occupy exactly the main window. Each column stacks its pull request panes on its own, so a
-// short list only gives its room to the panes under or over it; the runs pane below spans the window.
+// dashboardLayout holds the inner sizes of the panes, which together occupy exactly the main
+// window. Each column stacks its pull request panes on its own, so a short list only gives its room
+// to the panes under or over it; the runs pane below spans the window.
 type dashboardLayout struct {
 	widths []int
 	// heights holds the pull request panes' heights by section.
 	heights []paneHeight
-	// gridHeight is the outer height of the columns; a column whose panes need less is padded.
+	// gridHeight is the outer height of the columns.
 	gridHeight int
 	runs       paneHeight
-	// spareRows are left blank between the grid and the runs pane when every list fits, which keeps
-	// the runs pane at the bottom.
-	spareRows int
 }
 
 func (l dashboardLayout) sectionHeight(section int) int {
@@ -592,11 +589,6 @@ func (m *DashboardViewModel) layout() dashboardLayout {
 		runs.inner = min(fittedListRows(len(m.runs)), runs.inner+max(gridOuter-gridNeeded, 0))
 	}
 	gridOuter = outer - runs.outer()
-	spareRows := 0
-	if m.runsLoaded && gridNeeded < gridOuter {
-		spareRows = gridOuter - gridNeeded
-		gridOuter = gridNeeded
-	}
 
 	heights := make([]paneHeight, len(dashboardSections))
 	for _, sections := range dashboardColumnPanes {
@@ -609,7 +601,6 @@ func (m *DashboardViewModel) layout() dashboardLayout {
 		heights:    heights,
 		gridHeight: gridOuter,
 		runs:       runs,
-		spareRows:  spareRows,
 	}
 }
 
@@ -660,7 +651,8 @@ func minDashboardGridOuter() int {
 // stackPanes divides an outer height between panes stacked on each other, given the inner rows
 // each one's list wants (0 when empty). Empty panes collapse to their title; the others get what
 // their list needs, shorter lists first, and share what is left evenly when it is not enough. Rows
-// no list needs are left over, for the caller to leave blank.
+// no list needs go to the panes with a list, or to every pane when all are empty, so the stack
+// always fills the height.
 func stackPanes(outer int, wants []int) []paneHeight {
 	heights := make([]paneHeight, len(wants))
 	var filled []int
@@ -679,7 +671,29 @@ func stackPanes(outer int, wants []int) []paneHeight {
 		heights[pane] = paneHeight{inner: min(wants[pane], share), padding: paneVerticalPadding}
 		room -= heights[pane].outer()
 	}
+
+	growing := filled
+	if len(growing) == 0 {
+		growing = make([]int, len(wants))
+		for i := range growing {
+			growing[i] = i
+		}
+	}
+	growPanes(heights, growing, room)
 	return heights
+}
+
+// growPanes spreads rows evenly over the given panes, the last ones taking the remainder.
+func growPanes(heights []paneHeight, panes []int, rows int) {
+	if rows <= 0 || len(panes) == 0 {
+		return
+	}
+	sort.Ints(panes)
+	for n, pane := range panes {
+		share := rows / (len(panes) - n)
+		heights[pane].inner += share
+		rows -= share
+	}
 }
 
 // splitEvenly divides an outer size into parts, the last one taking the rounding remainder, and
@@ -701,15 +715,10 @@ func (m *DashboardViewModel) View() string {
 	columns := make([]string, len(dashboardColumnPanes))
 	for column, sections := range dashboardColumnPanes {
 		width := layout.widths[column]
-		panes := make([]string, 0, len(sections)+1)
-		used := 0
+		panes := make([]string, 0, len(sections))
 		for _, section := range sections {
 			height := layout.heights[section]
 			panes = append(panes, renderPaddedPane(m.renderSection(section, width), width, height.inner, height.padding, m.paneBorderColor(section)))
-			used += height.outer()
-		}
-		if spare := layout.gridHeight - used; spare > 0 {
-			panes = append(panes, blankRows(outerSize(width, paneHorizontalPadding), spare))
 		}
 		columns[column] = lipgloss.JoinVertical(lipgloss.Left, panes...)
 	}
@@ -718,14 +727,7 @@ func (m *DashboardViewModel) View() string {
 	}
 	grid := lipgloss.JoinHorizontal(lipgloss.Top, columns...)
 	runs := renderPaddedPane(m.renderRuns(), m.width, layout.runs.inner, layout.runs.padding, m.paneBorderColor(dashboardRunsPane))
-	if layout.spareRows == 0 {
-		return lipgloss.JoinVertical(lipgloss.Left, grid, runs)
-	}
-	return lipgloss.JoinVertical(lipgloss.Left, grid, blankRows(outerSize(m.width, paneHorizontalPadding), layout.spareRows), runs)
-}
-
-func blankRows(width, rows int) string {
-	return lipgloss.NewStyle().Width(width).Height(rows).Render("")
+	return lipgloss.JoinVertical(lipgloss.Left, grid, runs)
 }
 
 func (m *DashboardViewModel) paneBorderColor(pane int) lipgloss.Color {
