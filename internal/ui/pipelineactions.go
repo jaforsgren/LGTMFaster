@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
@@ -92,14 +91,13 @@ func (m Model) submitPipelineRetry() tea.Cmd {
 // handlePipelineRetried opens a rerun's new run; a retry within the run refreshes it where it is
 // shown, and its logs are followed again.
 func (m Model) handlePipelineRetried(msg PipelineRetriedMsg) (Model, tea.Cmd) {
-	status := clearStatusAfterDelay(4 * time.Second)
 	if msg.scope == domain.PipelineRetryRerun {
-		m.statusBar.SetMessage(fmt.Sprintf("Started run %s", msg.run.Number), false)
+		status := m.setStatus(fmt.Sprintf("Started run %s", msg.run.Number))
 		opened, cmd := m.enterPipelineRun(msg.run)
 		return opened, tea.Batch(cmd, status)
 	}
 
-	m.statusBar.SetMessage(fmt.Sprintf("%s of run %s", views.RetryScopeLabel(msg.scope, msg.stage), msg.run.Number), false)
+	status := m.setStatus(fmt.Sprintf("%s of run %s", views.RetryScopeLabel(msg.scope, msg.stage), msg.run.Number))
 	switch m.state {
 	case ViewPipelineLog:
 		m.pipelineLogView.Open(msg.run, "")
@@ -199,5 +197,5 @@ func (m Model) handlePipelineTriggered(msg PipelineTriggeredMsg) (Model, tea.Cmd
 	m.pipelineTriggerView.Deactivate()
 	m.statusBar.SetMessage(fmt.Sprintf("Started run %s on %s", msg.run.Number, msg.branch), false)
 	opened, cmd := m.enterPipelineRun(msg.run)
-	return opened, tea.Batch(cmd, clearStatusAfterDelay(4*time.Second))
+	return opened, tea.Batch(cmd, opened.clearStatusLater())
 }

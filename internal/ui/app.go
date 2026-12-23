@@ -712,12 +712,11 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			finalMsg = fmt.Sprintf("Loaded %d pull requests", totalPRs)
 		}
 		m.statusBar.SetMessage(finalMsg, len(m.loadingState.FailedPATs) > 0)
-		return m, tea.Batch(clearStatusAfterDelay(4*time.Second), resumeCmd)
+		return m, tea.Batch(m.clearStatusLater(), resumeCmd)
 
 	case PRsLoadedMsg:
 		if msg.background && msg.failedPATCount > 0 {
-			m.statusBar.SetMessage(fmt.Sprintf("Auto-refresh failed to load PRs for %d PAT(s)", msg.failedPATCount), true)
-			return m, clearStatusAfterDelay(4 * time.Second)
+			return m, m.setWarning(fmt.Sprintf("Auto-refresh failed to load PRs for %d PAT(s)", msg.failedPATCount))
 		}
 		if msg.groups != nil && len(msg.groups) > 0 {
 			m.prListView.SetPRGroups(msg.groups)
@@ -763,7 +762,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m, resultsCmd = m.showPRResults()
 		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d pull requests", len(msg.prs)), false)
 		m, resumeCmd = m.resumePRs(true)
-		return m, tea.Batch(clearStatusAfterDelay(4*time.Second), resultsCmd, resumeCmd, m.readCheckedOutBranches())
+		return m, tea.Batch(m.clearStatusLater(), resultsCmd, resumeCmd, m.readCheckedOutBranches())
 
 	case MergeRunsLoadedMsg:
 		return m.handleMergeRunsLoaded(msg)
@@ -820,13 +819,12 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case MergeSuccessMsg:
 		m.statusBar.SetMessage(fmt.Sprintf("PR %s merged successfully", msg.prIdentifier), false)
 		if pr := m.prInspect.GetPR(); pr != nil {
-			return m, tea.Batch(m.loadPRDetail(*pr), clearStatusAfterDelay(4*time.Second))
+			return m, tea.Batch(m.loadPRDetail(*pr), m.clearStatusLater())
 		}
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.clearStatusLater()
 
 	case MergeErrorMsg:
-		m.statusBar.SetMessage(fmt.Sprintf("Merge failed: %v", msg.err), true)
-		return m, clearStatusAfterDelay(8 * time.Second)
+		return m, m.setError("Merge failed", msg.err)
 
 	case DescriptionUpdateSuccessMsg:
 		m.statusBar.SetMessage("PR description updated", false)
@@ -834,7 +832,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			pr.Description = msg.description
 			m.prInspect.SetPR(pr)
 		}
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.clearStatusLater()
 
 	case PRDraftToggledMsg:
 		return m.handlePRDraftToggled(msg)
@@ -843,8 +841,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.handlePRDraftToggleError(msg)
 
 	case DescriptionUpdateErrorMsg:
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to update description: %v", msg.err), true)
-		return m, clearStatusAfterDelay(8 * time.Second)
+		return m, m.setError("Failed to update description", msg.err)
 
 	case ExternalEditorFinishedMsg:
 		return m.handleExternalEditorFinished(msg)
@@ -857,22 +854,16 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case SettingsEditorFinishedMsg:
 		if msg.err != nil {
-			logger.LogError("SETTINGS_EDITOR", "editor process", msg.err)
-			m.statusBar.SetMessage(fmt.Sprintf("Editor error: %v", msg.err), true)
-			return m, clearStatusAfterDelay(4 * time.Second)
+			return m, m.setError("Editor error", msg.err)
 		}
 
 		if err := m.repository.Reload(); err != nil {
-			logger.LogError("SETTINGS_EDITOR", "reload config", err)
-			m.statusBar.SetMessage(fmt.Sprintf("Failed to reload settings: %v", err), true)
-			return m, clearStatusAfterDelay(4 * time.Second)
+			return m, m.setError("Failed to reload settings", err)
 		}
 
 		settings, err := m.repository.GetSettings()
 		if err != nil {
-			logger.LogError("SETTINGS_EDITOR", "get settings", err)
-			m.statusBar.SetMessage(fmt.Sprintf("Failed to load settings: %v", err), true)
-			return m, clearStatusAfterDelay(4 * time.Second)
+			return m, m.setError("Failed to load settings", err)
 		}
 		m.prListView.SetSettings(settings)
 		m.dashboardView.SetNewsWindow(settings.NewsWindow())
@@ -883,9 +874,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.resizeViews()
 		m.statusBar.SetMessage("Settings reloaded", false)
 		if isPipelineView(m.state) {
-			return m, tea.Batch(m.startPipelineWatch(), clearStatusAfterDelay(4*time.Second))
+			return m, tea.Batch(m.startPipelineWatch(), m.clearStatusLater())
 		}
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.clearStatusLater()
 
 	case PipelinesLoadedMsg:
 		return m.handlePipelinesLoaded(msg)
@@ -968,8 +959,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case CheckedOutBranchesMsg:
 		return m.handleCheckedOutBranches(msg), nil
 
-	case ClearStatusMsg:
-		m.statusBar.ClearMessage()
+	case statusClearMsg:
+		m.statusBar.ClearIfCurrent(msg.generation)
 		return m, nil
 	}
 
@@ -1645,12 +1636,6 @@ func (m Model) updateShortcuts() {
 	m.topBar.SetShortcuts(m.commandRegistry.GetContextualShortcuts(m))
 }
 
-func clearStatusAfterDelay(delay time.Duration) tea.Cmd {
-	return tea.Tick(delay, func(time.Time) tea.Msg {
-		return ClearStatusMsg{}
-	})
-}
-
 type PATsLoadedMsg struct {
 	pats []domain.PAT
 }
@@ -1703,8 +1688,6 @@ type DescriptionUpdateErrorMsg struct {
 	err error
 }
 
-type ClearStatusMsg struct{}
-
 // ExternalEditorFinishedMsg brings back what the user wrote in $EDITOR for the source text box.
 type ExternalEditorFinishedMsg struct {
 	source EditorSource
@@ -1731,9 +1714,7 @@ type PRGroupLoadedMsg struct {
 
 func (m Model) handleExternalEditorFinished(msg ExternalEditorFinishedMsg) (Model, tea.Cmd) {
 	if msg.result.Err != nil {
-		logger.LogError("EXTERNAL_EDITOR", "editor process", msg.result.Err)
-		m.statusBar.SetMessage(fmt.Sprintf("Editor error: %v", msg.result.Err), true)
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.setError("Editor error", msg.result.Err)
 	}
 	edited := msg.result.Content
 	logger.Log("UI: External editor returned with %d bytes", len(edited))
@@ -1756,7 +1737,7 @@ func (m Model) handleReposOpenFolder() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	return m.revealLinkedFolder(link.LocalPath), nil
+	return m.revealLinkedFolder(link.LocalPath)
 }
 
 func (m Model) handleReposDeleteLink() (tea.Model, tea.Cmd) {

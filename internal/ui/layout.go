@@ -1,12 +1,8 @@
 package ui
 
 import (
-	"fmt"
-	"time"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
@@ -52,9 +48,7 @@ func handleToggleTopBarKey(m Model) (Model, tea.Cmd) {
 	settings := m.currentSettings()
 	settings.TopBarHidden = m.topBarHidden
 	if err := m.repository.SaveSettings(settings); err != nil {
-		logger.LogError("SAVE_TOP_BAR", "storage", err)
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to save the top bar setting: %v", err), true)
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.setError("Failed to save the top bar setting", err)
 	}
 	return m, nil
 }

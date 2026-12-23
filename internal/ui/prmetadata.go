@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -15,10 +14,9 @@ import (
 
 // The colour chord: C, then a digit picks that preset from Settings.PRColors and 0 clears it.
 const (
-	prMetadataStatusDelay = 4 * time.Second
-	clearPRColorKey       = "0"
-	prColorGlyph          = "◆"
-	firstPRColorNumber    = 1
+	clearPRColorKey    = "0"
+	prColorGlyph       = "◆"
+	firstPRColorNumber = 1
 )
 
 var colorShortHelp = fmt.Sprintf("%s %s-%d", keyColorPrefix, clearPRColorKey, domain.MaxPRColors)
@@ -61,7 +59,7 @@ func (m Model) togglePRFavorite() (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage(fmt.Sprintf("Removed %s from favorites", name), false)
 	}
-	return m, clearStatusAfterDelay(prMetadataStatusDelay)
+	return m, m.clearStatusLater()
 }
 
 func (m Model) togglePRFavoritesOnly() (Model, tea.Cmd) {
@@ -71,7 +69,7 @@ func (m Model) togglePRFavoritesOnly() (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage("Showing all pull requests", false)
 	}
-	return m, clearStatusAfterDelay(prMetadataStatusDelay)
+	return m, m.clearStatusLater()
 }
 
 func prName(pr domain.PullRequest) string {
@@ -144,5 +142,5 @@ func (m Model) setPRColor(name string) (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage(fmt.Sprintf("Colored %s %s", prName(*pr), name), false)
 	}
-	return m, clearStatusAfterDelay(prMetadataStatusDelay)
+	return m, m.clearStatusLater()
 }

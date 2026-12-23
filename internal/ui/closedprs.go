@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
@@ -10,7 +9,6 @@ import (
 
 const (
 	closedPRsLoadingMessage = "Loading closed pull requests..."
-	closedPRsStatusDelay    = 4 * time.Second
 )
 
 type ClosedPRsLoadedMsg struct {
@@ -83,5 +81,5 @@ func (m Model) handleClosedPRsLoaded(msg ClosedPRsLoadedMsg) (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d closed pull requests", len(msg.prs)), false)
 	}
-	return m, tea.Batch(clearStatusAfterDelay(closedPRsStatusDelay), m.loadPRListDetails())
+	return m, tea.Batch(m.clearStatusLater(), m.loadPRListDetails())
 }

@@ -2,14 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
-
-const sortStatusDelay = 4 * time.Second
 
 func (m Model) setPRSortMode(mode domain.PRSortMode) (Model, tea.Cmd) {
 	if m.state != ViewPRList {
@@ -34,5 +31,5 @@ func (m Model) saveSortMode(label string, apply func(*domain.Settings)) tea.Cmd 
 	} else {
 		m.statusBar.SetMessage("Sorted by "+label, false)
 	}
-	return clearStatusAfterDelay(sortStatusDelay)
+	return m.clearStatusLater()
 }

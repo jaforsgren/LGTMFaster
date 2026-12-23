@@ -363,7 +363,7 @@ func (m Model) handlePullRequestCreated(msg PullRequestCreatedMsg) (Model, tea.C
 		return inspected, cmd
 	}
 	inspected.statusBar.SetMessage(created, false)
-	return inspected, tea.Batch(cmd, clearStatusAfterDelay(4*time.Second))
+	return inspected, tea.Batch(cmd, inspected.clearStatusLater())
 }
 
 // handleNewPRPrefixKey starts the pr sequence, which opens the command bar on ":pr ".

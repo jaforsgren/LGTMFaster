@@ -195,11 +195,10 @@ func (m Model) toggleLogFollow() (Model, tea.Cmd) {
 	m.pipelineLogView.ToggleFollow()
 	if !m.pipelineLogView.IsFollowing() {
 		m.pipelineLogWatchID++
-		m.statusBar.SetMessage("Stopped following the log", false)
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.setStatus("Stopped following the log")
 	}
 	m.statusBar.SetMessage("Following the log", false)
-	return m, tea.Batch(m.startPipelineLogFollow(), m.loadPendingLogLines(), clearStatusAfterDelay(4*time.Second))
+	return m, tea.Batch(m.startPipelineLogFollow(), m.loadPendingLogLines(), m.clearStatusLater())
 }
 
 func (m Model) refreshPipelineLogs() (Model, tea.Cmd) {

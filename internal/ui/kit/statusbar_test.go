@@ -35,3 +35,19 @@ func TestStatusBar_ClearMessage(t *testing.T) {
 		t.Errorf("message = %q, error = %v", bar.Message(), bar.IsError())
 	}
 }
+
+func TestStatusBar_ClearIfCurrentSparesANewerMessage(t *testing.T) {
+	bar := NewStatusBar(StatusBarStyles{})
+	bar.SetMessage("first", false)
+	first := bar.Generation()
+	bar.SetMessage("second", false)
+
+	bar.ClearIfCurrent(first)
+	if bar.Message() != "second" {
+		t.Errorf("a stale clear wiped %q", bar.Message())
+	}
+	bar.ClearIfCurrent(bar.Generation())
+	if bar.Message() != "" {
+		t.Errorf("message = %q, want it cleared", bar.Message())
+	}
+}

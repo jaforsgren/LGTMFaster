@@ -20,6 +20,10 @@ type StatusBar struct {
 	width   int
 	message string
 	isError bool
+	// generation counts the messages shown, so a clear scheduled for an older one leaves a newer
+	// one alone. It lives here, not on the app's model, because the bar is shared by every copy of
+	// a value-type model.
+	generation int
 }
 
 func NewStatusBar(styles StatusBarStyles) *StatusBar {
@@ -33,10 +37,23 @@ func (b *StatusBar) SetWidth(width int) {
 func (b *StatusBar) SetMessage(message string, isError bool) {
 	b.message = message
 	b.isError = isError
+	b.generation++
 }
 
 func (b *StatusBar) ClearMessage() {
 	b.SetMessage("", false)
+}
+
+// Generation identifies the message shown now.
+func (b *StatusBar) Generation() int {
+	return b.generation
+}
+
+// ClearIfCurrent clears the message unless another replaced it since generation was read.
+func (b *StatusBar) ClearIfCurrent(generation int) {
+	if generation == b.generation {
+		b.ClearMessage()
+	}
 }
 
 func (b *StatusBar) Message() string {

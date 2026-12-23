@@ -2,16 +2,10 @@ package ui
 
 import (
 	"fmt"
-	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
-)
-
-const (
-	draftStatusDelay      = 4 * time.Second
-	draftErrorStatusDelay = 8 * time.Second
 )
 
 // PRDraftToggledMsg reports that a pull request was converted to a draft or marked ready.
@@ -77,12 +71,10 @@ func (m Model) handlePRDraftToggled(msg PRDraftToggledMsg) (Model, tea.Cmd) {
 	if msg.isDraft {
 		state = "a draft"
 	}
-	m.statusBar.SetMessage(fmt.Sprintf("PR #%d is now %s", msg.pr.Number, state), false)
-	return m, clearStatusAfterDelay(draftStatusDelay)
+	return m, m.setStatus(fmt.Sprintf("PR #%d is now %s", msg.pr.Number, state))
 }
 
 func (m Model) handlePRDraftToggleError(msg PRDraftToggleErrorMsg) (Model, tea.Cmd) {
 	logger.LogError("UI_SET_PR_DRAFT", msg.pr.Key(), msg.err)
-	m.statusBar.SetMessage(fmt.Sprintf("Failed to change draft state of PR #%d: %v", msg.pr.Number, msg.err), true)
-	return m, clearStatusAfterDelay(draftErrorStatusDelay)
+	return m, m.setError(fmt.Sprintf("Failed to change draft state of PR #%d", msg.pr.Number), msg.err)
 }

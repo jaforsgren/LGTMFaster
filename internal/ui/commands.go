@@ -5,12 +5,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
@@ -1735,11 +1733,11 @@ func handleCheckoutKey(m Model) (Model, tea.Cmd) {
 }
 
 func handleOpenFolderKey(m Model) (Model, tea.Cmd) {
-	return m.openSelectedRepoFolder(), nil
+	return m.openSelectedRepoFolder()
 }
 
 func handlePullKey(m Model) (Model, tea.Cmd) {
-	return m.pullSelectedPR(), nil
+	return m.pullSelectedPR()
 }
 
 func handleLinkKey(m Model) (Model, tea.Cmd) {
@@ -1762,17 +1760,12 @@ func (m Model) openCommentsMarkdown() (Model, tea.Cmd) {
 
 func (m Model) handleCommentsMarkdownClosed(msg CommentsMarkdownClosedMsg) (Model, tea.Cmd) {
 	if msg.err != nil {
-		logger.LogError("OPEN_COMMENTS_MARKDOWN", "editor process", msg.err)
-		m.statusBar.SetMessage(fmt.Sprintf("Editor error: %v", msg.err), true)
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.setError("Editor error", msg.err)
 	}
 	return m, nil
 }
 
-const (
-	diffFilterStatusDelay   = 4 * time.Second
-	noDiffExclusionsMessage = "No diff exclusions: add patterns to DiffExclusions with :settings"
-)
+const noDiffExclusionsMessage = "No diff exclusions: add patterns to DiffExclusions with :settings"
 
 func handleWhitespaceKey(m Model) (Model, tea.Cmd) {
 	if m.prInspect.GetMode() != views.PRInspectModeDiff {
@@ -1784,7 +1777,7 @@ func handleWhitespaceKey(m Model) (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage("Showing whitespace-only changes", false)
 	}
-	return m, clearStatusAfterDelay(diffFilterStatusDelay)
+	return m, m.clearStatusLater()
 }
 
 // handleExcludedFilesKey hides or shows the files matching Settings.DiffExclusions, which y and Y
@@ -1794,8 +1787,7 @@ func handleExcludedFilesKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 	if !m.prInspect.HasDiffExclusions() {
-		m.statusBar.SetMessage(noDiffExclusionsMessage, true)
-		return m, clearStatusAfterDelay(diffFilterStatusDelay)
+		return m, m.setWarning(noDiffExclusionsMessage)
 	}
 	m.prInspect.ToggleExcludedFiles()
 	m.syncExcludedFiles()
@@ -1804,7 +1796,7 @@ func handleExcludedFilesKey(m Model) (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage("Showing excluded files", false)
 	}
-	return m, clearStatusAfterDelay(diffFilterStatusDelay)
+	return m, m.clearStatusLater()
 }
 
 // setDiffExclusions applies the configured exclusions to PR inspect and the top bar.

@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"time"
-
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
@@ -81,6 +79,5 @@ func (m Model) jumpOrReport(jump func() bool, nothingFound string) (Model, tea.C
 		m.statusBar.ClearMessage()
 		return m, nil
 	}
-	m.statusBar.SetMessage(nothingFound, true)
-	return m, clearStatusAfterDelay(4 * time.Second)
+	return m, m.setWarning(nothingFound)
 }

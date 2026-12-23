@@ -174,42 +174,36 @@ func (m Model) handleCheckedOutBranches(msg CheckedOutBranchesMsg) Model {
 	return m
 }
 
-func (m Model) pullSelectedPR() Model {
+func (m Model) pullSelectedPR() (Model, tea.Cmd) {
 	_, link, ok := m.selectedRepoLink()
 	if !ok {
-		return m
+		return m, nil
 	}
 	if err := git.Pull(link.LocalPath); err != nil {
-		logger.LogError("PULL", link.LocalPath, err)
-		m.statusBar.SetMessage(fmt.Sprintf("Pull in %s failed: %v", link.LocalPath, err), true)
-		return m
+		return m, m.setError(fmt.Sprintf("Pull in %s failed", link.LocalPath), err)
 	}
-	m.statusBar.SetMessage(fmt.Sprintf("Pulled latest changes in %s", link.LocalPath), false)
-	return m
+	return m, m.setStatus(fmt.Sprintf("Pulled latest changes in %s", link.LocalPath))
 }
 
-func (m Model) openSelectedRepoFolder() Model {
+func (m Model) openSelectedRepoFolder() (Model, tea.Cmd) {
 	_, link, ok := m.selectedRepoLink()
 	if !ok {
-		return m
+		return m, nil
 	}
 	return m.revealLinkedFolder(link.LocalPath)
 }
 
 // revealLinkedFolder opens a linked clone's folder in the file manager.
-func (m Model) revealLinkedFolder(path string) Model {
+func (m Model) revealLinkedFolder(path string) (Model, tea.Cmd) {
 	expanded, err := git.ExpandPath(path)
 	if err == nil {
 		err = kit.RevealPath(expanded)
 	}
 	if err != nil {
-		logger.LogError("OPEN_FOLDER", path, err)
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to open folder: %v", err), true)
-		return m
+		return m, m.setError("Failed to open folder", err)
 	}
 	logger.Log("Opened folder %s", expanded)
-	m.statusBar.SetMessage(fmt.Sprintf("Opened %s", path), false)
-	return m
+	return m, m.setStatus(fmt.Sprintf("Opened %s", path))
 }
 
 // updateLinkedRepoInfo shows the inspected pull request's clone in the top bar, with the branch

@@ -238,8 +238,7 @@ func (m Model) toggleAutoRefresh() (Model, tea.Cmd) {
 	settings := m.currentSettings()
 	settings.PipelineAutoRefreshEnabled = !settings.PipelineAutoRefreshEnabled
 	if err := m.repository.SaveSettings(settings); err != nil {
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to save auto-refresh: %v", err), true)
-		return m, clearStatusAfterDelay(4 * time.Second)
+		return m, m.setError("Failed to save auto-refresh", err)
 	}
 
 	watch := m.startPipelineWatch()
@@ -248,7 +247,7 @@ func (m Model) toggleAutoRefresh() (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage("Auto-refresh off", false)
 	}
-	return m, tea.Batch(watch, clearStatusAfterDelay(4*time.Second))
+	return m, tea.Batch(watch, m.clearStatusLater())
 }
 
 // loadPipelinesInBackground reloads the list for an auto-refresh tick.
@@ -367,7 +366,7 @@ func (m Model) handlePipelinesLoaded(msg PipelinesLoadedMsg) (Model, tea.Cmd) {
 		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d pipelines", len(msg.pipelines)), false)
 	}
 	m, resumeCmd := m.resumePipelines()
-	return m, tea.Batch(clearStatusAfterDelay(4*time.Second), resumeCmd)
+	return m, tea.Batch(m.clearStatusLater(), resumeCmd)
 }
 
 func (m Model) handlePipelineRunsLoaded(msg PipelineRunsLoadedMsg) (Model, tea.Cmd) {
@@ -524,7 +523,7 @@ func (m Model) handleStageApprovalSubmitted(msg StageApprovalSubmittedMsg) (Mode
 		verb = "Rejected"
 	}
 	m.statusBar.SetMessage(fmt.Sprintf("%s stage '%s'", verb, msg.stageName), false)
-	return m, tea.Batch(m.loadPipelineRun(msg.run), clearStatusAfterDelay(4*time.Second))
+	return m, tea.Batch(m.loadPipelineRun(msg.run), m.clearStatusLater())
 }
 
 // pipelineBrowserTarget returns the URL ctrl+o should open: the pipeline in the list,
@@ -649,7 +648,7 @@ func (m Model) togglePipelineFavorite() (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage(fmt.Sprintf("Removed %s from favorites", name), false)
 	}
-	return m, clearStatusAfterDelay(4 * time.Second)
+	return m, m.clearStatusLater()
 }
 
 // loadPipelinePreview fetches whatever the open details pane is missing for the current selection.
@@ -676,7 +675,7 @@ func (m Model) toggleFavoritesOnly() (Model, tea.Cmd) {
 	} else {
 		m.statusBar.SetMessage("Showing all pipelines", false)
 	}
-	return m, tea.Batch(m.loadPipelinePreview(), clearStatusAfterDelay(4*time.Second))
+	return m, tea.Batch(m.loadPipelinePreview(), m.clearStatusLater())
 }
 
 func isPipelineView(state ViewState) bool {
