@@ -36,7 +36,7 @@ func logLinesWithError(count, errorAt int) []string {
 // only PAT.
 func sizedPipelineTestModel(t *testing.T, provider domain.Provider) Model {
 	t.Helper()
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.ctx = context.Background()
 	m.providers = map[string]domain.Provider{testPATID: provider}
 	return m

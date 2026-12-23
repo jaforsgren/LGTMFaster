@@ -50,7 +50,7 @@ func newDashboardModesTestModel(t *testing.T, width int) Model {
 func TestDashboard_FillsTheTerminalWithTheModesPane(t *testing.T) {
 	const wideTerminal = 220
 	for _, height := range []int{layoutTestHeight, 30} {
-		m := sizedTestModel(t, wideTerminal, height)
+		m := newTestModel(t, withSize(wideTerminal, height))
 		m.prListView.SetPRs(layoutTestPRs())
 		m.dashboardView.SetPRs(layoutTestPRs())
 		m.state = ViewDashboard

@@ -22,7 +22,7 @@ func quitsWith(cmd tea.Cmd) bool {
 func TestCtrlC_QuitsFromEveryViewAndSavesTheSession(t *testing.T) {
 	for _, state := range allViewStates {
 		repository := &mockRepository{pats: map[string]*domain.PAT{}}
-		m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+		m := newTestModel(t)
 		m.repository = repository
 		m.state = state
 
@@ -38,7 +38,7 @@ func TestCtrlC_QuitsFromEveryViewAndSavesTheSession(t *testing.T) {
 }
 
 func TestCaptureSession_RecordsInspectedPRAndOpenPanes(t *testing.T) {
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	pr := sessionTestPR()
 	m.prListView.SetPRs([]domain.PullRequest{pr})
 	m.prListView.TogglePreview()
@@ -102,7 +102,7 @@ func TestSessionCommand_ResumesTheInspectedPR(t *testing.T) {
 
 func TestSessionCommand_ResumesAPipelineWhosePipelinesAreLoaded(t *testing.T) {
 	pipeline := testPipeline()
-	m := createPipelineTestModel(&mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}})
+	m := createPipelineTestModel(t, &mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}})
 	m.pipelineListView.SetPipelines([]domain.Pipeline{pipeline})
 	m.lastSession = &domain.Session{View: domain.SessionViewPipelineRuns, PipelineKey: pipeline.FavoriteKey()}
 
@@ -114,7 +114,7 @@ func TestSessionCommand_ResumesAPipelineWhosePipelinesAreLoaded(t *testing.T) {
 }
 
 func TestSessionCommand_WithoutASession(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 
 	m, _ = handleSessionCommand(m, nil)
 
@@ -132,7 +132,7 @@ func TestLoadSession_PATsViewHasNothingToResume(t *testing.T) {
 }
 
 func TestResumePRs_ReopensTheInspectedPR(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 	pr := sessionTestPR()
 	m.resume = &domain.Session{View: domain.SessionViewPRInspect, PRKey: pr.Key()}
@@ -156,7 +156,7 @@ func TestResumePRs_ReopensTheInspectedPR(t *testing.T) {
 }
 
 func TestResumePRs_GivesUpWhenLoadingEndsWithoutThePR(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 	m.resume = &domain.Session{View: domain.SessionViewPRInspect, PRKey: "missing"}
 
@@ -171,7 +171,7 @@ func TestResumePipelines_ReopensTheRunThroughItsPipeline(t *testing.T) {
 	pipeline := testPipeline()
 	run := testRun(domain.PipelineStatusSucceeded)
 	provider := &mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}, runs: []domain.PipelineRun{run}, run: &run}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 	m.resume = &domain.Session{
 		View:        domain.SessionViewPipelineRun,
 		PipelineKey: pipeline.FavoriteKey(),

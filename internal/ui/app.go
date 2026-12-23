@@ -1642,14 +1642,7 @@ func (m Model) getProviderForPAT(patID string) domain.Provider {
 }
 
 func (m Model) updateShortcuts() {
-	pr := m.selectedPR()
-	_, hasLinkedRepo := m.repoLinks.For(pr)
-	selection := shortcutSelection{
-		hasLinkedRepo: hasLinkedRepo,
-		isOwnOpenPR:   pr != nil && pr.IsOwnOpen(),
-	}
-	shortcuts := m.commandRegistry.GetContextualShortcuts(m.state, selection)
-	m.topBar.SetShortcuts(shortcuts)
+	m.topBar.SetShortcuts(m.commandRegistry.GetContextualShortcuts(m))
 }
 
 func clearStatusAfterDelay(delay time.Duration) tea.Cmd {

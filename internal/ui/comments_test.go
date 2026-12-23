@@ -17,7 +17,7 @@ func threadedComments() []domain.Comment {
 }
 
 func TestCommentsLoaded_ShowsResolvedThreadsInTheTopBar(t *testing.T) {
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	pr := domain.PullRequest{Number: 3, Repository: domain.Repo{FullName: "Proj/api"}}
 	m, _ = m.inspectPR(pr)
 	m.prInspect.SetPR(&pr)

@@ -5,41 +5,11 @@ import (
 	"testing"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
-	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
-func createTestModel() Model {
-	return Model{
-		state:               ViewPRInspect,
-		topBar:              components.NewTopBar(),
-		statusBar:           kit.NewStatusBar(statusBarStyles),
-		commandBar:          kit.NewCommandBar(commandBarStyles),
-		patsView:            views.NewPATsView(),
-		prListView:          views.NewPRListView(),
-		prInspect:           views.NewPRInspectView(),
-		reviewView:          views.NewReviewView(),
-		inlineCommentView:   views.NewInlineCommentView(),
-		commentDetailView:   views.NewCommentDetailView(),
-		logsView:            views.NewLogsView(),
-		pipelineListView:    views.NewPipelineListView(),
-		pipelineRunsView:    views.NewPipelineRunsView(),
-		pipelineRunView:     views.NewPipelineRunView(),
-		stageApprovalView:   views.NewStageApprovalView(),
-		pipelineLogView:     views.NewPipelineLogView(),
-		pipelineRetryView:   views.NewPipelineRetryView(),
-		pipelineTriggerView: views.NewPipelineTriggerView(),
-		newPRView:           views.NewNewPRView(),
-		extensionFilterView: views.NewExtensionFilterView(),
-		dashboardView:       views.NewDashboardView(),
-		commandRegistry:     NewCommandRegistry(),
-		repository:          &mockRepository{pats: map[string]*domain.PAT{}},
-	}
-}
-
 func TestHandleViewDiffKey_SwitchesToDiffMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDescription()
 
@@ -51,7 +21,7 @@ func TestHandleViewDiffKey_SwitchesToDiffMode(t *testing.T) {
 }
 
 func TestHandleViewDiffKey_OnlyWorksInPRInspectView(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 	m.prInspect.SwitchToDescription()
 
@@ -63,7 +33,7 @@ func TestHandleViewDiffKey_OnlyWorksInPRInspectView(t *testing.T) {
 }
 
 func TestHandleQuitKey_InDiffMode_SwitchesToDescription(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDiff()
 
@@ -79,7 +49,7 @@ func TestHandleQuitKey_InDiffMode_SwitchesToDescription(t *testing.T) {
 }
 
 func TestHandleQuitKey_InDescriptionMode_NavigatesBack(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDescription()
 
@@ -91,7 +61,7 @@ func TestHandleQuitKey_InDescriptionMode_NavigatesBack(t *testing.T) {
 }
 
 func TestHandleQuitKey_InPATsView_Quits(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPATs
 
 	_, cmd := handleQuitKey(m)
@@ -102,7 +72,7 @@ func TestHandleQuitKey_InPATsView_Quits(t *testing.T) {
 }
 
 func TestHandleNextFileKey_OnlyWorksInDiffMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SetSize(80, 24)
 
@@ -149,7 +119,7 @@ func TestHandleNextFileKey_OnlyWorksInDiffMode(t *testing.T) {
 }
 
 func TestHandlePrevFileKey_OnlyWorksInDiffMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SetSize(80, 24)
 
@@ -197,7 +167,7 @@ func TestHandlePrevFileKey_OnlyWorksInDiffMode(t *testing.T) {
 }
 
 func TestHandleViewCommentsKey_WorksInBothModes(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SetSize(80, 24)
 	m.commentDetailView.SetSize(80, 24)
@@ -245,7 +215,7 @@ func TestHandleViewCommentsKey_WorksInBothModes(t *testing.T) {
 }
 
 func TestHandleApproveKey_WorksInPRInspect(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDescription()
 
@@ -265,7 +235,7 @@ func TestHandleApproveKey_WorksInPRInspect(t *testing.T) {
 }
 
 func TestHandleRequestChangesKey_WorksInPRInspect(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDescription()
 
@@ -285,7 +255,7 @@ func TestHandleRequestChangesKey_WorksInPRInspect(t *testing.T) {
 }
 
 func TestHandleEnterKey_InPRInspect_OnlyWorksInDiffMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDescription()
 
@@ -304,7 +274,7 @@ func TestHandleEnterKey_InPRInspect_OnlyWorksInDiffMode(t *testing.T) {
 }
 
 func TestHandleEnterKey_InPRList_StartsInDescriptionMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 
 	pr := &domain.PullRequest{
@@ -330,7 +300,7 @@ func TestHandleEnterKey_InPRList_StartsInDescriptionMode(t *testing.T) {
 }
 
 func TestNavigateBack_FromDiffMode_GoesToDescription(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDiff()
 
@@ -347,7 +317,7 @@ func TestNavigateBack_FromDiffMode_GoesToDescription(t *testing.T) {
 }
 
 func TestNavigateBack_FromDescriptionMode_GoesToPRList(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SwitchToDescription()
 
@@ -360,7 +330,7 @@ func TestNavigateBack_FromDescriptionMode_GoesToPRList(t *testing.T) {
 }
 
 func TestNavigateBack_FromPRList_GoesToPATs(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 
 	newModel, _ := m.navigateBack()
@@ -443,7 +413,7 @@ func TestDKeyBinding_AvailableInPRInspect(t *testing.T) {
 }
 
 func TestHandleOpenBrowserKey_InPRInspect_WorksInBothModes(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 
 	pr := &domain.PullRequest{
@@ -518,7 +488,7 @@ func containsSubstring(s, substr string) bool {
 }
 
 func TestHandleInlineCommentKey_OnlyWorksInDiffMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SetSize(80, 24)
 
@@ -579,7 +549,7 @@ func TestIKeyBinding_AvailableInPRInspect(t *testing.T) {
 }
 
 func TestPendingComments_AddAndClear(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SetSize(80, 24)
 
@@ -633,7 +603,7 @@ func TestPendingComments_AddAndClear(t *testing.T) {
 }
 
 func TestLineNavigation_JKKeys(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 	m.prInspect.SetSize(80, 24)
 
@@ -737,7 +707,7 @@ func TestRKeyBinding_AvailableInPRInspect(t *testing.T) {
 }
 
 func TestHandleApproveKey_NotInPRInspect_DoesNothing(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 
 	m, _ = handleApproveKey(m)
@@ -748,7 +718,7 @@ func TestHandleApproveKey_NotInPRInspect_DoesNothing(t *testing.T) {
 }
 
 func TestHandleRequestChangesKey_NotInPRInspect_DoesNothing(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 
 	m, _ = handleRequestChangesKey(m)
@@ -759,7 +729,7 @@ func TestHandleRequestChangesKey_NotInPRInspect_DoesNothing(t *testing.T) {
 }
 
 func TestHandleApproveKey_ActivatesReviewModeApprove(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 
 	m, _ = handleApproveKey(m)
@@ -775,7 +745,7 @@ func TestHandleApproveKey_ActivatesReviewModeApprove(t *testing.T) {
 }
 
 func TestHandleRequestChangesKey_ActivatesReviewModeRequestChanges(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 
 	m, _ = handleRequestChangesKey(m)
@@ -791,7 +761,7 @@ func TestHandleRequestChangesKey_ActivatesReviewModeRequestChanges(t *testing.T)
 }
 
 func TestReviewView_GetReview_IncludesBody(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRInspect
 
 	m, _ = handleApproveKey(m)
@@ -808,9 +778,8 @@ func TestReviewView_GetReview_IncludesBody(t *testing.T) {
 }
 
 func TestGetContextualShortcuts_ListsActionsNotNavigation(t *testing.T) {
-	registry := NewCommandRegistry()
 
-	shortcuts := registry.GetContextualShortcuts(ViewPRInspect, shortcutSelection{})
+	shortcuts := shortcutsIn(t, ViewPRInspect)
 
 	for _, description := range []string{"Yank current file diff", "Edit PR description", "Toggle diff view mode", "Open in browser", "Post comments (no vote)"} {
 		if !containsShortcut(shortcuts, description) {
@@ -846,7 +815,7 @@ func TestSplitListKeysAreTheSameInEveryList(t *testing.T) {
 	registry := NewCommandRegistry()
 
 	for _, state := range splitViewStates {
-		if !containsShortcut(registry.GetContextualShortcuts(state, shortcutSelection{}), "Toggle details pane") {
+		if !containsShortcut(shortcutsIn(t, state), "Toggle details pane") {
 			t.Errorf("expected the details pane toggle in view %v", state)
 		}
 		help := registry.NavigationHelp(state)

@@ -14,7 +14,7 @@ import (
 
 func newPRTestModel(t *testing.T, provider *mockProvider) Model {
 	t.Helper()
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.state = ViewPRList
 	m.providers = map[string]domain.Provider{testPATID: provider}
 	m.primaryPATID = testPATID
@@ -260,9 +260,8 @@ func TestNewPRPrefix_AnotherKeyDropsItAndRunsAsUsual(t *testing.T) {
 }
 
 func TestNewPRShortcut_ShownInTheTopBar(t *testing.T) {
-	registry := NewCommandRegistry()
 	for _, view := range []ViewState{ViewPRList, ViewDashboard} {
-		shortcuts := registry.GetContextualShortcuts(view, shortcutSelection{})
+		shortcuts := shortcutsIn(t, view)
 		if !slices.Contains(shortcuts, kit.Shortcut{Key: keyNewPRPrefix + keyNewPR, Description: "New pull request"}) {
 			t.Errorf("view %v: expected the pr shortcut listed, got %q", view, shortcuts)
 		}

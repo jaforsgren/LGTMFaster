@@ -15,13 +15,6 @@ const (
 	layoutTestHeight = 45
 )
 
-func sizedTestModel(t *testing.T, width, height int) Model {
-	t.Helper()
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}})
-	updated, _ := m.Update(tea.WindowSizeMsg{Width: width, Height: height})
-	return updated.(Model)
-}
-
 func layoutTestPRs() []domain.PullRequest {
 	prs := make([]domain.PullRequest, 80)
 	for i := range prs {
@@ -53,7 +46,7 @@ func assertFillsTerminal(t *testing.T, name string, m Model, width, height int) 
 
 func TestView_FillsTerminalExactlyInEveryState(t *testing.T) {
 	for _, size := range []struct{ width, height int }{{layoutTestWidth, layoutTestHeight}, {100, 30}} {
-		m := sizedTestModel(t, size.width, size.height)
+		m := newTestModel(t, withSize(size.width, size.height))
 		m.prListView.SetPRs(layoutTestPRs())
 		m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 
@@ -74,7 +67,7 @@ func TestView_FillsTerminalExactlyInEveryState(t *testing.T) {
 }
 
 func TestView_CommandBarShowsSuggestionAndCompletesWithTab(t *testing.T) {
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.state = ViewPRList
 	m.commandBar.Activate()
 
@@ -94,7 +87,7 @@ func TestView_CommandBarShowsSuggestionAndCompletesWithTab(t *testing.T) {
 }
 
 func TestPaneFocus_ScrollsPaneInsteadOfMovingCursor(t *testing.T) {
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.state = ViewPRList
 	m.prListView.SetPRs(layoutTestPRs())
 	selected := m.prListView.GetSelectedPR().Number
@@ -123,7 +116,7 @@ func TestPaneFocus_ScrollsPaneInsteadOfMovingCursor(t *testing.T) {
 }
 
 func TestView_TopBarTogglesAndTheContentFillsItsRows(t *testing.T) {
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.prListView.SetPRs(layoutTestPRs())
 	const topBarHeading = "CONTEXT"
 	if !strings.Contains(m.View(), topBarHeading) {

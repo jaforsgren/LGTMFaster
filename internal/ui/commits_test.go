@@ -21,7 +21,7 @@ func TestCommitNavigation_OpensACommitAndStepsBackToThePullRequest(t *testing.T)
 			"bbbbbbbb2": diffWithLine("second.go", "+second commit"),
 		},
 	}
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.providers = map[string]domain.Provider{testPATID: provider}
 	pr := domain.PullRequest{Number: 9, Repository: domain.Repo{FullName: "Proj/api"}, PATID: testPATID}
 	m.prInspect.SetSize(120, 40)
@@ -68,7 +68,7 @@ func TestCommitNavigation_OpensACommitAndStepsBackToThePullRequest(t *testing.T)
 }
 
 func TestCommitsKey_FetchesCommitsOnce(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.providers = map[string]domain.Provider{testPATID: &mockProvider{commits: []domain.Commit{{ID: "a"}}}}
 	pr := domain.PullRequest{Number: 9, PATID: testPATID}
 	m.prInspect.SetPR(&pr)

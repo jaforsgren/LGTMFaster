@@ -15,7 +15,7 @@ func diffNavigationTestModel(t *testing.T) Model {
 	for i := range lines {
 		lines[i] = domain.DiffLine{Type: "context", Content: fmt.Sprintf(" line %d", i+1), OldLine: i + 1, NewLine: i + 1}
 	}
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.state = ViewPRInspect
 	m.prInspect.SetPR(&domain.PullRequest{Number: 1, Repository: domain.Repo{FullName: "owner/repo"}})
 	m.prInspect.SetDiff(&domain.Diff{Files: []domain.FileDiff{{NewPath: "a.go", Hunks: []domain.DiffHunk{{Lines: lines}}}}})

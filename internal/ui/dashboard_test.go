@@ -211,7 +211,7 @@ func activeRunsTestModel(t *testing.T) (Model, *mockPipelineProvider) {
 	running.PipelineName = "deploy"
 	running.SourceBranch = "feature/login"
 	provider := &mockPipelineProvider{activeRuns: []domain.PipelineRun{running}, run: &running}
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.providers = map[string]domain.Provider{testPATID: provider}
 	m.primaryPATID = testPATID
 	m.prListView.SetPRs([]domain.PullRequest{{Number: 1, Title: "Mine", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, PATID: testPATID}})

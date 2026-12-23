@@ -41,12 +41,20 @@ func TestShortcuts_OfferToggleDraftOnlyForOwnOpenPRs(t *testing.T) {
 }
 
 func TestShortcuts_ToggleDraftInEveryPRView(t *testing.T) {
-	registry := NewCommandRegistry()
+	var toggleDraft *KeyBinding
+	for _, kb := range NewCommandRegistry().keyBindings {
+		if kb.Description == "Toggle draft" {
+			toggleDraft = kb
+		}
+	}
+	if toggleDraft == nil || toggleDraft.Available == nil {
+		t.Fatal("expected a toggle draft binding listed only for own open PRs")
+	}
 	for _, state := range []ViewState{ViewPRList, ViewDashboard, ViewPRInspect} {
-		if !containsShortcut(registry.GetContextualShortcuts(state, shortcutSelection{isOwnOpenPR: true}), "Toggle draft") {
+		if !isInViews(state, toggleDraft.AvailableIn) {
 			t.Errorf("expected the toggle draft shortcut in view %v", state)
 		}
-		if containsShortcut(registry.GetContextualShortcuts(state, shortcutSelection{}), "Toggle draft") {
+		if containsShortcut(shortcutsIn(t, state), "Toggle draft") {
 			t.Errorf("expected no toggle draft shortcut in view %v without an own open PR", state)
 		}
 	}

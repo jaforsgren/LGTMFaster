@@ -11,7 +11,7 @@ import (
 
 func TestOpenCommentsMarkdown_OpensTheEditorNotTheSystemApp(t *testing.T) {
 	opened := recordOpened(t)
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	t.Cleanup(func() {
 		files, _ := filepath.Glob(filepath.Join(os.TempDir(), fmt.Sprintf(commentsMarkdownFilePattern, 0)))
 		for _, file := range files {
@@ -27,7 +27,7 @@ func TestOpenCommentsMarkdown_OpensTheEditorNotTheSystemApp(t *testing.T) {
 }
 
 func TestCommentsMarkdownClosed_ReportsEditorErrors(t *testing.T) {
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 
 	m, _ = m.handleCommentsMarkdownClosed(CommentsMarkdownClosedMsg{err: errors.New("exit status 1")})
 
@@ -38,7 +38,7 @@ func TestCommentsMarkdownClosed_ReportsEditorErrors(t *testing.T) {
 
 func TestCommentsView_OpenReadOnlyKeyOpensTheEditorNotTheBrowser(t *testing.T) {
 	opened := recordOpened(t)
-	m := sizedTestModel(t, layoutTestWidth, layoutTestHeight)
+	m := newTestModel(t)
 	m.commentDetailView.Activate(nil, nil)
 	t.Cleanup(func() {
 		files, _ := filepath.Glob(filepath.Join(os.TempDir(), fmt.Sprintf(commentsMarkdownFilePattern, 0)))

@@ -9,7 +9,7 @@ import (
 )
 
 func TestFileFilterKey_PicksExtensionsForTheDiff(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.prInspect.SetDiff(&domain.Diff{Files: []domain.FileDiff{{NewPath: "a.go"}, {NewPath: "b.md"}}})
 
 	m, _ = handleFileFilterKey(m)
@@ -35,7 +35,7 @@ func TestFileFilterKey_PicksExtensionsForTheDiff(t *testing.T) {
 }
 
 func TestWhitespaceKey_TogglesOnlyInDiffMode(t *testing.T) {
-	m := createTestModel()
+	m := newTestModel(t, withState(ViewPRInspect))
 
 	m, _ = handleWhitespaceKey(m)
 	if m.prInspect.IgnoresWhitespace() {

@@ -4,6 +4,8 @@ import (
 	"os"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
@@ -40,4 +42,47 @@ func recordClipboard(t *testing.T) *[]string {
 	}
 	t.Cleanup(func() { writeClipboard = previous })
 	return &copied
+}
+
+// testModelConfig is what newTestModel builds the model from; options change it.
+type testModelConfig struct {
+	width      int
+	height     int
+	state      *ViewState
+	repository *mockRepository
+}
+
+type testModelOption func(*testModelConfig)
+
+func withSize(width, height int) testModelOption {
+	return func(c *testModelConfig) { c.width, c.height = width, height }
+}
+
+func withState(state ViewState) testModelOption {
+	return func(c *testModelConfig) { c.state = &state }
+}
+
+func withRepository(repository *mockRepository) testModelOption {
+	return func(c *testModelConfig) { c.repository = repository }
+}
+
+// newTestModel is a model sized to the layout test terminal on an empty mock repository, with HOME
+// in a temp directory so nothing touches the developer's config.
+func newTestModel(t *testing.T, opts ...testModelOption) Model {
+	t.Helper()
+	t.Setenv("HOME", t.TempDir())
+	config := testModelConfig{
+		width:      layoutTestWidth,
+		height:     layoutTestHeight,
+		repository: &mockRepository{pats: map[string]*domain.PAT{}},
+	}
+	for _, opt := range opts {
+		opt(&config)
+	}
+	updated, _ := NewModel(config.repository).Update(tea.WindowSizeMsg{Width: config.width, Height: config.height})
+	m := updated.(Model)
+	if config.state != nil {
+		m.state = *config.state
+	}
+	return m
 }

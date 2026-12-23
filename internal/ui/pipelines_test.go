@@ -127,8 +127,9 @@ func pendingApprovalStage() domain.PipelineStage {
 	return domain.PipelineStage{ID: "prod", Name: "Prod", Status: domain.PipelineStatusWaitingForApproval, PendingApprovalID: "approval-1"}
 }
 
-func createPipelineTestModel(provider domain.Provider) Model {
-	m := createTestModel()
+func createPipelineTestModel(t *testing.T, provider domain.Provider) Model {
+	t.Helper()
+	m := newTestModel(t, withState(ViewPRInspect))
 	m.ctx = context.Background()
 	m.state = ViewPRList
 	m.providers = map[string]domain.Provider{testPATID: provider}
@@ -137,7 +138,7 @@ func createPipelineTestModel(provider domain.Provider) Model {
 }
 
 func TestOpenPipelineList_WithoutPipelineProvider_StaysInView(t *testing.T) {
-	m := createPipelineTestModel(&mockProvider{})
+	m := createPipelineTestModel(t, &mockProvider{})
 
 	newModel, cmd := m.openPipelineList()
 
@@ -153,7 +154,7 @@ func TestOpenPipelineList_LoadsAndTagsPipelines(t *testing.T) {
 	provider := &mockPipelineProvider{
 		pipelines: []domain.Pipeline{{ID: 1, Name: "ci", LatestRun: &domain.PipelineRun{ID: 5}}},
 	}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 
 	newModel, cmd := m.openPipelineList()
 
@@ -177,7 +178,7 @@ func TestOpenPipelineList_LoadsAndTagsPipelines(t *testing.T) {
 }
 
 func TestOpenPipelineList_UsesLoadedPipelinesWithoutReload(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 
 	newModel, cmd := m.openPipelineList()
@@ -188,7 +189,7 @@ func TestOpenPipelineList_UsesLoadedPipelinesWithoutReload(t *testing.T) {
 }
 
 func TestLoadPipelines_CountsFailedPATs(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{listErr: errors.New("boom")})
+	m := createPipelineTestModel(t, &mockPipelineProvider{listErr: errors.New("boom")})
 
 	msg := m.loadPipelines()().(PipelinesLoadedMsg)
 
@@ -201,7 +202,7 @@ func TestEnterKey_DrillsFromPipelineListToRunsToRun(t *testing.T) {
 	provider := &mockPipelineProvider{
 		runs: []domain.PipelineRun{testRun(domain.PipelineStatusRunning)},
 	}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 	m.state = ViewPipelineList
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 
@@ -237,7 +238,7 @@ func TestEnterKey_DrillsFromPipelineListToRunsToRun(t *testing.T) {
 }
 
 func TestHandlePipelineRunsLoaded_IgnoresStalePipeline(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.pipelineRunsView.SetPipeline(testPipeline())
 
 	m, _ = m.handlePipelineRunsLoaded(PipelineRunsLoadedMsg{
@@ -252,7 +253,7 @@ func TestHandlePipelineRunsLoaded_IgnoresStalePipeline(t *testing.T) {
 }
 
 func TestHandlePipelineRunLoaded_UpdatesRunAndStages(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusRunning))
 
@@ -270,7 +271,7 @@ func TestHandlePipelineRunLoaded_UpdatesRunAndStages(t *testing.T) {
 }
 
 func TestPipelineWatchTick_IgnoresStaleWatch(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRuns
 	m.pipelineRunsView.SetPipeline(testPipeline())
 	m.pipelineWatchID = 2
@@ -283,7 +284,7 @@ func TestPipelineWatchTick_IgnoresStaleWatch(t *testing.T) {
 }
 
 func TestPipelineWatchTick_RefreshesActiveRun(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusWaitingForApproval))
 	m.pipelineWatchID = 3
@@ -296,7 +297,7 @@ func TestPipelineWatchTick_RefreshesActiveRun(t *testing.T) {
 }
 
 func TestPipelineWatchTick_KeepsTickingForFinishedRun(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusSucceeded))
 	m.pipelineWatchID = 3
@@ -309,7 +310,7 @@ func TestPipelineWatchTick_KeepsTickingForFinishedRun(t *testing.T) {
 }
 
 func TestEnteringPipelineViewInvalidatesPreviousWatch(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.pipelineWatchID = 5
 
 	m, _ = m.enterPipelineRuns(testPipeline())
@@ -320,7 +321,7 @@ func TestEnteringPipelineViewInvalidatesPreviousWatch(t *testing.T) {
 }
 
 func TestApproveStageKey_RequiresPendingApproval(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusRunning))
 	m.pipelineRunView.SetStages([]domain.PipelineStage{{ID: "build", Name: "Build", Status: domain.PipelineStatusRunning}})
@@ -344,7 +345,7 @@ func TestApproveAndRejectStageKeys_OpenDialogWithDecision(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			m := createPipelineTestModel(&mockPipelineProvider{})
+			m := createPipelineTestModel(t, &mockPipelineProvider{})
 			m.state = ViewPipelineRun
 			m.pipelineRunView.SetRun(testRun(domain.PipelineStatusWaitingForApproval))
 			m.pipelineRunView.SetStages([]domain.PipelineStage{pendingApprovalStage()})
@@ -364,7 +365,7 @@ func TestApproveAndRejectStageKeys_OpenDialogWithDecision(t *testing.T) {
 
 func TestSubmitStageApproval_CallsProviderAndReportsSuccess(t *testing.T) {
 	provider := &mockPipelineProvider{}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusWaitingForApproval))
 	m.pipelineRunView.SetStages([]domain.PipelineStage{pendingApprovalStage()})
@@ -389,7 +390,7 @@ func TestSubmitStageApproval_CallsProviderAndReportsSuccess(t *testing.T) {
 
 func TestSubmitStageApproval_ProviderError(t *testing.T) {
 	provider := &mockPipelineProvider{approvalErr: errors.New("not an approver")}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusWaitingForApproval))
 	m.pipelineRunView.SetStages([]domain.PipelineStage{pendingApprovalStage()})
@@ -404,7 +405,7 @@ func TestSubmitStageApproval_ProviderError(t *testing.T) {
 }
 
 func TestNavigateBack_ThroughPipelineViews(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineList
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m, _ = m.enterPipelineRuns(testPipeline())
@@ -430,7 +431,7 @@ func TestNavigateBack_ThroughPipelineViews(t *testing.T) {
 }
 
 func TestPipelineBrowserTarget(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m.pipelineListView.ToggleAll()
 	m.pipelineListView.MoveDown()
@@ -485,18 +486,17 @@ func TestPipelineKeyBindingsRegistered(t *testing.T) {
 }
 
 func TestPipelineShortcutsShowApprovalOnlyInRunView(t *testing.T) {
-	registry := NewCommandRegistry()
 
-	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRun, shortcutSelection{}), "Approve stage") {
+	if !containsShortcut(shortcutsIn(t, ViewPipelineRun), "Approve stage") {
 		t.Error("expected approve shortcut in run view")
 	}
-	if containsShortcut(registry.GetContextualShortcuts(ViewPipelineList, shortcutSelection{}), "Approve stage") {
+	if containsShortcut(shortcutsIn(t, ViewPipelineList), "Approve stage") {
 		t.Error("expected no approve shortcut in pipeline list")
 	}
 }
 
 func TestFavoriteKey_TogglesSelectedNodeAndPersists(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	repo := m.repository.(*mockRepository)
 	m.state = ViewPipelineList
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
@@ -515,7 +515,7 @@ func TestFavoriteKey_TogglesSelectedNodeAndPersists(t *testing.T) {
 }
 
 func TestFavoriteKey_InRunView_FavoritesRun(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	repo := m.repository.(*mockRepository)
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusRunning))
@@ -529,7 +529,7 @@ func TestFavoriteKey_InRunView_FavoritesRun(t *testing.T) {
 
 func TestTogglePreviewKey_LoadsRunsForSelectedPipeline(t *testing.T) {
 	provider := &mockPipelineProvider{runs: []domain.PipelineRun{testRun(domain.PipelineStatusRunning)}}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 	m.state = ViewPipelineList
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m.pipelineListView.ToggleAll()
@@ -548,7 +548,7 @@ func TestTogglePreviewKey_LoadsRunsForSelectedPipeline(t *testing.T) {
 }
 
 func TestFoldKeys_OnlyActInPipelineList(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m.state = ViewPipelineRuns
 
@@ -567,24 +567,23 @@ func TestFoldKeys_OnlyActInPipelineList(t *testing.T) {
 }
 
 func TestPipelineShortcutsIncludeNewKeys(t *testing.T) {
-	registry := NewCommandRegistry()
 
-	listShortcuts := registry.GetContextualShortcuts(ViewPipelineList, shortcutSelection{})
+	listShortcuts := shortcutsIn(t, ViewPipelineList)
 	for _, description := range []string{"Fold/unfold", "Fold/unfold all", "Toggle favorite", "Toggle details pane", "Open in browser"} {
 		if !containsShortcut(listShortcuts, description) {
 			t.Errorf("expected %q in pipeline list shortcuts", description)
 		}
 	}
-	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRuns, shortcutSelection{}), "Toggle details pane") {
+	if !containsShortcut(shortcutsIn(t, ViewPipelineRuns), "Toggle details pane") {
 		t.Error("expected details pane shortcut in runs view")
 	}
-	if !containsShortcut(registry.GetContextualShortcuts(ViewPipelineRun, shortcutSelection{}), "Toggle favorite") {
+	if !containsShortcut(shortcutsIn(t, ViewPipelineRun), "Toggle favorite") {
 		t.Error("expected favorite shortcut in run view")
 	}
 }
 
 func TestSortKeys_SetAndPersistSortMode(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	repo := m.repository.(*mockRepository)
 	m.state = ViewPipelineList
 
@@ -601,7 +600,7 @@ func TestSortKeys_SetAndPersistSortMode(t *testing.T) {
 }
 
 func TestSortKeys_IgnoredOutsidePipelineList(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRuns
 
 	m, _ = m.setPipelineSortMode(domain.PipelineSortStatus)
@@ -612,7 +611,7 @@ func TestSortKeys_IgnoredOutsidePipelineList(t *testing.T) {
 }
 
 func TestOpenPipelineList_AppliesSavedSortMode(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.repository.(*mockRepository).settings.PipelineSortMode = domain.PipelineSortLastRun
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 
@@ -624,7 +623,7 @@ func TestOpenPipelineList_AppliesSavedSortMode(t *testing.T) {
 }
 
 func TestEnterPipelineRuns_MarksPipelineViewed(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	repo := m.repository.(*mockRepository)
 
 	m.enterPipelineRuns(testPipeline())
@@ -635,7 +634,7 @@ func TestEnterPipelineRuns_MarksPipelineViewed(t *testing.T) {
 }
 
 func TestSortShortcut_ShownOnceInTopBar(t *testing.T) {
-	shortcuts := NewCommandRegistry().GetContextualShortcuts(ViewPipelineList, shortcutSelection{})
+	shortcuts := shortcutsIn(t, ViewPipelineList)
 
 	count := 0
 	for _, shortcut := range shortcuts {
@@ -646,6 +645,13 @@ func TestSortShortcut_ShownOnceInTopBar(t *testing.T) {
 	if count != 1 || !slices.ContainsFunc(shortcuts, func(s kit.Shortcut) bool { return s.Key == "0-5" }) {
 		t.Errorf("expected a single <0-5> sort hint, got %v", shortcuts)
 	}
+}
+
+// shortcutsIn lists the top bar shortcuts of a test model in state.
+func shortcutsIn(t *testing.T, state ViewState) []kit.Shortcut {
+	t.Helper()
+	m := newTestModel(t, withState(state))
+	return m.commandRegistry.GetContextualShortcuts(m)
 }
 
 func containsShortcut(shortcuts []kit.Shortcut, description string) bool {
@@ -661,7 +667,7 @@ func TestRefreshWithDetailsPaneOpen_RequestsRunsAgain(t *testing.T) {
 	pipeline := testPipeline()
 	run := testRun(domain.PipelineStatusSucceeded)
 	provider := &mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}, runs: []domain.PipelineRun{run}}
-	m := createPipelineTestModel(provider)
+	m := createPipelineTestModel(t, provider)
 	m.state = ViewPipelineList
 	m.pipelineListView.SetSortMode(domain.PipelineSortPipeline)
 	m.pipelineListView.SetPipelines([]domain.Pipeline{pipeline})
@@ -680,7 +686,7 @@ func TestRefreshWithDetailsPaneOpen_RequestsRunsAgain(t *testing.T) {
 func TestEnterOnRunRow_OpensTheRun(t *testing.T) {
 	pipeline := testPipeline()
 	run := testRun(domain.PipelineStatusSucceeded)
-	m := createPipelineTestModel(&mockPipelineProvider{run: &run})
+	m := createPipelineTestModel(t, &mockPipelineProvider{run: &run})
 	m.state = ViewPipelineList
 	m.pipelineListView.SetSortMode(domain.PipelineSortPipeline)
 	m.pipelineListView.SetPipelines([]domain.Pipeline{pipeline})
@@ -696,7 +702,7 @@ func TestEnterOnRunRow_OpensTheRun(t *testing.T) {
 }
 
 func TestFavoritesOnlyKey_TogglesTheListFilter(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineList
 
 	newModel, _, handled := m.commandRegistry.HandleKey(m, keyFavoritesOnly)
@@ -708,7 +714,7 @@ func TestFavoritesOnlyKey_TogglesTheListFilter(t *testing.T) {
 
 func TestRunsFailure_StopsLoadingAndReportsTheError(t *testing.T) {
 	pipeline := testPipeline()
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineList
 	m.pipelineListView.SetSortMode(domain.PipelineSortPipeline)
 	m.pipelineListView.SetPipelines([]domain.Pipeline{pipeline})
@@ -727,7 +733,7 @@ func TestRunsFailure_StopsLoadingAndReportsTheError(t *testing.T) {
 }
 
 func TestOpenPipelineList_StartsTheAutoRefreshWatchWhenEnabled(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.repository = &mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{PipelineAutoRefreshEnabled: true}}
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	watchBefore := m.pipelineWatchID
@@ -741,7 +747,7 @@ func TestOpenPipelineList_StartsTheAutoRefreshWatchWhenEnabled(t *testing.T) {
 
 func TestAutoRefreshKey_TogglesAndSavesTheSetting(t *testing.T) {
 	repository := &mockRepository{pats: map[string]*domain.PAT{}}
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.repository = repository
 	m.state = ViewPipelineRuns
 	watchBefore := m.pipelineWatchID
@@ -764,7 +770,7 @@ func TestAutoRefreshKey_TogglesAndSavesTheSetting(t *testing.T) {
 }
 
 func TestAutoRefresh_IsOffByDefault(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{})
+	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 
 	m, cmd := m.openPipelineList()
@@ -775,7 +781,7 @@ func TestAutoRefresh_IsOffByDefault(t *testing.T) {
 }
 
 func TestAutoRefreshTick_RefreshesTheListAndSchedulesTheNext(t *testing.T) {
-	m := createPipelineTestModel(&mockPipelineProvider{pipelines: []domain.Pipeline{testPipeline()}})
+	m := createPipelineTestModel(t, &mockPipelineProvider{pipelines: []domain.Pipeline{testPipeline()}})
 	m.repository = &mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{PipelineAutoRefreshEnabled: true}}
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m, _ = m.openPipelineList()
@@ -789,7 +795,7 @@ func TestAutoRefreshTick_RefreshesTheListAndSchedulesTheNext(t *testing.T) {
 
 func TestWatchTickInPipelineList_ReloadsQuietly(t *testing.T) {
 	pipeline := testPipeline()
-	m := createPipelineTestModel(&mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}})
+	m := createPipelineTestModel(t, &mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}})
 	m.state = ViewPipelineList
 
 	load := m.loadPipelinesInBackground()
@@ -812,7 +818,7 @@ func runOpenedFromPipelineList(t *testing.T) Model {
 	t.Helper()
 	pipeline := testPipeline()
 	run := testRun(domain.PipelineStatusSucceeded)
-	m := createPipelineTestModel(&mockPipelineProvider{run: &run})
+	m := createPipelineTestModel(t, &mockPipelineProvider{run: &run})
 	m.state = ViewPipelineList
 	m.pipelineListView.SetSortMode(domain.PipelineSortPipeline)
 	m.pipelineListView.SetPipelines([]domain.Pipeline{pipeline})
@@ -841,7 +847,7 @@ func TestLeavingRunOpenedFromPipelineList_ReturnsToTheList(t *testing.T) {
 func TestLeavingRunOpenedFromRunsList_ReturnsToTheRuns(t *testing.T) {
 	pipeline := testPipeline()
 	run := testRun(domain.PipelineStatusSucceeded)
-	m := createPipelineTestModel(&mockPipelineProvider{run: &run})
+	m := createPipelineTestModel(t, &mockPipelineProvider{run: &run})
 	m, _ = m.enterPipelineRuns(pipeline)
 	m.pipelineRunsView.SetRuns([]domain.PipelineRun{run})
 	m, _ = handleEnterKey(m)
@@ -855,7 +861,7 @@ func TestLeavingRunOpenedFromRunsList_ReturnsToTheRuns(t *testing.T) {
 
 func TestLeavingRunWithoutRunsPipeline_NeverGetsStuck(t *testing.T) {
 	run := testRun(domain.PipelineStatusSucceeded)
-	m := createPipelineTestModel(&mockPipelineProvider{run: &run})
+	m := createPipelineTestModel(t, &mockPipelineProvider{run: &run})
 	m.state = ViewPipelineRuns
 	m, _ = m.enterPipelineRun(run)
 
