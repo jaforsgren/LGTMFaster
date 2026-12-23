@@ -6,12 +6,13 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
 	runDetailRows         = 8
 	stagesHeadingRows     = 2
-	pipelineRunChromeRows = listTitleRows + runDetailRows + stagesHeadingRows + listScrollInfoRows
+	pipelineRunChromeRows = kit.ListTitleRows + runDetailRows + stagesHeadingRows + kit.ListScrollInfoRows
 	stageStatusWidth      = 22
 	stageDurationWidth    = 10
 	runDetailLabelWidth   = 14
@@ -26,13 +27,13 @@ type PipelineRunViewModel struct {
 	stages       []domain.PipelineStage
 	stagesLoaded bool
 	isFavorite   bool
-	cursor       listCursor
+	cursor       kit.ListCursor
 	width        int
 	height       int
 }
 
 func NewPipelineRunView() *PipelineRunViewModel {
-	return &PipelineRunViewModel{cursor: newListCursor()}
+	return &PipelineRunViewModel{cursor: kit.NewListCursor()}
 }
 
 func (m *PipelineRunViewModel) SetSize(width, height int) {
@@ -122,11 +123,11 @@ func (m *PipelineRunViewModel) View() string {
 	if m.isFavorite {
 		b.WriteString(favoriteStyle.Render(favoriteMarker))
 	}
-	b.WriteString(renderListTitle(pipelinesTitle, valueOrPlaceholder(run.PipelineName), fmt.Sprintf("Run %s", valueOrPlaceholder(run.Number))))
+	b.WriteString(listStyles.RenderTitle(pipelinesTitle, kit.ValueOrPlaceholder(run.PipelineName), fmt.Sprintf("Run %s", kit.ValueOrPlaceholder(run.Number))))
 	b.WriteString("\n\n")
 
-	b.WriteString(renderDetailLabel("Pipeline", runDetailLabelWidth))
-	b.WriteString(detailValueStyle.Render(valueOrPlaceholder(run.PipelineName)))
+	b.WriteString(listStyles.RenderDetailLabel("Pipeline", runDetailLabelWidth))
+	b.WriteString(detailValueStyle.Render(kit.ValueOrPlaceholder(run.PipelineName)))
 	b.WriteString("\n")
 	for _, line := range runDetailLines(*run) {
 		b.WriteString(line)
@@ -151,7 +152,7 @@ func (m *PipelineRunViewModel) View() string {
 			b.WriteString("\n")
 		}
 		if len(m.stages) > end-start {
-			b.WriteString(renderScrollInfo(start, end, len(m.stages)))
+			b.WriteString(listStyles.RenderScrollInfo(start, end, len(m.stages)))
 			b.WriteString("\n")
 		}
 	}
@@ -162,20 +163,20 @@ func (m *PipelineRunViewModel) View() string {
 func (m *PipelineRunViewModel) renderStage(stage domain.PipelineStage, selected bool) string {
 	const minStageNameWidth = 20
 	const columnSpacing = 3
-	nameWidth := flexColumnWidth(m.width, stageStatusWidth+stageDurationWidth+len(approvalHint)+columnSpacing, minStageNameWidth)
+	nameWidth := kit.FlexColumnWidth(m.width, stageStatusWidth+stageDurationWidth+len(approvalHint)+columnSpacing, minStageNameWidth)
 
-	marker := unselectedRowMarker
+	marker := kit.UnselectedRowMarker
 	nameStyle := listRowStyle
 	if selected {
-		marker = selectedRowMarker
+		marker = kit.SelectedRowMarker
 		nameStyle = listSelectedRowStyle
 	}
 
 	line := nameStyle.Render(marker) +
 		renderPipelineStatusIcon(stage.Status) + " " +
-		nameStyle.Render(padToWidth(truncateString(stage.Name, nameWidth), nameWidth)) + " " +
+		nameStyle.Render(kit.PadToWidth(kit.TruncateEnd(stage.Name, nameWidth), nameWidth)) + " " +
 		renderPipelineStatusLabel(stage.Status, stageStatusWidth) + " " +
-		listMutedStyle.Render(padToWidth(formatElapsed(stage.StartedAt, stage.FinishedAt), stageDurationWidth))
+		listMutedStyle.Render(kit.PadToWidth(formatElapsed(stage.StartedAt, stage.FinishedAt), stageDurationWidth))
 
 	if stage.AwaitsApproval() {
 		line += " " + approvalHintStyle.Render(approvalHint)

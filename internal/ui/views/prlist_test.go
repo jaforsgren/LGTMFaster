@@ -102,16 +102,16 @@ func TestDetailPanes_ShowInfoAndDescriptionOfSelectedPR(t *testing.T) {
 
 	panes := m.detailPanes()
 
-	if len(panes) != 2 || panes[0].title != "#7 Add feature" || panes[1].title != prDescriptionTitle {
+	if len(panes) != 2 || panes[0].Title != "#7 Add feature" || panes[1].Title != prDescriptionTitle {
 		t.Fatalf("expected info and description panes, got %+v", panes)
 	}
-	info := strings.Join(panes[0].lines, "\n")
+	info := strings.Join(panes[0].Lines, "\n")
 	for _, expected := range []string{"dev", "feature → main"} {
 		if !strings.Contains(info, expected) {
 			t.Errorf("expected %q in the info pane", expected)
 		}
 	}
-	if !strings.Contains(strings.Join(panes[1].lines, "\n"), "Long story") {
+	if !strings.Contains(strings.Join(panes[1].Lines, "\n"), "Long story") {
 		t.Error("expected the description in the description pane")
 	}
 }
@@ -121,7 +121,7 @@ func TestDetailPanes_EmptyDescriptionSaysSo(t *testing.T) {
 	m.SetSize(120, 40)
 	m.SetPRs([]domain.PullRequest{{Number: 1}})
 
-	if !strings.Contains(strings.Join(m.detailPanes()[1].lines, "\n"), noDescriptionText) {
+	if !strings.Contains(strings.Join(m.detailPanes()[1].Lines, "\n"), noDescriptionText) {
 		t.Error("expected the empty description message")
 	}
 }
@@ -277,12 +277,12 @@ func TestPRRow_ColorsTheRowInThePRColor(t *testing.T) {
 	metadata := NewPRMetadata(nil, map[string]string{pr.Key(): green.Name}, domain.DefaultPRColors)
 
 	row := prRow(pr, false, newPRMarks(pr, RepositoryLinks{}, metadata))
-	if row.accent != lipgloss.Color(green.Color) {
-		t.Errorf("expected the green accent, got %v", row.accent)
+	if row.Accent != lipgloss.Color(green.Color) {
+		t.Errorf("expected the green accent, got %v", row.Accent)
 	}
 
 	unknown := NewPRMetadata(nil, map[string]string{pr.Key(): "bogus"}, domain.DefaultPRColors)
-	if row := prRow(pr, false, newPRMarks(pr, RepositoryLinks{}, unknown)); row.accent != nil {
-		t.Errorf("expected no accent for an unknown colour, got %v", row.accent)
+	if row := prRow(pr, false, newPRMarks(pr, RepositoryLinks{}, unknown)); row.Accent != nil {
+		t.Errorf("expected no accent for an unknown colour, got %v", row.Accent)
 	}
 }

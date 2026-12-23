@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 type workItemsState int
@@ -133,14 +134,14 @@ func (m *PRInspectViewModel) contentWidth() int {
 	return m.width
 }
 
-func (m *PRInspectViewModel) workItemPanes() []detailPane {
+func (m *PRInspectViewModel) workItemPanes() []kit.DetailPane {
 	switch {
 	case m.workItemsState != workItemsLoaded:
-		return []detailPane{{title: workItemsPaneTitle, lines: []string{listMutedStyle.Render(loadingWorkItemsText)}}}
+		return []kit.DetailPane{{Title: workItemsPaneTitle, Lines: []string{listMutedStyle.Render(loadingWorkItemsText)}}}
 	case len(m.workItems) == 0:
-		return []detailPane{{title: workItemsPaneTitle, lines: []string{listMutedStyle.Render(noWorkItemsText)}}}
+		return []kit.DetailPane{{Title: workItemsPaneTitle, Lines: []string{listMutedStyle.Render(noWorkItemsText)}}}
 	}
-	_, width := splitWidths(m.width)
+	_, width := kit.SplitWidths(m.width)
 	var lines []string
 	for i, workItem := range m.workItems {
 		if i > 0 {
@@ -155,7 +156,7 @@ func (m *PRInspectViewModel) workItemPanes() []detailPane {
 		}
 		lines = append(lines, wrapLines(listRowStyle, description, width)...)
 	}
-	return []detailPane{{title: fmt.Sprintf(workItemsPaneTitleFormat, len(m.workItems)), lines: lines}}
+	return []kit.DetailPane{{Title: fmt.Sprintf(workItemsPaneTitleFormat, len(m.workItems)), Lines: lines}}
 }
 
 // wrapLines wraps text to width so a pane scrolls by visual line.

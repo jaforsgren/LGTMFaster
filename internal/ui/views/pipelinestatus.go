@@ -5,6 +5,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 type pipelineStatusAppearance struct {
@@ -32,16 +33,16 @@ const (
 )
 
 var (
-	runStageColumn  = listColumn{"Stage", runStageColumnWidth}
-	runCommitColumn = listColumn{"Commit", runCommitColumnWidth}
+	runStageColumn  = kit.ListColumn{Title: "Stage", Width: runStageColumnWidth}
+	runCommitColumn = kit.ListColumn{Title: "Commit", Width: runCommitColumnWidth}
 )
 
 func runStageLabel(run domain.PipelineRun) string {
-	return valueOrPlaceholder(run.CurrentStage)
+	return kit.ValueOrPlaceholder(run.CurrentStage)
 }
 
 func runCommitLabel(run domain.PipelineRun) string {
-	return valueOrPlaceholder(run.CommitMessage)
+	return kit.ValueOrPlaceholder(run.CommitMessage)
 }
 
 var unknownPipelineStatusAppearance = pipelineStatusAppearance{"?", lipgloss.Color("#6B7280")}
@@ -55,19 +56,19 @@ func appearanceFor(status domain.PipelineStatus) pipelineStatusAppearance {
 
 func renderPipelineStatusIcon(status domain.PipelineStatus) string {
 	appearance := appearanceFor(status)
-	return renderListIcon(appearance.icon, appearance.color)
+	return kit.RenderListIcon(appearance.icon, appearance.color)
 }
 
 func renderPipelineStatusLabel(status domain.PipelineStatus, width int) string {
 	appearance := appearanceFor(status)
 	return lipgloss.NewStyle().Foreground(appearance.color).
-		Render(padToWidth(truncateString(status.Label(), width), width))
+		Render(kit.PadToWidth(kit.TruncateEnd(status.Label(), width), width))
 }
 
 // formatElapsed is how long something that started has run: until it finished, else until now.
 func formatElapsed(startedAt, finishedAt time.Time) string {
 	if startedAt.IsZero() {
-		return emptyCellPlaceholder
+		return kit.EmptyPlaceholder
 	}
 	end := finishedAt
 	if end.IsZero() {

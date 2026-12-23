@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -111,7 +112,7 @@ func (m Model) openSelectedMergeRun() (Model, tea.Cmd) {
 }
 
 func (m Model) openMergeRunInBrowser(run domain.PipelineRun) (Model, tea.Cmd) {
-	if err := openExternal(run.URL); err != nil {
+	if err := kit.OpenURL(run.URL); err != nil {
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to open browser: %v", err), true)
 		return m, nil
 	}

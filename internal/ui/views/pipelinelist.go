@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -91,9 +92,9 @@ type PipelineListViewModel struct {
 	sortMode         domain.PipelineSortMode
 	previewRuns      map[string][]domain.PipelineRun
 	previewPending   map[string]bool
-	cursor           listCursor
-	filter           listFilter
-	split            splitView
+	cursor           kit.ListCursor
+	filter           kit.ListFilter
+	split            kit.SplitView
 	width            int
 	height           int
 }
@@ -106,8 +107,8 @@ func NewPipelineListView() *PipelineListViewModel {
 		sortMode:       domain.PipelineSortFavorites,
 		previewRuns:    make(map[string][]domain.PipelineRun),
 		previewPending: make(map[string]bool),
-		cursor:         newListCursor(),
-		filter:         newListFilter("Filter by project, repository, or pipeline name..."),
+		cursor:         kit.NewListCursor(),
+		filter:         kit.NewListFilter(fieldStyles, "Filter by project, repository, or pipeline name..."),
 	}
 }
 
@@ -440,7 +441,7 @@ func (m *PipelineListViewModel) runNodes(pipelineNode *PipelineNode) []*Pipeline
 	nodes := make([]*PipelineNode, 0, min(len(runs), maxExpandedRuns))
 	for i := range runs[:min(len(runs), maxExpandedRuns)] {
 		run := &runs[i]
-		node := child(run.FavoriteKey(), run.FavoriteKey(), valueOrPlaceholder(run.Number))
+		node := child(run.FavoriteKey(), run.FavoriteKey(), kit.ValueOrPlaceholder(run.Number))
 		node.Kind = PipelineNodeRun
 		node.Status = run.Status
 		node.Run = run
@@ -716,7 +717,7 @@ func containsID(nodes []*PipelineNode, id string) bool {
 	return false
 }
 
-func (m *PipelineListViewModel) columns() []listColumn {
+func (m *PipelineListViewModel) columns() []kit.ListColumn {
 	const (
 		lastRunWidth = 18
 		branchWidth  = 20
@@ -725,19 +726,19 @@ func (m *PipelineListViewModel) columns() []listColumn {
 	)
 	listWidth := m.split.ListWidth(m.width)
 	if m.split.IsOpen() {
-		return []listColumn{
-			{"Name", flexColumnWidth(listWidth, lastRunWidth+1, minNameWidth)},
-			{"Last run", lastRunWidth},
+		return []kit.ListColumn{
+			{Title: "Name", Width: kit.FlexColumnWidth(listWidth, lastRunWidth+1, minNameWidth)},
+			{Title: "Last run", Width: lastRunWidth},
 		}
 	}
 	const columnSpacing = 5
 	fixed := lastRunWidth + runStageColumnWidth + branchWidth + ageWidth + runCommitColumnWidth + columnSpacing
-	return []listColumn{
-		{"Name", flexColumnWidth(listWidth, fixed, minNameWidth)},
-		{"Last run", lastRunWidth},
+	return []kit.ListColumn{
+		{Title: "Name", Width: kit.FlexColumnWidth(listWidth, fixed, minNameWidth)},
+		{Title: "Last run", Width: lastRunWidth},
 		runStageColumn,
-		{"Branch", branchWidth},
-		{"Age", ageWidth},
+		{Title: "Branch", Width: branchWidth},
+		{Title: "Age", Width: ageWidth},
 		runCommitColumn,
 	}
 }
@@ -745,7 +746,7 @@ func (m *PipelineListViewModel) columns() []listColumn {
 func (m *PipelineListViewModel) View() string {
 	var b strings.Builder
 
-	b.WriteString(renderListTitle(pipelinesTitle))
+	b.WriteString(listStyles.RenderTitle(pipelinesTitle))
 	b.WriteString(listMutedStyle.Render("  sorted by " + PipelineSortModeLabel(m.sortMode)))
 	if m.favoritesOnly {
 		b.WriteString(listMutedStyle.Render(favoritesOnlyHint))
@@ -762,9 +763,9 @@ func (m *PipelineListViewModel) View() string {
 		}
 		b.WriteString("\n")
 	} else {
-		b.WriteString(renderListRows(m.columns(), len(m.visibleNodes), m.cursor, func(i int) listRow {
+		b.WriteString(listStyles.RenderRows(m.columns(), len(m.visibleNodes), m.cursor, func(i int) kit.ListRow {
 			row := m.nodeRow(m.visibleNodes[i])
-			row.dividerAbove = i == m.mainSectionStart && i > 0
+			row.DividerAbove = i == m.mainSectionStart && i > 0
 			return row
 		}))
 	}
@@ -774,10 +775,10 @@ func (m *PipelineListViewModel) View() string {
 		b.WriteString(m.filter.View())
 	}
 
-	return m.split.Render(b.String(), m.detailPanes(), m.width, m.height)
+	return m.split.Render(splitStyles, b.String(), m.detailPanes(), m.width, m.height)
 }
 
-func (m *PipelineListViewModel) nodeRow(node *PipelineNode) listRow {
+func (m *PipelineListViewModel) nodeRow(node *PipelineNode) kit.ListRow {
 	marker := leafMarker
 	if node.IsExpandable() {
 		marker = collapsedMarker
@@ -788,15 +789,15 @@ func (m *PipelineListViewModel) nodeRow(node *PipelineNode) listRow {
 
 	indent := strings.Repeat(treeIndent, node.Depth)
 	if node.Kind == PipelineNodePlaceholder {
-		return listRow{
-			icon:   renderListIcon("", ""),
-			values: []string{indent + leafMarker + node.Name, "", "", "", "", ""},
-			style:  listMutedStyle,
+		return kit.ListRow{
+			Icon:   kit.RenderListIcon("", nil),
+			Values: []string{indent + leafMarker + node.Name, "", "", "", "", ""},
+			Style:  listMutedStyle,
 		}
 	}
 
 	name := indent + marker + favoritePrefix(m.favorites[node.Key]) + node.Name
-	values := []string{name, emptyCellPlaceholder, emptyCellPlaceholder, emptyCellPlaceholder, emptyCellPlaceholder, emptyCellPlaceholder}
+	values := []string{name, kit.EmptyPlaceholder, kit.EmptyPlaceholder, kit.EmptyPlaceholder, kit.EmptyPlaceholder, kit.EmptyPlaceholder}
 	switch {
 	case node.IsGroup():
 		values[0] = fmt.Sprintf("%s (%d)", name, node.PipelineCount)
@@ -804,29 +805,29 @@ func (m *PipelineListViewModel) nodeRow(node *PipelineNode) listRow {
 		values = append(values[:1], runCells(*node.Run, node.Run.Status.Label())...)
 	case node.Pipeline.LatestRun != nil:
 		latest := *node.Pipeline.LatestRun
-		values = append(values[:1], runCells(latest, valueOrPlaceholder(latest.Number))...)
+		values = append(values[:1], runCells(latest, kit.ValueOrPlaceholder(latest.Number))...)
 	}
 
-	return listRow{
-		icon:   renderPipelineStatusIcon(node.Status),
-		values: values,
-		style:  listRowStyle,
+	return kit.ListRow{
+		Icon:   renderPipelineStatusIcon(node.Status),
+		Values: values,
+		Style:  listRowStyle,
 	}
 }
 
 // runCells fills the columns after the name for a run row or a pipeline's latest run.
 func runCells(run domain.PipelineRun, lastRun string) []string {
-	return []string{lastRun, runStageLabel(run), valueOrPlaceholder(run.SourceBranch), formatOptionalAge(run.QueuedAt), runCommitLabel(run)}
+	return []string{lastRun, runStageLabel(run), kit.ValueOrPlaceholder(run.SourceBranch), kit.FormatOptionalAge(run.QueuedAt), runCommitLabel(run)}
 }
 
-func (m *PipelineListViewModel) detailPanes() []detailPane {
-	return []detailPane{m.detailPane()}
+func (m *PipelineListViewModel) detailPanes() []kit.DetailPane {
+	return []kit.DetailPane{m.detailPane()}
 }
 
-func (m *PipelineListViewModel) detailPane() detailPane {
+func (m *PipelineListViewModel) detailPane() kit.DetailPane {
 	node := m.GetSelectedNode()
 	if node == nil {
-		return detailPane{title: "Details", lines: []string{listMutedStyle.Render("Nothing selected.")}}
+		return kit.DetailPane{Title: "Details", Lines: []string{listMutedStyle.Render("Nothing selected.")}}
 	}
 
 	switch node.Kind {
@@ -838,17 +839,17 @@ func (m *PipelineListViewModel) detailPane() detailPane {
 				lines = append(lines, treeIndent+renderDetailRow(pipeline.Status, pipeline.Name))
 			}
 		}
-		return detailPane{title: "Pipelines in " + node.Name, lines: lines}
+		return kit.DetailPane{Title: "Pipelines in " + node.Name, Lines: lines}
 	case PipelineNodeRepository:
 		var lines []string
 		for _, pipeline := range node.Children {
 			lines = append(lines, renderDetailRow(pipeline.Status, pipeline.Name+latestRunSuffix(pipeline.Pipeline)))
 		}
-		return detailPane{title: "Pipelines in " + node.Name, lines: lines}
+		return kit.DetailPane{Title: "Pipelines in " + node.Name, Lines: lines}
 	case PipelineNodeRun:
-		return detailPane{title: "Run " + node.Name, lines: runDetailLines(*node.Run)}
+		return kit.DetailPane{Title: "Run " + node.Name, Lines: runDetailLines(*node.Run)}
 	default:
-		return detailPane{title: "Runs of " + node.Pipeline.DisplayName(), lines: m.previewRunLines(node.Pipeline)}
+		return kit.DetailPane{Title: "Runs of " + node.Pipeline.DisplayName(), Lines: m.previewRunLines(node.Pipeline)}
 	}
 }
 
@@ -863,8 +864,8 @@ func (m *PipelineListViewModel) previewRunLines(pipeline *domain.Pipeline) []str
 	lines := make([]string, 0, len(runs))
 	for _, run := range runs {
 		lines = append(lines, renderDetailRow(run.Status, fmt.Sprintf("%s  %s  %s  %s",
-			valueOrPlaceholder(run.Number), valueOrPlaceholder(run.SourceBranch), formatOptionalAge(run.QueuedAt),
-			truncateString(run.CommitMessage, runCommitColumnWidth))))
+			kit.ValueOrPlaceholder(run.Number), kit.ValueOrPlaceholder(run.SourceBranch), kit.FormatOptionalAge(run.QueuedAt),
+			kit.TruncateEnd(run.CommitMessage, runCommitColumnWidth))))
 	}
 	return lines
 }
@@ -876,15 +877,15 @@ func runDetailLines(run domain.PipelineRun) []string {
 	}{
 		{"Status", renderPipelineStatusLabel(run.Status, stageStatusWidth)},
 		{"Stage", runStageLabel(run)},
-		{"Branch", valueOrPlaceholder(run.SourceBranch)},
-		{"Commit", truncateString(runCommitLabel(run), runCommitDetailWidth)},
-		{"Requested by", valueOrPlaceholder(run.RequestedBy.Username)},
-		{"Queued", formatOptionalAge(run.QueuedAt)},
+		{"Branch", kit.ValueOrPlaceholder(run.SourceBranch)},
+		{"Commit", kit.TruncateEnd(runCommitLabel(run), runCommitDetailWidth)},
+		{"Requested by", kit.ValueOrPlaceholder(run.RequestedBy.Username)},
+		{"Queued", kit.FormatOptionalAge(run.QueuedAt)},
 		{"Duration", formatElapsed(run.StartedAt, run.FinishedAt)},
 	}
 	lines := make([]string, 0, len(details))
 	for _, detail := range details {
-		lines = append(lines, renderDetailLabel(detail.label, runDetailLabelWidth)+detailValueStyle.Render(detail.value))
+		lines = append(lines, listStyles.RenderDetailLabel(detail.label, runDetailLabelWidth)+detailValueStyle.Render(detail.value))
 	}
 	return lines
 }
@@ -893,7 +894,7 @@ func latestRunSuffix(pipeline *domain.Pipeline) string {
 	if pipeline == nil || pipeline.LatestRun == nil {
 		return ""
 	}
-	return fmt.Sprintf("  %s  %s", valueOrPlaceholder(pipeline.LatestRun.Number), formatOptionalAge(pipeline.LatestRun.QueuedAt))
+	return fmt.Sprintf("  %s  %s", kit.ValueOrPlaceholder(pipeline.LatestRun.Number), kit.FormatOptionalAge(pipeline.LatestRun.QueuedAt))
 }
 
 var pipelineSortModeLabels = map[domain.PipelineSortMode]string{

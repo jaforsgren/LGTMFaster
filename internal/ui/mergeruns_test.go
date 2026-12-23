@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const testMergeCommitID = "squash-sha"
@@ -117,9 +118,9 @@ func TestMergeRuns_EnterOpensTheRunAndBackReturnsToThePRList(t *testing.T) {
 
 func TestMergeRuns_EnterOpensTheBrowserWithoutPipelineViews(t *testing.T) {
 	var opened string
-	restore := openExternal
-	openExternal = func(url string) error { opened = url; return nil }
-	t.Cleanup(func() { openExternal = restore })
+	restore := kit.OpenURL
+	kit.OpenURL = func(url string) error { opened = url; return nil }
+	t.Cleanup(func() { kit.OpenURL = restore })
 	m := mergeRunsTestModel(t, &mockProvider{mergeRuns: testMergeRuns()}, mergedTestPR())
 	m = openMergeRuns(t, m)
 

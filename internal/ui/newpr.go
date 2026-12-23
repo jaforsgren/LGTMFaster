@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -212,7 +213,7 @@ func (m Model) branchSuggestionHelp(argument string) string {
 
 	hints := make([]string, 0, min(len(suggestions), maxBranchSuggestionsShown))
 	for _, branch := range suggestions[:min(len(suggestions), maxBranchSuggestionsShown)] {
-		hint := fmt.Sprintf("%s (%s)", branch.Key(), views.FormatAge(branch.PushedAt))
+		hint := fmt.Sprintf("%s (%s)", branch.Key(), kit.FormatAge(branch.PushedAt))
 		if branch.Key() == argument {
 			hint = branchSuggestionMarker + hint
 		}
@@ -317,7 +318,7 @@ func (m Model) handleNewPRKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 		m.newPRView.Deactivate()
 		return m, nil
 	case views.NewPRActionOpenEditor:
-		return m, m.openExternalEditor(m.newPRView.Description(), EditorSourceNewPR)
+		return m, openExternalEditor(m.newPRView.Description(), EditorSourceNewPR)
 	}
 	return m, cmd
 }

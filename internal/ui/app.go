@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"os"
 	"strings"
 	"time"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/factory"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -66,8 +66,8 @@ type Model struct {
 	width               int
 	height              int
 	topBar              *components.TopBarModel
-	statusBar           *components.StatusBarModel
-	commandBar          *components.CommandBarModel
+	statusBar           *kit.StatusBar
+	commandBar          *kit.CommandBar
 	patsView            *views.PATsViewModel
 	prListView          *views.PRListViewModel
 	prInspect           *views.PRInspectViewModel
@@ -119,12 +119,10 @@ type Model struct {
 	isInitialStartup  bool
 	// startupPR is the pull request the command line asked to open the form for once the PATs
 	// are loaded (lgtmfaster -pr -i).
-	startupPR      *startupPullRequest
-	loadingState   LoadingState
-	spinner        spinner.Model
-	prCache        *PRCache
-	editorTempFile string
-	editorSource   EditorSource
+	startupPR    *startupPullRequest
+	loadingState LoadingState
+	spinner      spinner.Model
+	prCache      *PRCache
 	// resume is the stored session still waiting for its PRs or pipelines to load.
 	resume *domain.Session
 	// lastSession is the session saved when the app last quit, which :session resumes.
@@ -159,8 +157,8 @@ func NewModel(repository domain.Repository) Model {
 		state:               ViewPATs,
 		topBar:              components.NewTopBar(),
 		topBarHidden:        topBarHidden,
-		statusBar:           components.NewStatusBar(),
-		commandBar:          components.NewCommandBar(),
+		statusBar:           kit.NewStatusBar(statusBarStyles),
+		commandBar:          kit.NewCommandBar(commandBarStyles),
 		patsView:            views.NewPATsView(),
 		prListView:          prListView,
 		prInspect:           views.NewPRInspectView(),
@@ -313,7 +311,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, m.submitReview()
 				case keyOpenEditor:
 					content := m.reviewView.GetValue()
-					return m, m.openExternalEditor(content, EditorSourceReview)
+					return m, openExternalEditor(content, EditorSourceReview)
 				case "esc":
 					m.reviewView.Deactivate()
 					return m, nil
@@ -354,7 +352,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				case keyOpenEditor:
 					content := m.inlineCommentView.GetValue()
-					return m, m.openExternalEditor(content, EditorSourceInlineComment)
+					return m, openExternalEditor(content, EditorSourceInlineComment)
 				case "esc":
 					m.inlineCommentView.Deactivate()
 					return m, nil
@@ -410,7 +408,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, m.saveDescription()
 				case keyOpenEditor:
 					content := m.descriptionEditView.GetValue()
-					return m, m.openExternalEditor(content, EditorSourceDescriptionEdit)
+					return m, openExternalEditor(content, EditorSourceDescriptionEdit)
 				case "esc":
 					m.descriptionEditView.Deactivate()
 					return m, nil
@@ -849,37 +847,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, clearStatusAfterDelay(8 * time.Second)
 
 	case ExternalEditorFinishedMsg:
-		if msg.err != nil {
-			logger.LogError("EXTERNAL_EDITOR", "editor process", msg.err)
-			m.statusBar.SetMessage(fmt.Sprintf("Editor error: %v", msg.err), true)
-			os.Remove(m.editorTempFile)
-			return m, clearStatusAfterDelay(4 * time.Second)
-		}
-
-		content, err := os.ReadFile(m.editorTempFile)
-		os.Remove(m.editorTempFile)
-
-		if err != nil {
-			logger.LogError("EXTERNAL_EDITOR", "read temp file", err)
-			m.statusBar.SetMessage(fmt.Sprintf("Failed to read editor content: %v", err), true)
-			return m, clearStatusAfterDelay(4 * time.Second)
-		}
-
-		editedContent := string(content)
-		logger.Log("UI: External editor returned with %d bytes", len(editedContent))
-
-		switch m.editorSource {
-		case EditorSourceReview:
-			m.reviewView.SetValue(editedContent)
-		case EditorSourceInlineComment:
-			m.inlineCommentView.SetValue(editedContent)
-		case EditorSourceDescriptionEdit:
-			m.descriptionEditView.SetValue(editedContent)
-		case EditorSourceNewPR:
-			m.newPRView.SetDescription(editedContent)
-		}
-
-		return m, nil
+		return m.handleExternalEditorFinished(msg)
 
 	case PipelineRunLogsReadMsg:
 		return m.handlePipelineRunLogsRead(msg)
@@ -1345,39 +1313,18 @@ func (m Model) saveDescription() tea.Cmd {
 	}
 }
 
-func (m *Model) openExternalEditor(content string, source EditorSource) tea.Cmd {
-	tmpFile, err := os.CreateTemp("", editor.TempFilePattern)
-	if err != nil {
-		logger.LogError("EXTERNAL_EDITOR", "create temp file", err)
-		return func() tea.Msg {
-			return ErrorMsg{err: fmt.Errorf("failed to create temp file: %w", err)}
-		}
-	}
-
-	if _, err := tmpFile.WriteString(content); err != nil {
-		tmpFile.Close()
-		os.Remove(tmpFile.Name())
-		logger.LogError("EXTERNAL_EDITOR", "write temp file", err)
-		return func() tea.Msg {
-			return ErrorMsg{err: fmt.Errorf("failed to write temp file: %w", err)}
-		}
-	}
-	tmpFile.Close()
-
-	m.editorTempFile = tmpFile.Name()
-	m.editorSource = source
-
-	c := editor.Command(tmpFile.Name())
-	logger.Log("UI: Opening external editor %s for %s", c.Path, tmpFile.Name())
-	return tea.ExecProcess(c, func(err error) tea.Msg {
-		return ExternalEditorFinishedMsg{err: err}
+// openExternalEditor edits content in $EDITOR; source says which text box gets the result.
+func openExternalEditor(content string, source EditorSource) tea.Cmd {
+	logger.Log("UI: Opening external editor %s", kit.EditorBin())
+	return kit.EditTempFile(editor.TempFilePattern, content, func(result kit.EditResult) tea.Msg {
+		return ExternalEditorFinishedMsg{source: source, result: result}
 	})
 }
 
 func (m *Model) openSettingsEditor() tea.Cmd {
-	c := editor.Command(m.repository.ConfigPath())
-	logger.Log("UI: Opening settings file %s in %s", m.repository.ConfigPath(), c.Path)
-	return tea.ExecProcess(c, func(err error) tea.Msg {
+	path := m.repository.ConfigPath()
+	logger.Log("UI: Opening settings file %s in %s", path, kit.EditorBin())
+	return kit.OpenInEditor(path, func(err error) tea.Msg {
 		return SettingsEditorFinishedMsg{err: err}
 	})
 }
@@ -1765,14 +1712,15 @@ type DescriptionUpdateErrorMsg struct {
 
 type ClearStatusMsg struct{}
 
+// ExternalEditorFinishedMsg brings back what the user wrote in $EDITOR for the source text box.
 type ExternalEditorFinishedMsg struct {
-	err error
+	source EditorSource
+	result kit.EditResult
 }
 
 // CommentsMarkdownClosedMsg reports that the editor showing the comments as markdown exited.
 type CommentsMarkdownClosedMsg struct {
-	path string
-	err  error
+	err error
 }
 
 type SettingsEditorFinishedMsg struct {
@@ -1788,19 +1736,34 @@ type PRGroupLoadedMsg struct {
 	LoadError error
 }
 
+func (m Model) handleExternalEditorFinished(msg ExternalEditorFinishedMsg) (Model, tea.Cmd) {
+	if msg.result.Err != nil {
+		logger.LogError("EXTERNAL_EDITOR", "editor process", msg.result.Err)
+		m.statusBar.SetMessage(fmt.Sprintf("Editor error: %v", msg.result.Err), true)
+		return m, clearStatusAfterDelay(4 * time.Second)
+	}
+	edited := msg.result.Content
+	logger.Log("UI: External editor returned with %d bytes", len(edited))
+	switch msg.source {
+	case EditorSourceReview:
+		m.reviewView.SetValue(edited)
+	case EditorSourceInlineComment:
+		m.inlineCommentView.SetValue(edited)
+	case EditorSourceDescriptionEdit:
+		m.descriptionEditView.SetValue(edited)
+	case EditorSourceNewPR:
+		m.newPRView.SetDescription(edited)
+	}
+	return m, nil
+}
+
 func (m Model) handleReposOpenFolder() (tea.Model, tea.Cmd) {
 	link := m.reposView.GetSelectedLink()
 	if link == nil {
 		return m, nil
 	}
 
-	if err := openFolder(link.LocalPath); err != nil {
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to open folder: %v", err), true)
-		return m, nil
-	}
-
-	m.statusBar.SetMessage(fmt.Sprintf("Opened %s", link.LocalPath), false)
-	return m, nil
+	return m.revealLinkedFolder(link.LocalPath), nil
 }
 
 func (m Model) handleReposDeleteLink() (tea.Model, tea.Cmd) {

@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -224,7 +225,7 @@ func TestDiffHeader_StaysInViewWhileScrolling(t *testing.T) {
 			t.Errorf("%s: expected the file name in view, got:\n%s", name, view)
 		}
 	}
-	if got := strings.Count(m.View(), "\n") + 1; got != outerSize(navigationTestHeight, paneVerticalPadding) {
+	if got := strings.Count(m.View(), "\n") + 1; got != kit.OuterSize(navigationTestHeight, kit.PaneVerticalPadding) {
 		t.Errorf("expected the header to take rows from the diff, not grow the view, got %d rows", got)
 	}
 }

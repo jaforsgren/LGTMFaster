@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 type PipelineRunsViewModel struct {
@@ -18,9 +19,9 @@ type PipelineRunsViewModel struct {
 	favorites      map[string]bool
 	previewStages  map[string][]domain.PipelineStage
 	previewPending map[string]bool
-	cursor         listCursor
-	filter         listFilter
-	split          splitView
+	cursor         kit.ListCursor
+	filter         kit.ListFilter
+	split          kit.SplitView
 	width          int
 	height         int
 }
@@ -30,8 +31,8 @@ func NewPipelineRunsView() *PipelineRunsViewModel {
 		favorites:      make(map[string]bool),
 		previewStages:  make(map[string][]domain.PipelineStage),
 		previewPending: make(map[string]bool),
-		cursor:         newListCursor(),
-		filter:         newListFilter("Filter by run, branch, or requester..."),
+		cursor:         kit.NewListCursor(),
+		filter:         kit.NewListFilter(fieldStyles, "Filter by run, branch, or requester..."),
 	}
 }
 
@@ -203,7 +204,7 @@ func (m *PipelineRunsViewModel) rebuild() {
 	m.cursor.Clamp(len(m.visibleRuns))
 }
 
-func (m *PipelineRunsViewModel) columns() []listColumn {
+func (m *PipelineRunsViewModel) columns() []kit.ListColumn {
 	const (
 		statusWidth    = 22
 		branchWidth    = 30
@@ -215,21 +216,21 @@ func (m *PipelineRunsViewModel) columns() []listColumn {
 	)
 	listWidth := m.split.ListWidth(m.width)
 	if m.split.IsOpen() {
-		return []listColumn{
-			{"Run", flexColumnWidth(listWidth, statusWidth+1, minRunWidth)},
-			{"Status", statusWidth},
+		return []kit.ListColumn{
+			{Title: "Run", Width: kit.FlexColumnWidth(listWidth, statusWidth+1, minRunWidth)},
+			{Title: "Status", Width: statusWidth},
 		}
 	}
 	fixed := statusWidth + runStageColumnWidth + branchWidth + requesterWidth + queuedWidth + durationWidth +
 		runCommitColumnWidth + columnSpacing
-	return []listColumn{
-		{"Run", flexColumnWidth(listWidth, fixed, minRunWidth)},
-		{"Status", statusWidth},
+	return []kit.ListColumn{
+		{Title: "Run", Width: kit.FlexColumnWidth(listWidth, fixed, minRunWidth)},
+		{Title: "Status", Width: statusWidth},
 		runStageColumn,
-		{"Branch", branchWidth},
-		{"Requested by", requesterWidth},
-		{"Queued", queuedWidth},
-		{"Duration", durationWidth},
+		{Title: "Branch", Width: branchWidth},
+		{Title: "Requested by", Width: requesterWidth},
+		{Title: "Queued", Width: queuedWidth},
+		{Title: "Duration", Width: durationWidth},
 		runCommitColumn,
 	}
 }
@@ -241,7 +242,7 @@ func (m *PipelineRunsViewModel) View() string {
 	if m.pipeline != nil {
 		pipelineName = m.pipeline.DisplayName()
 	}
-	b.WriteString(renderListTitle(pipelinesTitle, pipelineName))
+	b.WriteString(listStyles.RenderTitle(pipelinesTitle, pipelineName))
 	b.WriteString("\n\n")
 
 	switch {
@@ -255,7 +256,7 @@ func (m *PipelineRunsViewModel) View() string {
 		b.WriteString(listMutedStyle.Render("This pipeline has no runs yet."))
 		b.WriteString("\n")
 	default:
-		b.WriteString(renderListRows(m.columns(), len(m.visibleRuns), m.cursor, func(i int) listRow {
+		b.WriteString(listStyles.RenderRows(m.columns(), len(m.visibleRuns), m.cursor, func(i int) kit.ListRow {
 			run := m.visibleRuns[i]
 			return runRow(run, m.favorites[run.FavoriteKey()])
 		}))
@@ -266,25 +267,25 @@ func (m *PipelineRunsViewModel) View() string {
 		b.WriteString(m.filter.View())
 	}
 
-	return m.split.Render(b.String(), m.detailPanes(), m.width, m.height)
+	return m.split.Render(splitStyles, b.String(), m.detailPanes(), m.width, m.height)
 }
 
-func (m *PipelineRunsViewModel) detailPanes() []detailPane {
-	return []detailPane{m.stagesPane()}
+func (m *PipelineRunsViewModel) detailPanes() []kit.DetailPane {
+	return []kit.DetailPane{m.stagesPane()}
 }
 
-func (m *PipelineRunsViewModel) stagesPane() detailPane {
+func (m *PipelineRunsViewModel) stagesPane() kit.DetailPane {
 	run := m.GetSelectedRun()
 	if run == nil {
-		return detailPane{title: "Stages", lines: []string{listMutedStyle.Render("No run selected.")}}
+		return kit.DetailPane{Title: "Stages", Lines: []string{listMutedStyle.Render("No run selected.")}}
 	}
-	title := fmt.Sprintf("Stages of %s", valueOrPlaceholder(run.Number))
+	title := fmt.Sprintf("Stages of %s", kit.ValueOrPlaceholder(run.Number))
 	stages, loaded := m.previewStages[run.FavoriteKey()]
 	if !loaded {
-		return detailPane{title: title, lines: []string{listMutedStyle.Render("Loading stages...")}}
+		return kit.DetailPane{Title: title, Lines: []string{listMutedStyle.Render("Loading stages...")}}
 	}
 	if len(stages) == 0 {
-		return detailPane{title: title, lines: []string{listMutedStyle.Render("This run has no stages.")}}
+		return kit.DetailPane{Title: title, Lines: []string{listMutedStyle.Render("This run has no stages.")}}
 	}
 	lines := make([]string, 0, len(stages))
 	for _, stage := range stages {
@@ -298,22 +299,22 @@ func (m *PipelineRunsViewModel) stagesPane() detailPane {
 		}
 		lines = append(lines, line)
 	}
-	return detailPane{title: title, lines: lines}
+	return kit.DetailPane{Title: title, Lines: lines}
 }
 
-func runRow(run domain.PipelineRun, isFavorite bool) listRow {
-	return listRow{
-		icon: renderPipelineStatusIcon(run.Status),
-		values: []string{
-			favoritePrefix(isFavorite) + valueOrPlaceholder(run.Number),
+func runRow(run domain.PipelineRun, isFavorite bool) kit.ListRow {
+	return kit.ListRow{
+		Icon: renderPipelineStatusIcon(run.Status),
+		Values: []string{
+			favoritePrefix(isFavorite) + kit.ValueOrPlaceholder(run.Number),
 			run.Status.Label(),
 			runStageLabel(run),
-			valueOrPlaceholder(run.SourceBranch),
-			valueOrPlaceholder(run.RequestedBy.Username),
-			formatOptionalAge(run.QueuedAt),
+			kit.ValueOrPlaceholder(run.SourceBranch),
+			kit.ValueOrPlaceholder(run.RequestedBy.Username),
+			kit.FormatOptionalAge(run.QueuedAt),
 			formatElapsed(run.StartedAt, run.FinishedAt),
 			runCommitLabel(run),
 		},
-		style: listRowStyle,
+		Style: listRowStyle,
 	}
 }

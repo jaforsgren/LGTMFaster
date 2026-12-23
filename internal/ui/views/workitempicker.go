@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 // WorkItemPickerAction is what a key press in the work item picker asks the app to do.
@@ -52,15 +53,15 @@ type WorkItemPickerViewModel struct {
 	// to the user; 0 when the filter is not a number.
 	typed  int
 	loaded bool
-	filter listFilter
-	cursor listCursor
+	filter kit.ListFilter
+	cursor kit.ListCursor
 	active bool
 	width  int
 	height int
 }
 
 func NewWorkItemPickerView() *WorkItemPickerViewModel {
-	return &WorkItemPickerViewModel{filter: newListFilter(workItemPickerFilterHint), cursor: newListCursor()}
+	return &WorkItemPickerViewModel{filter: kit.NewListFilter(fieldStyles, workItemPickerFilterHint), cursor: kit.NewListCursor()}
 }
 
 func (m *WorkItemPickerViewModel) SetSize(width, height int) {
@@ -176,10 +177,10 @@ func (m *WorkItemPickerViewModel) View() string {
 	if !m.active {
 		return ""
 	}
-	innerWidth := max(m.width-workItemPickerInset, minPaneSize)
+	innerWidth := max(m.width-workItemPickerInset, kit.MinPaneSize)
 
 	var b strings.Builder
-	b.WriteString(listTitleStyle.Render(truncateString(fmt.Sprintf(workItemPickerTitleFormat, m.pr.Number, m.pr.Title), innerWidth)))
+	b.WriteString(listTitleStyle.Render(kit.TruncateEnd(fmt.Sprintf(workItemPickerTitleFormat, m.pr.Number, m.pr.Title), innerWidth)))
 	b.WriteString("\n\n")
 	b.WriteString(m.filter.View())
 	b.WriteString("\n\n")
@@ -202,25 +203,25 @@ func (m *WorkItemPickerViewModel) View() string {
 }
 
 func (m *WorkItemPickerViewModel) renderRows(innerWidth int) string {
-	columns := []listColumn{
-		{"#", workItemIDWidth},
-		{"Type", workItemTypeWidth},
-		{"Title", flexColumnWidth(innerWidth, workItemIDWidth+workItemTypeWidth+workItemStateWidth+workItemColumnSpacing, minWorkItemTitleWidth)},
-		{"State", workItemStateWidth},
+	columns := []kit.ListColumn{
+		{Title: "#", Width: workItemIDWidth},
+		{Title: "Type", Width: workItemTypeWidth},
+		{Title: "Title", Width: kit.FlexColumnWidth(innerWidth, workItemIDWidth+workItemTypeWidth+workItemStateWidth+workItemColumnSpacing, minWorkItemTitleWidth)},
+		{Title: "State", Width: workItemStateWidth},
 	}
-	return renderListRows(columns, len(m.visible), m.cursor, func(i int) listRow {
+	return listStyles.RenderRows(columns, len(m.visible), m.cursor, func(i int) kit.ListRow {
 		workItem := m.visible[i]
 		if isKnownOnlyByNumber(workItem) {
-			return listRow{
-				icon:   renderListIcon(linkByNumberIcon, workItemTypeColor(workItem.Type)),
-				values: []string{strconv.Itoa(workItem.ID), "", listMutedStyle.Render(linkByNumberText), ""},
-				style:  listRowStyle,
+			return kit.ListRow{
+				Icon:   kit.RenderListIcon(linkByNumberIcon, workItemTypeColor(workItem.Type)),
+				Values: []string{strconv.Itoa(workItem.ID), "", listMutedStyle.Render(linkByNumberText), ""},
+				Style:  listRowStyle,
 			}
 		}
-		return listRow{
-			icon:   renderListIcon(workItemIcon, workItemTypeColor(workItem.Type)),
-			values: []string{strconv.Itoa(workItem.ID), workItem.Type, workItem.Title, workItem.State},
-			style:  listRowStyle,
+		return kit.ListRow{
+			Icon:   kit.RenderListIcon(workItemIcon, workItemTypeColor(workItem.Type)),
+			Values: []string{strconv.Itoa(workItem.ID), workItem.Type, workItem.Title, workItem.State},
+			Style:  listRowStyle,
 		}
 	})
 }

@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -30,9 +31,9 @@ type NewsViewModel struct {
 	visible   []NewsItem
 	repoLinks RepositoryLinks
 	metadata  PRMetadata
-	cursor    listCursor
-	filter    listFilter
-	split     splitView
+	cursor    kit.ListCursor
+	filter    kit.ListFilter
+	split     kit.SplitView
 	width     int
 	height    int
 }
@@ -40,8 +41,8 @@ type NewsViewModel struct {
 func NewNewsView(feed *NewsFeed) *NewsViewModel {
 	return &NewsViewModel{
 		feed:   feed,
-		cursor: newListCursor(),
-		filter: newListFilter(newsFilterHint),
+		cursor: kit.NewListCursor(),
+		filter: kit.NewListFilter(fieldStyles, newsFilterHint),
 	}
 }
 
@@ -194,7 +195,7 @@ func (m *NewsViewModel) loading() bool {
 }
 
 func (m *NewsViewModel) title() string {
-	title := renderListTitle(newsTitle) + listMutedStyle.Render(fmt.Sprintf(" (%d)", len(m.visible)))
+	title := listStyles.RenderTitle(newsTitle) + listMutedStyle.Render(fmt.Sprintf(" (%d)", len(m.visible)))
 	if m.feed.PendingActivityCount() > 0 {
 		title += listMutedStyle.Render(fmt.Sprintf(dashboardActivityLoading, m.feed.PendingActivityCount()))
 	} else if !m.feed.RunsLoaded() {
@@ -203,7 +204,7 @@ func (m *NewsViewModel) title() string {
 	return title
 }
 
-func (m *NewsViewModel) columns() []listColumn {
+func (m *NewsViewModel) columns() []kit.ListColumn {
 	const (
 		whereWidth    = 30
 		numberWidth   = 12
@@ -214,17 +215,17 @@ func (m *NewsViewModel) columns() []listColumn {
 	)
 	listWidth := m.split.ListWidth(m.width)
 	if m.split.IsOpen() {
-		return []listColumn{
-			{"What", flexColumnWidth(listWidth, whenWidth+1, minWhatWidth)},
-			{"When", whenWidth},
+		return []kit.ListColumn{
+			{Title: "What", Width: kit.FlexColumnWidth(listWidth, whenWidth+1, minWhatWidth)},
+			{Title: "When", Width: whenWidth},
 		}
 	}
-	return []listColumn{
-		{"What", flexColumnWidth(listWidth, whereWidth+numberWidth+byWidth+whenWidth+columnSpacing, minWhatWidth)},
-		{"Where", whereWidth},
-		{"#", numberWidth},
-		{"By", byWidth},
-		{"When", whenWidth},
+	return []kit.ListColumn{
+		{Title: "What", Width: kit.FlexColumnWidth(listWidth, whereWidth+numberWidth+byWidth+whenWidth+columnSpacing, minWhatWidth)},
+		{Title: "Where", Width: whereWidth},
+		{Title: "#", Width: numberWidth},
+		{Title: "By", Width: byWidth},
+		{Title: "When", Width: whenWidth},
 	}
 }
 
@@ -246,10 +247,10 @@ func (m *NewsViewModel) View() string {
 		b.WriteString("\n")
 	default:
 		columns := m.columns()
-		b.WriteString(renderListRows(columns, len(m.visible), m.cursor, func(i int) listRow {
+		b.WriteString(listStyles.RenderRows(columns, len(m.visible), m.cursor, func(i int) kit.ListRow {
 			row := m.row(m.visible[i])
 			if m.split.IsOpen() {
-				row.values = []string{row.values[0], row.values[len(row.values)-1]}
+				row.Values = []string{row.Values[0], row.Values[len(row.Values)-1]}
 			}
 			return row
 		}))
@@ -260,53 +261,54 @@ func (m *NewsViewModel) View() string {
 		b.WriteString(m.filter.View())
 	}
 
-	return m.split.Render(b.String(), m.detailPanes(), m.width, m.height)
+	return m.split.Render(splitStyles, b.String(), m.detailPanes(), m.width, m.height)
 }
 
-func (m *NewsViewModel) row(item NewsItem) listRow {
+func (m *NewsViewModel) row(item NewsItem) kit.ListRow {
 	if item.Run != nil {
 		run := *item.Run
-		return listRow{
-			icon: renderPipelineStatusIcon(run.Status),
-			values: []string{
+		return kit.ListRow{
+			Icon: renderPipelineStatusIcon(run.Status),
+			Values: []string{
 				runNewsTitle(run),
-				valueOrPlaceholder(run.Project),
-				valueOrPlaceholder(run.Number),
-				valueOrPlaceholder(run.RequestedBy.Username),
-				formatOptionalAge(item.At),
+				kit.ValueOrPlaceholder(run.Project),
+				kit.ValueOrPlaceholder(run.Number),
+				kit.ValueOrPlaceholder(run.RequestedBy.Username),
+				kit.FormatOptionalAge(item.At),
 			},
-			style: listRowStyle,
+			Style: listRowStyle,
 		}
 	}
 
 	pr := *item.PR
 	marks := newPRMarks(pr, m.repoLinks, m.metadata)
 	appearance := activityAppearances[item.Activity[0].Kind]
-	return listRow{
-		icon: renderListIcon(appearance.icon, appearance.color),
-		values: []string{
+	return kit.ListRow{
+		Icon: kit.RenderListIcon(appearance.icon, appearance.color),
+		Values: []string{
 			prNewsTitle(pr, marks, item.Activity),
 			pr.Repository.FullName,
 			fmt.Sprintf("#%d", pr.Number),
-			valueOrPlaceholder(item.Activity[0].Author.Username),
-			FormatAge(item.At),
+			kit.ValueOrPlaceholder(item.Activity[0].Author.Username),
+			kit.FormatAge(item.At),
 		},
-		style: listRowStyle,
-	}.withAccent(marks.accent)
+		Style:  listRowStyle,
+		Accent: marks.accent,
+	}
 }
 
-func (m *NewsViewModel) detailPanes() []detailPane {
+func (m *NewsViewModel) detailPanes() []kit.DetailPane {
 	item := m.Selected()
 	switch {
 	case item == nil:
-		return []detailPane{{title: newsActivityTitle, lines: []string{listMutedStyle.Render(newsNothingSelected)}}}
+		return []kit.DetailPane{{Title: newsActivityTitle, Lines: []string{listMutedStyle.Render(newsNothingSelected)}}}
 	case item.Run != nil:
-		return []detailPane{{title: newsRunDetailsTitle + " " + valueOrPlaceholder(item.Run.Number), lines: runNewsDetails(*item.Run)}}
+		return []kit.DetailPane{{Title: newsRunDetailsTitle + " " + kit.ValueOrPlaceholder(item.Run.Number), Lines: runNewsDetails(*item.Run)}}
 	default:
 		pr := item.PR
-		return []detailPane{
-			{title: fmt.Sprintf("#%d %s", pr.Number, pr.Title), lines: prNewsDetails(*pr), fitContent: true},
-			{title: newsActivityTitle, lines: activityLines(item.Activity)},
+		return []kit.DetailPane{
+			{Title: fmt.Sprintf("#%d %s", pr.Number, pr.Title), Lines: prNewsDetails(*pr), FitContent: true},
+			{Title: newsActivityTitle, Lines: activityLines(item.Activity)},
 		}
 	}
 }
@@ -315,7 +317,7 @@ func prNewsDetails(pr domain.PullRequest) []string {
 	return detailLines([]prDetail{
 		{"Repo", pr.Repository.FullName},
 		{"Author", pr.Author.Username},
-		{"Branch", fmt.Sprintf("%s → %s", valueOrPlaceholder(pr.SourceBranch), valueOrPlaceholder(pr.TargetBranch))},
+		{"Branch", fmt.Sprintf("%s → %s", kit.ValueOrPlaceholder(pr.SourceBranch), kit.ValueOrPlaceholder(pr.TargetBranch))},
 		{"Review", prApprovalLabels[pr.ApprovalStatus]},
 	})
 }
@@ -328,7 +330,7 @@ func runNewsDetails(run domain.PipelineRun) []string {
 		{"Stage", run.CurrentStage},
 		{"Branch", run.SourceBranch},
 		{"Requested by", run.RequestedBy.Username},
-		{"Queued", formatOptionalAge(run.QueuedAt)},
+		{"Queued", kit.FormatOptionalAge(run.QueuedAt)},
 		{"Duration", formatElapsed(run.StartedAt, run.FinishedAt)},
 		{"Commit", run.CommitMessage},
 	})
@@ -337,7 +339,7 @@ func runNewsDetails(run domain.PipelineRun) []string {
 func detailLines(details []prDetail) []string {
 	lines := make([]string, 0, len(details))
 	for _, detail := range details {
-		lines = append(lines, renderDetailLabel(detail.label, newsDetailLabelWidth)+detailValueStyle.Render(valueOrPlaceholder(detail.value)))
+		lines = append(lines, listStyles.RenderDetailLabel(detail.label, newsDetailLabelWidth)+detailValueStyle.Render(kit.ValueOrPlaceholder(detail.value)))
 	}
 	return lines
 }
@@ -347,8 +349,8 @@ func activityLines(activity []domain.Activity) []string {
 	lines := make([]string, 0, len(activity))
 	for _, item := range activity {
 		appearance := activityAppearances[item.Kind]
-		lines = append(lines, renderListIcon(appearance.icon, appearance.color)+" "+
-			listMutedStyle.Render(FormatAge(item.At))+"  "+listRowStyle.Render(describeActivity(item)))
+		lines = append(lines, kit.RenderListIcon(appearance.icon, appearance.color)+" "+
+			listMutedStyle.Render(kit.FormatAge(item.At))+"  "+listRowStyle.Render(describeActivity(item)))
 	}
 	return lines
 }

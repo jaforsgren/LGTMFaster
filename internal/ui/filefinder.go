@@ -2,6 +2,7 @@ package ui
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -22,12 +23,12 @@ func handleDiffLeaderKey(m Model) (Model, tea.Cmd) {
 func (m Model) handleFileFinderKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 	action, cmd := m.fileFinderView.HandleKey(msg)
 	switch action {
-	case views.FileFinderActionOpen:
+	case kit.PickerActionPick:
 		if index, ok := m.fileFinderView.SelectedFile(); ok {
 			m.prInspect.GoToFile(index)
 		}
 		m.fileFinderView.Deactivate()
-	case views.FileFinderActionCancel:
+	case kit.PickerActionCancel:
 		m.fileFinderView.Deactivate()
 	}
 	return m, cmd

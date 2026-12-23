@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -45,7 +46,7 @@ type PipelineLogViewModel struct {
 	initialStage string
 	logs         []domain.PipelineLog
 	logsLoaded   bool
-	steps        listCursor
+	steps        kit.ListCursor
 	lines        map[int][]string
 	complete     map[int]bool
 	inFlight     map[int]bool
@@ -55,19 +56,19 @@ type PipelineLogViewModel struct {
 	stepsHidden bool
 	logFocused  bool
 	following   bool
-	search      searchField
+	search      kit.SearchField
 	width       int
 	height      int
 }
 
 func NewPipelineLogView() *PipelineLogViewModel {
-	return &PipelineLogViewModel{steps: newListCursor(), search: newSearchField("text in this step's log"), marked: -1}
+	return &PipelineLogViewModel{steps: kit.NewListCursor(), search: kit.NewSearchField(fieldStyles, "text in this step's log"), marked: -1}
 }
 
 func (m *PipelineLogViewModel) SetSize(width, height int) {
 	m.width = width
 	m.height = height
-	m.steps.SetVisibleRows(height - listTitleRows)
+	m.steps.SetVisibleRows(height - kit.ListTitleRows)
 	m.clampScroll()
 }
 
@@ -304,7 +305,7 @@ func (m *PipelineLogViewModel) clampScroll() {
 
 // logBodyRows are the log lines the pane shows below its title and above the search field.
 func (m *PipelineLogViewModel) logBodyRows() int {
-	return max(m.height-listTitleRows-pipelineLogSearchRows, minPaneSize)
+	return max(m.height-kit.ListTitleRows-pipelineLogSearchRows, kit.MinPaneSize)
 }
 
 func (m *PipelineLogViewModel) ActivateSearch() {
@@ -412,7 +413,7 @@ func (m *PipelineLogViewModel) View() string {
 	if m.stepsHidden {
 		return m.renderLogPane(m.width)
 	}
-	stepsWidth, logWidth := splitWidths(m.width)
+	stepsWidth, logWidth := kit.SplitWidths(m.width)
 	return lipgloss.JoinHorizontal(lipgloss.Top, m.renderStepsPane(stepsWidth), m.renderLogPane(logWidth))
 }
 
@@ -425,7 +426,7 @@ func (m *PipelineLogViewModel) paneBorder(focused bool, unfocused lipgloss.Color
 
 func (m *PipelineLogViewModel) renderStepsPane(width int) string {
 	var b strings.Builder
-	b.WriteString(renderListTitle(pipelinesTitle, valueOrPlaceholder(m.run.PipelineName), fmt.Sprintf("Run %s", valueOrPlaceholder(m.run.Number)), pipelineLogStepsTitle))
+	b.WriteString(listStyles.RenderTitle(pipelinesTitle, kit.ValueOrPlaceholder(m.run.PipelineName), fmt.Sprintf("Run %s", kit.ValueOrPlaceholder(m.run.Number)), pipelineLogStepsTitle))
 	b.WriteString("\n\n")
 
 	switch {
@@ -441,13 +442,13 @@ func (m *PipelineLogViewModel) renderStepsPane(width int) string {
 		}
 		b.WriteString(strings.Join(rows, "\n"))
 	}
-	return renderPane(b.String(), width, m.height, m.paneBorder(!m.logFocused, mainWindowBorderColor))
+	return kit.RenderPane(b.String(), width, m.height, m.paneBorder(!m.logFocused, mainWindowBorderColor))
 }
 
 func (m *PipelineLogViewModel) renderStep(log domain.PipelineLog, selected bool, width int) string {
-	marker, style := unselectedRowMarker, listRowStyle
+	marker, style := kit.UnselectedRowMarker, listRowStyle
 	if selected {
-		marker, style = selectedRowMarker, listSelectedRowStyle
+		marker, style = kit.SelectedRowMarker, listSelectedRowStyle
 	}
 	label := log.Path()
 	if query := m.SearchQuery(); query != "" {
@@ -456,16 +457,16 @@ func (m *PipelineLogViewModel) renderStep(log domain.PipelineLog, selected bool,
 		}
 	}
 	const columnSpacing = 2
-	nameWidth := max(width-len(marker)-listIconColumnWidth-logStepDurationWidth-columnSpacing, minPaneSize)
+	nameWidth := max(width-len(marker)-kit.ListIconColumnWidth-logStepDurationWidth-columnSpacing, kit.MinPaneSize)
 	return style.Render(marker) + renderPipelineStatusIcon(log.Status) + " " +
-		style.Render(padToWidth(truncateString(label, nameWidth), nameWidth)) + " " +
+		style.Render(kit.PadToWidth(kit.TruncateEnd(label, nameWidth), nameWidth)) + " " +
 		listMutedStyle.Render(formatElapsed(log.StartedAt, log.FinishedAt))
 }
 
 func countMatches(lines []string, query string) int {
 	count := 0
 	for _, line := range lines {
-		if containsFold(line, query) {
+		if kit.ContainsFold(line, query) {
 			count++
 		}
 	}
@@ -479,7 +480,7 @@ func (m *PipelineLogViewModel) renderLogPane(width int) string {
 	if log != nil {
 		title = log.Path()
 	}
-	b.WriteString(listTitleStyle.Render(truncateString(title, width)))
+	b.WriteString(listTitleStyle.Render(kit.TruncateEnd(title, width)))
 	if m.following {
 		b.WriteString(logFollowStyle.Render(followingLabel))
 	}
@@ -487,7 +488,7 @@ func (m *PipelineLogViewModel) renderLogPane(width int) string {
 	b.WriteString(m.renderLogBody(log, width))
 	b.WriteString("\n")
 	b.WriteString(m.renderSearchLine())
-	return renderPane(b.String(), width, m.height, m.paneBorder(m.logFocused, detailPaneBorderColor))
+	return kit.RenderPane(b.String(), width, m.height, m.paneBorder(m.logFocused, detailPaneBorderColor))
 }
 
 func (m *PipelineLogViewModel) renderLogBody(log *domain.PipelineLog, width int) string {
@@ -511,7 +512,7 @@ func (m *PipelineLogViewModel) renderLogBody(log *domain.PipelineLog, width int)
 
 func (m *PipelineLogViewModel) renderLogLine(index int, line string, width int) string {
 	number := listMutedStyle.Render(fmt.Sprintf("%*d ", logLineNumberWidth-1, index+1))
-	text := truncateString(line, max(width-logLineNumberWidth, minPaneSize))
+	text := kit.TruncateEnd(line, max(width-logLineNumberWidth, kit.MinPaneSize))
 	switch {
 	case index == m.marked:
 		return number + logMarkedStyle.Render(text)

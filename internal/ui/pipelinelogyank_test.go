@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 func yankLogsTestModel(t *testing.T) (Model, *mockPipelineProvider) {
@@ -59,7 +60,7 @@ func TestYankRunLogs_ReadsAndCopiesEveryStepInRunOrder(t *testing.T) {
 
 func TestYankLogs_AreHintedInTheTopBar(t *testing.T) {
 	m, _ := yankLogsTestModel(t)
-	hint := fmt.Sprintf("<%s%s/%s%s> Copy step log / run logs", keyYankPrefix, keyYankStepLog, keyYankPrefix, keyYankRunLogs)
+	hint := kit.Shortcut{Key: fmt.Sprintf("%s%s/%s%s", keyYankPrefix, keyYankStepLog, keyYankPrefix, keyYankRunLogs), Description: "Copy step log / run logs"}
 
 	if !slices.Contains(m.commandRegistry.GetContextualShortcuts(ViewPipelineLog, shortcutSelection{}), hint) {
 		t.Errorf("expected %q among the log view's shortcuts", hint)

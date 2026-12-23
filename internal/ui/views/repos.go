@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 type RepoLinkItem struct {
@@ -167,8 +168,8 @@ func (m *ReposViewModel) View() string {
 			item := m.links[i]
 			isSelected := i == m.cursor
 
-			repoName := truncateString(item.Link.RepoFullName, repoColWidth-1)
-			localPath := truncateString(item.Link.LocalPath, pathColWidth-1)
+			repoName := kit.TruncateEnd(item.Link.RepoFullName, repoColWidth-1)
+			localPath := kit.TruncateEnd(item.Link.LocalPath, pathColWidth-1)
 
 			branch := "-"
 			statusText := ""
@@ -192,7 +193,7 @@ func (m *ReposViewModel) View() string {
 				statusText = "unknown"
 			}
 
-			branch = truncateString(branch, branchColWidth-1)
+			branch = kit.TruncateEnd(branch, branchColWidth-1)
 
 			cursor := "  "
 			if isSelected {

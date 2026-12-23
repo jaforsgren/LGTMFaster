@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -95,17 +96,17 @@ func (m *PipelineRetryViewModel) View() string {
 	}
 
 	var b strings.Builder
-	b.WriteString(listTitleStyle.Render(fmt.Sprintf("Retry run %s of %s", valueOrPlaceholder(m.run.Number), valueOrPlaceholder(m.run.PipelineName))))
+	b.WriteString(listTitleStyle.Render(fmt.Sprintf("Retry run %s of %s", kit.ValueOrPlaceholder(m.run.Number), kit.ValueOrPlaceholder(m.run.PipelineName))))
 	b.WriteString("\n\n")
 	for i, scope := range m.scopes {
-		marker, style := unselectedRowMarker, listRowStyle
+		marker, style := kit.UnselectedRowMarker, listRowStyle
 		if i == m.selected {
-			marker, style = selectedRowMarker, listSelectedRowStyle
+			marker, style = kit.SelectedRowMarker, listSelectedRowStyle
 		}
 		b.WriteString(style.Render(marker + RetryScopeLabel(scope, m.stage)))
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
 	b.WriteString(listMutedStyle.Render(pipelineRetryHelp))
-	return pipelineRetryBoxStyle.Width(max(m.width-overlayBoxInset, minPaneSize)).Render(b.String())
+	return pipelineRetryBoxStyle.Width(max(m.width-overlayBoxInset, kit.MinPaneSize)).Render(b.String())
 }

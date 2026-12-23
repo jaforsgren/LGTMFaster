@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 // ExtensionFilterAction is what a key press in the extension filter asks the app to do.
@@ -115,13 +116,13 @@ func (m *ExtensionFilterViewModel) View() string {
 		}
 		row := fmt.Sprintf("%s%-12s %d files", marker, extension.Extension, extension.Files)
 		if i == m.cursor {
-			b.WriteString(listSelectedRowStyle.Render(selectedRowMarker + row))
+			b.WriteString(listSelectedRowStyle.Render(kit.SelectedRowMarker + row))
 		} else {
-			b.WriteString(listRowStyle.Render(unselectedRowMarker + row))
+			b.WriteString(listRowStyle.Render(kit.UnselectedRowMarker + row))
 		}
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
 	b.WriteString(listMutedStyle.Render(extensionFilterHelp))
-	return extensionFilterBoxStyle.Width(max(m.width-extensionFilterInset, minPaneSize)).Render(b.String())
+	return extensionFilterBoxStyle.Width(max(m.width-extensionFilterInset, kit.MinPaneSize)).Render(b.String())
 }

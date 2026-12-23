@@ -6,6 +6,7 @@ import (
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -13,8 +14,8 @@ func createTestModel() Model {
 	return Model{
 		state:               ViewPRInspect,
 		topBar:              components.NewTopBar(),
-		statusBar:           components.NewStatusBar(),
-		commandBar:          components.NewCommandBar(),
+		statusBar:           kit.NewStatusBar(statusBarStyles),
+		commandBar:          kit.NewCommandBar(commandBarStyles),
 		patsView:            views.NewPATsView(),
 		prListView:          views.NewPRListView(),
 		prInspect:           views.NewPRInspectView(),

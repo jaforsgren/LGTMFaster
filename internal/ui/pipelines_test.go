@@ -3,11 +3,13 @@ package ui
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const testPATID = "ado-pat"
@@ -637,18 +639,18 @@ func TestSortShortcut_ShownOnceInTopBar(t *testing.T) {
 
 	count := 0
 	for _, shortcut := range shortcuts {
-		if contains(shortcut, "Sort") {
+		if contains(shortcut.Description, "Sort") {
 			count++
 		}
 	}
-	if count != 1 || !containsShortcut(shortcuts, "<0-5>") {
+	if count != 1 || !slices.ContainsFunc(shortcuts, func(s kit.Shortcut) bool { return s.Key == "0-5" }) {
 		t.Errorf("expected a single <0-5> sort hint, got %v", shortcuts)
 	}
 }
 
-func containsShortcut(shortcuts []string, description string) bool {
+func containsShortcut(shortcuts []kit.Shortcut, description string) bool {
 	for _, shortcut := range shortcuts {
-		if contains(shortcut, description) {
+		if contains(shortcut.Description, description) {
 			return true
 		}
 	}

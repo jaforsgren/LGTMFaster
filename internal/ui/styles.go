@@ -1,6 +1,9 @@
 package ui
 
-import "github.com/charmbracelet/lipgloss"
+import (
+	"github.com/charmbracelet/lipgloss"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+)
 
 var (
 	primaryColor    = lipgloss.Color("#7C3AED")
@@ -137,3 +140,16 @@ func GetDiffLineStyle(lineType string) lipgloss.Style {
 		return DiffContextStyle
 	}
 }
+
+var (
+	statusBarStyles = kit.StatusBarStyles{
+		Bar:     lipgloss.NewStyle().Background(lipgloss.Color("#000000")),
+		Message: lipgloss.NewStyle().Foreground(lipgloss.Color("7")),
+		Error:   lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Bold(true),
+		Help:    lipgloss.NewStyle().Foreground(lipgloss.Color("246")),
+	}
+	commandBarStyles = kit.CommandBarStyles{
+		Bar:        lipgloss.NewStyle().Foreground(lipgloss.Color("7")).Background(lipgloss.Color("#000000")),
+		Suggestion: lipgloss.NewStyle().Foreground(lipgloss.Color("240")),
+	}
+)

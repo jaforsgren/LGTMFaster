@@ -9,6 +9,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/git"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -220,12 +221,12 @@ func TestCheckedOutBranches_ShowInTheTopBarOfTheInspectedPR(t *testing.T) {
 
 func TestOpenFolderKey_OpensTheLinkedClone(t *testing.T) {
 	var folders []string
-	previous := openFolder
-	openFolder = func(path string) error {
+	previous := kit.RevealPath
+	kit.RevealPath = func(path string) error {
 		folders = append(folders, path)
 		return nil
 	}
-	t.Cleanup(func() { openFolder = previous })
+	t.Cleanup(func() { kit.RevealPath = previous })
 	m := linkTestModel(t)
 
 	pressKey(t, m, keyOpenLocation)

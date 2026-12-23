@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -99,9 +100,9 @@ type PRListViewModel struct {
 	metadata           PRMetadata
 	favoritesOnly      bool
 	sortMode           domain.PRSortMode
-	cursor             listCursor
-	filter             listFilter
-	split              splitView
+	cursor             kit.ListCursor
+	filter             kit.ListFilter
+	split              kit.SplitView
 	settings           domain.Settings
 	width              int
 	height             int
@@ -116,8 +117,8 @@ func NewPRListView() *PRListViewModel {
 		workItemIDs:        make(map[string][]int),
 		workItemIDsPending: make(map[string]bool),
 		sortMode:           domain.PRSortDefault,
-		cursor:             newListCursor(),
-		filter:             newListFilter("Filter by title, author, repo, PR or work item number..."),
+		cursor:             kit.NewListCursor(),
+		filter:             kit.NewListFilter(fieldStyles, "Filter by title, author, repo, PR or work item number..."),
 	}
 }
 
@@ -468,7 +469,7 @@ func (m *PRListViewModel) ScrollPane(delta int) {
 	m.split.ScrollFocused(m.detailPanes(), delta, m.width, m.height)
 }
 
-func (m *PRListViewModel) columns() []listColumn {
+func (m *PRListViewModel) columns() []kit.ListColumn {
 	return prColumns(m.split.ListWidth(m.width), m.split.IsOpen(), m.ageColumnTitle())
 }
 
@@ -480,7 +481,7 @@ func (m *PRListViewModel) ageColumnTitle() string {
 }
 
 // prColumns lays out pull request rows: compact leaves out the repository and author.
-func prColumns(listWidth int, compact bool, ageTitle string) []listColumn {
+func prColumns(listWidth int, compact bool, ageTitle string) []kit.ListColumn {
 	const (
 		approvalWidth = 1
 		repoWidth     = 40
@@ -491,22 +492,22 @@ func prColumns(listWidth int, compact bool, ageTitle string) []listColumn {
 	)
 	if compact {
 		const columnSpacing = 3
-		return []listColumn{
-			{"", approvalWidth},
-			{"Title", flexColumnWidth(listWidth, approvalWidth+numberWidth+ageWidth+columnSpacing, minTitleWidth)},
-			{"#", numberWidth},
-			{ageTitle, ageWidth},
+		return []kit.ListColumn{
+			{Title: "", Width: approvalWidth},
+			{Title: "Title", Width: kit.FlexColumnWidth(listWidth, approvalWidth+numberWidth+ageWidth+columnSpacing, minTitleWidth)},
+			{Title: "#", Width: numberWidth},
+			{Title: ageTitle, Width: ageWidth},
 		}
 	}
 	const columnSpacing = 5
 	fixed := approvalWidth + repoWidth + numberWidth + authorWidth + ageWidth + columnSpacing
-	return []listColumn{
-		{"", approvalWidth},
-		{"Title", flexColumnWidth(listWidth, fixed, minTitleWidth)},
-		{"Repo", repoWidth},
-		{"#", numberWidth},
-		{"Author", authorWidth},
-		{ageTitle, ageWidth},
+	return []kit.ListColumn{
+		{Title: "", Width: approvalWidth},
+		{Title: "Title", Width: kit.FlexColumnWidth(listWidth, fixed, minTitleWidth)},
+		{Title: "Repo", Width: repoWidth},
+		{Title: "#", Width: numberWidth},
+		{Title: "Author", Width: authorWidth},
+		{Title: ageTitle, Width: ageWidth},
 	}
 }
 
@@ -527,7 +528,7 @@ func (m *PRListViewModel) View() string {
 		b.WriteString("\n")
 	default:
 		columns := m.columns()
-		b.WriteString(renderListRows(columns, len(m.visiblePRs), m.cursor, func(i int) listRow {
+		b.WriteString(listStyles.RenderRows(columns, len(m.visiblePRs), m.cursor, func(i int) kit.ListRow {
 			pr := m.visiblePRs[i]
 			marks := newPRMarks(pr, m.repoLinks, m.metadata)
 			if m.showClosed {
@@ -542,13 +543,13 @@ func (m *PRListViewModel) View() string {
 		b.WriteString(m.filter.View())
 	}
 
-	return m.split.Render(b.String(), m.detailPanes(), m.width, m.height)
+	return m.split.Render(splitStyles, b.String(), m.detailPanes(), m.width, m.height)
 }
 
 func (m *PRListViewModel) title() string {
-	title := renderListTitle(prListTitle)
+	title := listStyles.RenderTitle(prListTitle)
 	if m.showClosed {
-		title = renderListTitle(prListTitle, closedPRListTitle)
+		title = listStyles.RenderTitle(prListTitle, closedPRListTitle)
 	}
 	if m.sortMode != domain.PRSortDefault {
 		title += listMutedStyle.Render("  sorted by " + PRSortModeLabel(m.sortMode))
@@ -559,16 +560,16 @@ func (m *PRListViewModel) title() string {
 	return title
 }
 
-func prRow(pr domain.PullRequest, compact bool, marks prMarks) listRow {
-	return prRowWith(pr, compact, marks, prApprovalBadges[pr.ApprovalStatus], FormatAge(pr.CreatedAt))
+func prRow(pr domain.PullRequest, compact bool, marks prMarks) kit.ListRow {
+	return prRowWith(pr, compact, marks, prApprovalBadges[pr.ApprovalStatus], kit.FormatAge(pr.CreatedAt))
 }
 
 // closedPRRow badges whether the pull request was merged or abandoned and dates it by its closing.
-func closedPRRow(pr domain.PullRequest, compact bool, marks prMarks) listRow {
-	return prRowWith(pr, compact, marks, prClosedStatusBadges[pr.Status], formatOptionalAge(pr.ClosedAt))
+func closedPRRow(pr domain.PullRequest, compact bool, marks prMarks) kit.ListRow {
+	return prRowWith(pr, compact, marks, prClosedStatusBadges[pr.Status], kit.FormatOptionalAge(pr.ClosedAt))
 }
 
-func prRowWith(pr domain.PullRequest, compact bool, marks prMarks, badge, age string) listRow {
+func prRowWith(pr domain.PullRequest, compact bool, marks prMarks, badge, age string) kit.ListRow {
 	appearance := prCategoryAppearanceFor(pr.Category)
 	number := fmt.Sprintf("#%d", pr.Number)
 
@@ -577,11 +578,12 @@ func prRowWith(pr domain.PullRequest, compact bool, marks prMarks, badge, age st
 	if compact {
 		values = []string{badge, title, number, age}
 	}
-	return listRow{
-		icon:   renderListIcon(appearance.icon, appearance.color),
-		values: values,
-		style:  appearance.rowStyle,
-	}.withAccent(marks.accent)
+	return kit.ListRow{
+		Icon:   kit.RenderListIcon(appearance.icon, appearance.color),
+		Values: values,
+		Style:  appearance.rowStyle,
+		Accent: marks.accent,
+	}
 }
 
 // prTitle marks a favorite, the clone state and a draft in front of the title, where they survive
@@ -598,15 +600,15 @@ func prTitle(pr domain.PullRequest, marks prMarks) string {
 	return title
 }
 
-func (m *PRListViewModel) detailPanes() []detailPane {
+func (m *PRListViewModel) detailPanes() []kit.DetailPane {
 	pr := m.GetSelectedPR()
 	if pr == nil {
 		empty := []string{listMutedStyle.Render(noPRSelectedText)}
-		return []detailPane{{title: prInfoPaneTitle, lines: empty, fitContent: true}, {title: prDescriptionTitle, lines: empty}}
+		return []kit.DetailPane{{Title: prInfoPaneTitle, Lines: empty, FitContent: true}, {Title: prDescriptionTitle, Lines: empty}}
 	}
-	return []detailPane{
-		{title: fmt.Sprintf("#%d %s", pr.Number, pr.Title), lines: m.prInfoLines(*pr), fitContent: true},
-		{title: prDescriptionTitle, lines: m.descriptionLines()},
+	return []kit.DetailPane{
+		{Title: fmt.Sprintf("#%d %s", pr.Number, pr.Title), Lines: m.prInfoLines(*pr), FitContent: true},
+		{Title: prDescriptionTitle, Lines: m.descriptionLines()},
 	}
 }
 
@@ -625,17 +627,17 @@ func (m *PRListViewModel) prInfoLines(pr domain.PullRequest) []string {
 	details := []prDetail{
 		{"Repo", pr.Repository.FullName},
 		{"Author", pr.Author.Username},
-		{"Branch", fmt.Sprintf("%s → %s", valueOrPlaceholder(pr.SourceBranch), valueOrPlaceholder(pr.TargetBranch))},
+		{"Branch", fmt.Sprintf("%s → %s", kit.ValueOrPlaceholder(pr.SourceBranch), kit.ValueOrPlaceholder(pr.TargetBranch))},
 		{"Status", status},
 	}
 	if pr.IsClosed() {
 		details = append(details, m.closedDetails(pr)...)
 	}
 	details = append(details,
-		prDetail{"Review", valueOrPlaceholder(prApprovalLabels[pr.ApprovalStatus])},
+		prDetail{"Review", kit.ValueOrPlaceholder(prApprovalLabels[pr.ApprovalStatus])},
 		prDetail{"Category", string(pr.Category)},
-		prDetail{"Created", formatOptionalAge(pr.CreatedAt)},
-		prDetail{"Updated", formatOptionalAge(pr.UpdatedAt)},
+		prDetail{"Created", kit.FormatOptionalAge(pr.CreatedAt)},
+		prDetail{"Updated", kit.FormatOptionalAge(pr.UpdatedAt)},
 		prDetail{"Comments", m.commentThreadsText(pr)},
 	)
 	if ids, loaded := m.workItemIDs[pr.Key()]; loaded {
@@ -647,14 +649,14 @@ func (m *PRListViewModel) prInfoLines(pr domain.PullRequest) []string {
 
 	lines := make([]string, 0, len(details))
 	for _, detail := range details {
-		lines = append(lines, renderDetailLabel(detail.label, prDetailLabelWidth)+detailValueStyle.Render(valueOrPlaceholder(detail.value)))
+		lines = append(lines, listStyles.RenderDetailLabel(detail.label, prDetailLabelWidth)+detailValueStyle.Render(kit.ValueOrPlaceholder(detail.value)))
 	}
 	return lines
 }
 
 func (m *PRListViewModel) closedDetails(pr domain.PullRequest) []prDetail {
 	details := []prDetail{
-		{"Closed", formatOptionalAge(pr.ClosedAt)},
+		{"Closed", kit.FormatOptionalAge(pr.ClosedAt)},
 		{"Merged as", pr.MergeCommitID},
 	}
 	if _, merged := pr.MergeCommit(); merged {
@@ -669,7 +671,7 @@ func (m *PRListViewModel) descriptionLines() []string {
 	if description == "" {
 		return []string{listMutedStyle.Render(noDescriptionText)}
 	}
-	_, width := splitWidths(m.width)
+	_, width := kit.SplitWidths(m.width)
 	wrapped := lipgloss.NewStyle().Width(width).Render(description)
 	return strings.Split(wrapped, "\n")
 }

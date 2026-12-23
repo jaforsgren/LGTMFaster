@@ -11,6 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 // PipelineTriggerAction is what a key press in the trigger form asks the app to do.
@@ -99,7 +100,7 @@ func NewPipelineTriggerView() *PipelineTriggerViewModel {
 func (m *PipelineTriggerViewModel) SetSize(width, height int) {
 	m.width = width
 	m.height = height
-	inputWidth := max(width-pipelineTriggerInputInset, minPaneSize)
+	inputWidth := max(width-pipelineTriggerInputInset, kit.MinPaneSize)
 	m.branch.SetWidth(inputWidth)
 	for i := range m.parameters {
 		m.parameters[i].input.Width = inputWidth
@@ -234,7 +235,7 @@ func (m *PipelineTriggerViewModel) View() string {
 	}
 
 	var b strings.Builder
-	b.WriteString(renderListTitle(pipelinesTitle, m.pipeline.DisplayName(), "Run pipeline"))
+	b.WriteString(listStyles.RenderTitle(pipelinesTitle, m.pipeline.DisplayName(), "Run pipeline"))
 	b.WriteString("\n\n")
 	b.WriteString(m.label("Branch", m.focus == pipelineTriggerBranchField) + m.branch.View() + "\n")
 	if m.focus == pipelineTriggerBranchField {
@@ -255,12 +256,12 @@ func (m *PipelineTriggerViewModel) View() string {
 	b.WriteString("\n")
 	b.WriteString(listMutedStyle.Render(pipelineTriggerHelp))
 
-	return newPRBoxStyle.Width(max(m.width-newPRBoxInset, minPaneSize)).Render(b.String())
+	return newPRBoxStyle.Width(max(m.width-newPRBoxInset, kit.MinPaneSize)).Render(b.String())
 }
 
 func (m *PipelineTriggerViewModel) renderParameter(index int) string {
 	field := &m.parameters[index]
-	label := m.label(truncateString(field.parameter.Label(), pipelineTriggerLabelWidth-2), m.focus == index+1)
+	label := m.label(kit.TruncateEnd(field.parameter.Label(), pipelineTriggerLabelWidth-2), m.focus == index+1)
 	if !field.isChoice() {
 		return label + field.input.View()
 	}

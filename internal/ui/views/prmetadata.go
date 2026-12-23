@@ -48,12 +48,3 @@ type prMarks struct {
 func newPRMarks(pr domain.PullRequest, links RepositoryLinks, metadata PRMetadata) prMarks {
 	return prMarks{clone: links.stateOf(pr), favorite: metadata.IsFavorite(pr), accent: metadata.accentOf(pr)}
 }
-
-// withAccent colours the whole row, selected or not, in the pull request's colour; no accent leaves
-// it as it is.
-func (r listRow) withAccent(accent lipgloss.TerminalColor) listRow {
-	if accent != nil {
-		r.accent = accent
-	}
-	return r
-}

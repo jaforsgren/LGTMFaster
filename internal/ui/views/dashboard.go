@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -138,7 +139,7 @@ type DashboardViewModel struct {
 	prs           []domain.PullRequest
 	runs          []domain.PipelineRun
 	runsLoaded    bool
-	runsCursor    listCursor
+	runsCursor    kit.ListCursor
 	checks        map[string]domain.Checks
 	checksPending map[string]bool
 	feed          *NewsFeed
@@ -148,7 +149,7 @@ type DashboardViewModel struct {
 	repoLinks RepositoryLinks
 	metadata  PRMetadata
 	modes     []DashboardMode
-	cursors   []listCursor
+	cursors   []kit.ListCursor
 	focus     int
 	// focusChosen stops the focus from following the first filled pane once the user moved it.
 	focusChosen bool
@@ -166,9 +167,9 @@ func (m *DashboardViewModel) SetMetadata(metadata PRMetadata) {
 }
 
 func NewDashboardView() *DashboardViewModel {
-	cursors := make([]listCursor, len(dashboardSections))
+	cursors := make([]kit.ListCursor, len(dashboardSections))
 	for i := range cursors {
-		cursors[i] = newListCursor()
+		cursors[i] = kit.NewListCursor()
 	}
 	return &DashboardViewModel{
 		checks:        make(map[string]domain.Checks),
@@ -176,7 +177,7 @@ func NewDashboardView() *DashboardViewModel {
 		feed:          NewNewsFeed(),
 		sections:      make([][]domain.PullRequest, len(dashboardSections)),
 		cursors:       cursors,
-		runsCursor:    newListCursor(),
+		runsCursor:    kit.NewListCursor(),
 	}
 }
 
@@ -204,9 +205,9 @@ func (m *DashboardViewModel) fitCursors() {
 // visibleListRows is how many of a list's count rows fit a pane of the inner height under its title
 // and column header; the scroll position takes a row only when they do not all fit.
 func visibleListRows(inner, count int) int {
-	rows := inner - listTitleRows - listHeaderRows
+	rows := inner - kit.ListTitleRows - kit.ListHeaderRows
 	if count > rows {
-		rows -= listScrollInfoRows
+		rows -= kit.ListScrollInfoRows
 	}
 	return rows
 }
@@ -424,7 +425,7 @@ func (m *DashboardViewModel) MoveDown() {
 	m.cursors[m.focus].MoveDown(m.sectionLen(m.focus))
 }
 
-func (m *DashboardViewModel) focusedCursor() *listCursor {
+func (m *DashboardViewModel) focusedCursor() *kit.ListCursor {
 	if m.focus == dashboardRunsPane {
 		return &m.runsCursor
 	}
@@ -535,7 +536,7 @@ func (m *DashboardViewModel) rebuildNews(section int) {
 }
 
 // selectNewsItem keeps the cursor on the item with key, or within the items when it is gone.
-func selectNewsItem(cursor *listCursor, items []NewsItem, key string) {
+func selectNewsItem(cursor *kit.ListCursor, items []NewsItem, key string) {
 	cursor.Clamp(len(items))
 	for i, item := range items {
 		if item.Key() == key {
@@ -554,7 +555,7 @@ type paneHeight struct {
 var collapsedPaneHeight = paneHeight{inner: dashboardEmptyPaneRows, padding: dashboardEmptyPanePadding}
 
 func (h paneHeight) outer() int {
-	return outerSize(h.inner, h.padding)
+	return kit.OuterSize(h.inner, h.padding)
 }
 
 // dashboardLayout holds the inner sizes of the panes, which together occupy exactly the main
@@ -574,11 +575,11 @@ func (l dashboardLayout) sectionHeight(section int) int {
 }
 
 func (m *DashboardViewModel) layout() dashboardLayout {
-	outer := outerSize(m.height, paneVerticalPadding)
+	outer := kit.OuterSize(m.height, kit.PaneVerticalPadding)
 	// A short window gives the grid the runs pane's rows rather than squeezing a column's panes
 	// below their title.
 	gridOuter := max(outer/dashboardHeightParts*dashboardGridParts, minDashboardGridOuter())
-	runs := paneHeight{inner: innerSize(outer-gridOuter, paneVerticalPadding), padding: paneVerticalPadding}
+	runs := paneHeight{inner: kit.InnerSize(outer-gridOuter, kit.PaneVerticalPadding), padding: kit.PaneVerticalPadding}
 	gridNeeded := m.gridNeededOuter()
 	switch {
 	case m.runsLoaded && len(m.runs) == 0:
@@ -597,7 +598,7 @@ func (m *DashboardViewModel) layout() dashboardLayout {
 		}
 	}
 	return dashboardLayout{
-		widths:     splitEvenly(outerSize(m.width, paneHorizontalPadding)-m.modesOuterWidth(), len(dashboardColumnPanes), paneHorizontalPadding),
+		widths:     splitEvenly(kit.OuterSize(m.width, kit.PaneHorizontalPadding)-m.modesOuterWidth(), len(dashboardColumnPanes), kit.PaneHorizontalPadding),
 		heights:    heights,
 		gridHeight: gridOuter,
 		runs:       runs,
@@ -607,7 +608,7 @@ func (m *DashboardViewModel) layout() dashboardLayout {
 // fittedListRows is the inner height of a pane that shows all of its count rows: the title, the
 // column header and the rows, with no scroll position.
 func fittedListRows(count int) int {
-	return listTitleRows + listHeaderRows + count
+	return kit.ListTitleRows + kit.ListHeaderRows + count
 }
 
 // wantedRows is the inner height each section's list needs, 0 for an empty one.
@@ -631,7 +632,7 @@ func (m *DashboardViewModel) gridNeededOuter() int {
 				needed += collapsedPaneHeight.outer()
 				continue
 			}
-			needed += outerSize(want, paneVerticalPadding)
+			needed += kit.OuterSize(want, kit.PaneVerticalPadding)
 		}
 		tallest = max(tallest, needed)
 	}
@@ -645,7 +646,7 @@ func minDashboardGridOuter() int {
 	for _, sections := range dashboardColumnPanes {
 		tallest = max(tallest, len(sections))
 	}
-	return (tallest-1)*collapsedPaneHeight.outer() + outerSize(minPaneSize, paneVerticalPadding)
+	return (tallest-1)*collapsedPaneHeight.outer() + kit.OuterSize(kit.MinPaneSize, kit.PaneVerticalPadding)
 }
 
 // stackPanes divides an outer height between panes stacked on each other, given the inner rows
@@ -667,8 +668,8 @@ func stackPanes(outer int, wants []int) []paneHeight {
 
 	sort.SliceStable(filled, func(i, j int) bool { return wants[filled[i]] < wants[filled[j]] })
 	for n, pane := range filled {
-		share := innerSize(room/(len(filled)-n), paneVerticalPadding)
-		heights[pane] = paneHeight{inner: min(wants[pane], share), padding: paneVerticalPadding}
+		share := kit.InnerSize(room/(len(filled)-n), kit.PaneVerticalPadding)
+		heights[pane] = paneHeight{inner: min(wants[pane], share), padding: kit.PaneVerticalPadding}
 		room -= heights[pane].outer()
 	}
 
@@ -705,7 +706,7 @@ func splitEvenly(outer, parts, padding int) []int {
 		if i == parts-1 {
 			part = outer - part*(parts-1)
 		}
-		sizes[i] = innerSize(part, padding)
+		sizes[i] = kit.InnerSize(part, padding)
 	}
 	return sizes
 }
@@ -718,7 +719,7 @@ func (m *DashboardViewModel) View() string {
 		panes := make([]string, 0, len(sections))
 		for _, section := range sections {
 			height := layout.heights[section]
-			panes = append(panes, renderPaddedPane(m.renderSection(section, width), width, height.inner, height.padding, m.paneBorderColor(section)))
+			panes = append(panes, kit.RenderPaddedPane(m.renderSection(section, width), width, height.inner, height.padding, m.paneBorderColor(section)))
 		}
 		columns[column] = lipgloss.JoinVertical(lipgloss.Left, panes...)
 	}
@@ -726,7 +727,7 @@ func (m *DashboardViewModel) View() string {
 		columns = append(columns, m.renderModes(layout.gridHeight))
 	}
 	grid := lipgloss.JoinHorizontal(lipgloss.Top, columns...)
-	runs := renderPaddedPane(m.renderRuns(), m.width, layout.runs.inner, layout.runs.padding, m.paneBorderColor(dashboardRunsPane))
+	runs := kit.RenderPaddedPane(m.renderRuns(), m.width, layout.runs.inner, layout.runs.padding, m.paneBorderColor(dashboardRunsPane))
 	return lipgloss.JoinVertical(lipgloss.Left, grid, runs)
 }
 
@@ -753,15 +754,15 @@ func (m *DashboardViewModel) renderRuns() string {
 
 	cursor := m.runsCursor
 	if m.focus != dashboardRunsPane {
-		cursor.index = noCursor
+		cursor = cursor.Unselected()
 	}
-	b.WriteString(renderListRows(pipelineRunColumns(m.width), len(m.runs), cursor, func(i int) listRow {
+	b.WriteString(listStyles.RenderRows(pipelineRunColumns(m.width), len(m.runs), cursor, func(i int) kit.ListRow {
 		return pipelineRunRow(m.runs[i])
 	}))
 	return b.String()
 }
 
-func pipelineRunColumns(width int) []listColumn {
+func pipelineRunColumns(width int) []kit.ListColumn {
 	const (
 		runWidth         = 16
 		statusWidth      = 22
@@ -773,32 +774,32 @@ func pipelineRunColumns(width int) []listColumn {
 	)
 	fixed := runWidth + statusWidth + runStageColumnWidth + branchWidth + queuedWidth + durationWidth +
 		runCommitColumnWidth + columnSpacing
-	return []listColumn{
-		{"Pipeline", flexColumnWidth(width, fixed, minPipelineWidth)},
-		{"Run", runWidth},
-		{"Status", statusWidth},
+	return []kit.ListColumn{
+		{Title: "Pipeline", Width: kit.FlexColumnWidth(width, fixed, minPipelineWidth)},
+		{Title: "Run", Width: runWidth},
+		{Title: "Status", Width: statusWidth},
 		runStageColumn,
-		{"Branch", branchWidth},
-		{"Queued", queuedWidth},
-		{"Duration", durationWidth},
+		{Title: "Branch", Width: branchWidth},
+		{Title: "Queued", Width: queuedWidth},
+		{Title: "Duration", Width: durationWidth},
 		runCommitColumn,
 	}
 }
 
-func pipelineRunRow(run domain.PipelineRun) listRow {
-	return listRow{
-		icon: renderPipelineStatusIcon(run.Status),
-		values: []string{
-			valueOrPlaceholder(run.PipelineName),
-			valueOrPlaceholder(run.Number),
+func pipelineRunRow(run domain.PipelineRun) kit.ListRow {
+	return kit.ListRow{
+		Icon: renderPipelineStatusIcon(run.Status),
+		Values: []string{
+			kit.ValueOrPlaceholder(run.PipelineName),
+			kit.ValueOrPlaceholder(run.Number),
 			run.Status.Label(),
 			runStageLabel(run),
-			valueOrPlaceholder(run.SourceBranch),
-			formatOptionalAge(run.QueuedAt),
+			kit.ValueOrPlaceholder(run.SourceBranch),
+			kit.FormatOptionalAge(run.QueuedAt),
 			formatElapsed(run.StartedAt, run.FinishedAt),
 			runCommitLabel(run),
 		},
-		style: listRowStyle,
+		Style: listRowStyle,
 	}
 }
 
@@ -817,10 +818,10 @@ func (m *DashboardViewModel) renderSection(section, width int) string {
 
 	cursor := m.cursors[section]
 	if section != m.focus {
-		// Only the focused pane shows its cursor; the copy keeps the pane's scroll position.
-		cursor.index = noCursor
+		// Only the focused pane shows its cursor.
+		cursor = cursor.Unselected()
 	}
-	b.WriteString(renderListRows(prColumns(width, true, prAgeColumnTitle), count, cursor, func(i int) listRow {
+	b.WriteString(listStyles.RenderRows(prColumns(width, true, prAgeColumnTitle), count, cursor, func(i int) kit.ListRow {
 		if definition.isNews() {
 			return m.newsRow(m.news[i])
 		}
@@ -842,7 +843,7 @@ func (m *DashboardViewModel) loadingSuffix(needs dashboardDetail) string {
 }
 
 // newsRow shows a pull request's latest news, or one of the user's runs.
-func (m *DashboardViewModel) newsRow(item NewsItem) listRow {
+func (m *DashboardViewModel) newsRow(item NewsItem) kit.ListRow {
 	if item.Run != nil {
 		return runNewsRow(*item.Run)
 	}
@@ -850,13 +851,13 @@ func (m *DashboardViewModel) newsRow(item NewsItem) listRow {
 }
 
 // prNewsRow badges the latest news by its kind, dates the row by it and says who did what.
-func (m *DashboardViewModel) prNewsRow(pr domain.PullRequest, news []domain.Activity) listRow {
+func (m *DashboardViewModel) prNewsRow(pr domain.PullRequest, news []domain.Activity) kit.ListRow {
 	latest := news[0]
 	marks := newPRMarks(pr, m.repoLinks, m.metadata)
-	row := prRowWith(pr, true, marks, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
+	row := prRowWith(pr, true, marks, prApprovalBadges[pr.ApprovalStatus], kit.FormatAge(latest.At))
 	appearance := activityAppearances[latest.Kind]
-	row.icon = renderListIcon(appearance.icon, appearance.color)
-	row.values[prTitleValue] = prNewsTitle(pr, marks, news)
+	row.Icon = kit.RenderListIcon(appearance.icon, appearance.color)
+	row.Values[prTitleValue] = prNewsTitle(pr, marks, news)
 	return row
 }
 
@@ -867,7 +868,7 @@ func prNewsTitle(pr domain.PullRequest, marks prMarks, news []domain.Activity) s
 
 // runNewsTitle follows the pipeline's name with how its run is doing.
 func runNewsTitle(run domain.PipelineRun) string {
-	return fmt.Sprintf(dashboardNewsFormat, valueOrPlaceholder(run.PipelineName), describeRun(run))
+	return fmt.Sprintf(dashboardNewsFormat, kit.ValueOrPlaceholder(run.PipelineName), describeRun(run))
 }
 
 // describeNews says who did the latest thing, and how many more things happened.
@@ -881,22 +882,22 @@ func describeNews(news []domain.Activity) string {
 
 // runNewsRow badges the run by its status and dates it by its latest change, in the columns of a
 // compact pull request row.
-func runNewsRow(run domain.PipelineRun) listRow {
-	return listRow{
-		icon: renderPipelineStatusIcon(run.Status),
-		values: []string{
+func runNewsRow(run domain.PipelineRun) kit.ListRow {
+	return kit.ListRow{
+		Icon: renderPipelineStatusIcon(run.Status),
+		Values: []string{
 			"",
 			runNewsTitle(run),
-			valueOrPlaceholder(run.Number),
-			formatOptionalAge(run.ChangedAt()),
+			kit.ValueOrPlaceholder(run.Number),
+			kit.FormatOptionalAge(run.ChangedAt()),
 		},
-		style: listRowStyle,
+		Style: listRowStyle,
 	}
 }
 
 // describeRun says how the run is doing and what it builds: "failed on main".
 func describeRun(run domain.PipelineRun) string {
-	return fmt.Sprintf(dashboardRunNewsFormat, run.Status.Label(), valueOrPlaceholder(run.SourceBranch))
+	return fmt.Sprintf(dashboardRunNewsFormat, run.Status.Label(), kit.ValueOrPlaceholder(run.SourceBranch))
 }
 
 func describeActivity(activity domain.Activity) string {
@@ -907,18 +908,18 @@ func describeActivity(activity domain.Activity) string {
 }
 
 // prRow shows the checks in the icon column once they are known, and names the failing ones.
-func (m *DashboardViewModel) prRow(pr domain.PullRequest) listRow {
+func (m *DashboardViewModel) prRow(pr domain.PullRequest) kit.ListRow {
 	row := prRow(pr, true, newPRMarks(pr, m.repoLinks, m.metadata))
 	checks, loaded := m.checks[pr.Key()]
 	switch {
 	case loaded:
 		appearance := checkAppearances[checks.State]
-		row.icon = renderListIcon(appearance.icon, appearance.color)
+		row.Icon = kit.RenderListIcon(appearance.icon, appearance.color)
 	case m.checksPending[pr.Key()]:
-		row.icon = renderListIcon(checksLoadingIcon, lipgloss.Color("#6B7280"))
+		row.Icon = kit.RenderListIcon(checksLoadingIcon, lipgloss.Color("#6B7280"))
 	}
 	if failing := checks.Failing(); len(failing) > 0 {
-		row.values[prTitleValue] = fmt.Sprintf(dashboardFailingFormat, row.values[prTitleValue], strings.Join(failing, ", "))
+		row.Values[prTitleValue] = fmt.Sprintf(dashboardFailingFormat, row.Values[prTitleValue], strings.Join(failing, ", "))
 	}
 	return row
 }

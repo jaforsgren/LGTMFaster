@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const viewTestWidth, viewTestHeight = 160, 40
@@ -15,83 +16,6 @@ func typeIntoFilter(t *testing.T, update func(tea.Msg) tea.Cmd, text string) {
 	t.Helper()
 	for _, r := range text {
 		update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
-	}
-}
-
-func TestListFilter_MatchesAnyFieldCaseInsensitive(t *testing.T) {
-	f := newListFilter("")
-	f.Activate()
-	typeIntoFilter(t, f.Update, "API")
-
-	if !f.Matches("web", "my-api-repo") {
-		t.Error("expected match on second field")
-	}
-	if f.Matches("web", "frontend") {
-		t.Error("expected no match")
-	}
-}
-
-func TestListFilter_EmptyMatchesEverything(t *testing.T) {
-	f := newListFilter("")
-	if !f.Matches("anything") {
-		t.Error("expected empty filter to match")
-	}
-}
-
-func TestListFilter_ClearResetsTextAndDeactivates(t *testing.T) {
-	f := newListFilter("")
-	f.Activate()
-	typeIntoFilter(t, f.Update, "abc")
-
-	f.Clear()
-
-	if f.Text() != "" || f.IsActive() {
-		t.Errorf("expected cleared inactive filter, got text=%q active=%v", f.Text(), f.IsActive())
-	}
-}
-
-func TestListCursor_ScrollsWithinVisibleWindow(t *testing.T) {
-	c := newListCursor()
-	c.SetVisibleRows(3)
-	const count = 10
-
-	for range 5 {
-		c.MoveDown(count)
-	}
-
-	start, end := c.VisibleRange(count)
-	if c.Index() != 5 || start != 3 || end != 6 {
-		t.Errorf("expected index 5 in window [3,6), got index %d window [%d,%d)", c.Index(), start, end)
-	}
-
-	for range 10 {
-		c.MoveDown(count)
-	}
-	if c.Index() != count-1 {
-		t.Errorf("expected cursor to stop at last item, got %d", c.Index())
-	}
-}
-
-func TestListCursor_ClampAfterShrink(t *testing.T) {
-	c := newListCursor()
-	c.SetIndex(8, 10)
-
-	c.Clamp(2)
-
-	if c.Index() != 1 {
-		t.Errorf("expected cursor clamped to 1, got %d", c.Index())
-	}
-	if start, end := c.VisibleRange(2); start != 0 || end != 2 {
-		t.Errorf("expected window [0,2), got [%d,%d)", start, end)
-	}
-}
-
-func TestListCursor_EmptyList(t *testing.T) {
-	c := newListCursor()
-	c.Clamp(0)
-
-	if start, end := c.VisibleRange(0); start != 0 || end != 0 {
-		t.Errorf("expected empty window, got [%d,%d)", start, end)
 	}
 }
 
@@ -622,7 +546,7 @@ func TestPipelineList_FavoritesSectionIsDividedFromTheRest(t *testing.T) {
 func hasListDivider(view string) bool {
 	for line := range strings.SplitSeq(view, "\n") {
 		inner := strings.TrimSpace(strings.Trim(strings.TrimSpace(line), "│"))
-		if strings.HasPrefix(inner, strings.Repeat(listDividerGlyph, 10)) {
+		if strings.HasPrefix(inner, strings.Repeat(kit.ListDividerGlyph, 10)) {
 			return true
 		}
 	}

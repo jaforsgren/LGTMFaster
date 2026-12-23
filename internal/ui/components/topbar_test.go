@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -15,45 +16,12 @@ const (
 	narrowTerminal = 60
 )
 
-func testShortcuts(count int) []string {
-	shortcuts := make([]string, count)
+func testShortcuts(count int) []kit.Shortcut {
+	shortcuts := make([]kit.Shortcut, count)
 	for i := range shortcuts {
-		shortcuts[i] = fmt.Sprintf("<k%d> Action %d", i, i)
+		shortcuts[i] = kit.Shortcut{Key: fmt.Sprintf("k%d", i), Description: fmt.Sprintf("Action %d", i)}
 	}
 	return shortcuts
-}
-
-func TestBuildShortcutsDisplay_FlowsIntoColumnsOfSectionRows(t *testing.T) {
-	m := NewTopBar()
-	m.SetShortcuts(testShortcuts(13))
-
-	rows := m.buildShortcutsDisplay(wideTerminal)
-
-	if len(rows) != topBarSectionRows {
-		t.Fatalf("expected %d rows, got %d", topBarSectionRows, len(rows))
-	}
-	if !strings.Contains(rows[0], "Action 12") {
-		t.Errorf("expected the third column to start on the first row, got %q", rows[0])
-	}
-}
-
-func TestBuildShortcutsDisplay_DropsColumnsThatDoNotFit(t *testing.T) {
-	m := NewTopBar()
-	m.SetShortcuts(testShortcuts(13))
-
-	rows := m.buildShortcutsDisplay(25)
-
-	for _, row := range rows {
-		if strings.Contains(row, "Action 6") {
-			t.Fatalf("expected only the first column to fit, got %q", row)
-		}
-	}
-}
-
-func TestBuildShortcutsDisplay_Empty(t *testing.T) {
-	if rows := NewTopBar().buildShortcutsDisplay(wideTerminal); len(rows) != 0 {
-		t.Errorf("expected no rows, got %d", len(rows))
-	}
 }
 
 func TestTopBarView_RendersEveryShortcutOnWideTerminal(t *testing.T) {
@@ -155,8 +123,8 @@ func TestBuildAccountsSection_MarksSelectedAndSummarisesOverflow(t *testing.T) {
 func TestTruncatePathStart_KeepsTheEnd(t *testing.T) {
 	got := truncatePathStart("/Users/someone/DEV/projects/very/deep/repository", 20)
 
-	if !strings.HasSuffix(got, "repository") || !strings.HasPrefix(got, truncationTail) {
-		t.Errorf("expected the path end to be kept behind %q, got %q", truncationTail, got)
+	if !strings.HasSuffix(got, "repository") || !strings.HasPrefix(got, kit.TruncationMarker) {
+		t.Errorf("expected the path end to be kept behind %q, got %q", kit.TruncationMarker, got)
 	}
 	if width := lipgloss.Width(got); width != 20 {
 		t.Errorf("expected width 20, got %d", width)
@@ -302,7 +270,7 @@ func TestTopBarView_NamesTheCloneBranchOnlyWhenItIsAnother(t *testing.T) {
 
 func TestBuildContextInfo_CapsTheColumnWidth(t *testing.T) {
 	m := linkedDiffTopBar(false)
-	if width := columnWidth(m.buildContextInfo()); width > topBarContextMax {
+	if width := kit.ColumnWidth(m.buildContextInfo()); width > topBarContextMax {
 		t.Errorf("context column is %d wide, want at most %d", width, topBarContextMax)
 	}
 }

@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -127,8 +128,8 @@ func renderCodeSnippet(snippet codeSnippet, width int) string {
 			style = style.Bold(true)
 		}
 		gutter := snippetNumberStyle.Render(fmt.Sprintf("%*d ", snippetLineNumberWidth, number))
-		contentWidth := max(width-snippetLineNumberWidth-len(snippetMarkerPadding)-1, minPaneSize)
-		rows[i] = marker + gutter + style.Render(truncateString(line.Content, contentWidth))
+		contentWidth := max(width-snippetLineNumberWidth-len(snippetMarkerPadding)-1, kit.MinPaneSize)
+		rows[i] = marker + gutter + style.Render(kit.TruncateEnd(line.Content, contentWidth))
 	}
 	return strings.Join(rows, "\n")
 }

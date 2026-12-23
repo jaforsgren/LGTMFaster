@@ -8,7 +8,6 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 )
 
 const (
@@ -155,7 +154,7 @@ func TestNewModel_StartsWithTheSavedTopBarSetting(t *testing.T) {
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: layoutTestWidth, Height: layoutTestHeight})
 
 	assertFillsTerminal(t, "saved hidden top bar", updated.(Model), layoutTestWidth, layoutTestHeight)
-	if updated.(Model).contentHeight() != layoutTestHeight-components.CommandBarHeight-components.StatusBarHeight {
+	if updated.(Model).contentHeight() != layoutTestHeight-commandBarHeight-statusBarHeight {
 		t.Error("expected the content to take the top bar's rows")
 	}
 }

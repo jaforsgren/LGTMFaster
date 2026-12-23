@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/markdown"
 )
 
@@ -37,7 +38,7 @@ type PRInspectViewModel struct {
 	filter        diffFilter
 	commits       []domain.Commit
 	commitsLoaded bool
-	commitCursor  listCursor
+	commitCursor  kit.ListCursor
 	viewingCommit *domain.Commit
 	// prDiff keeps the pull request's diff while a commit's diff is the source.
 	prDiff         *domain.Diff
@@ -49,7 +50,7 @@ type PRInspectViewModel struct {
 	// it is not shown.
 	cursorRow int
 	motion    diffMotion
-	search    searchField
+	search    kit.SearchField
 	// diffHeader is the sticky file header above the diff, empty outside the diff.
 	diffHeader      string
 	width           int
@@ -60,7 +61,7 @@ type PRInspectViewModel struct {
 	pendingComments []domain.Comment
 	contentLines    int
 	mdRenderer      *markdown.Renderer
-	split           splitView
+	split           kit.SplitView
 	workItems       []domain.WorkItem
 	workItemsState  workItemsState
 }
@@ -69,9 +70,9 @@ func NewPRInspectView() *PRInspectViewModel {
 	vp := viewport.New(0, 0)
 
 	return &PRInspectViewModel{
-		commitCursor: newListCursor(),
+		commitCursor: kit.NewListCursor(),
 		cursorRow:    noCursorRow,
-		search:       newSearchField("text in the diff"),
+		search:       kit.NewSearchField(fieldStyles, "text in the diff"),
 		viewport:     vp,
 		currentFile:  0,
 		showComments: false,
@@ -83,7 +84,7 @@ func NewPRInspectView() *PRInspectViewModel {
 func (m *PRInspectViewModel) SetSize(width, height int) {
 	m.width = width
 	m.height = height
-	m.viewport.Height = max(height-prInspectStatusRows, minPaneSize)
+	m.viewport.Height = max(height-prInspectStatusRows, kit.MinPaneSize)
 	m.commitCursor.SetVisibleRows(height - listChromeRows)
 	m.updateViewport()
 }
@@ -470,7 +471,7 @@ func (m *PRInspectViewModel) View() string {
 	if !m.showsWorkItemsPane() {
 		return RenderMainWindow(content, m.width, m.height)
 	}
-	return m.split.Render(content, m.workItemPanes(), m.width, m.height)
+	return m.split.Render(splitStyles, content, m.workItemPanes(), m.width, m.height)
 }
 
 // statusLine reports the diff state the key hints in the top bar cannot show.
@@ -517,7 +518,7 @@ func (m *PRInspectViewModel) hiddenExtensionNames() []string {
 
 func (m *PRInspectViewModel) updateViewport() {
 	m.diffHeader = m.renderDiffHeader()
-	m.viewport.Height = max(m.height-prInspectStatusRows-strings.Count(m.diffHeader, "\n"), minPaneSize)
+	m.viewport.Height = max(m.height-prInspectStatusRows-strings.Count(m.diffHeader, "\n"), kit.MinPaneSize)
 	m.viewport.Width = m.contentWidth()
 	m.mdRenderer.SetWidth(m.viewport.Width)
 
@@ -615,11 +616,11 @@ func (m *PRInspectViewModel) renderDiffHeader() string {
 	width := m.contentWidth()
 	var b strings.Builder
 	if m.viewingCommit != nil {
-		b.WriteString(listTitleStyle.Render(truncateString(fmt.Sprintf(commitHeaderFormat, m.viewingCommit.ShortID(), m.viewingCommit.Subject()), width)))
+		b.WriteString(listTitleStyle.Render(kit.TruncateEnd(fmt.Sprintf(commitHeaderFormat, m.viewingCommit.ShortID(), m.viewingCommit.Subject()), width)))
 		b.WriteString("\n")
 	}
 	header := fmt.Sprintf("File %d/%d: %s", m.currentFile+1, len(m.diff.Files), getFilePath(m.diff.Files[m.currentFile]))
-	b.WriteString(fileHeaderStyle.Render(truncateString(header, max(width-fileHeaderPadding, minPaneSize))))
+	b.WriteString(fileHeaderStyle.Render(kit.TruncateEnd(header, max(width-fileHeaderPadding, kit.MinPaneSize))))
 	b.WriteString("\n\n")
 	return b.String()
 }
@@ -841,7 +842,7 @@ func (m *PRInspectViewModel) renderCommits() string {
 	if m.pr != nil {
 		title = fmt.Sprintf("#%d %s / %s", m.pr.Number, m.pr.Title, commitsTitle)
 	}
-	b.WriteString(renderListTitle(title))
+	b.WriteString(listStyles.RenderTitle(title))
 	b.WriteString("\n\n")
 
 	switch {
@@ -850,18 +851,18 @@ func (m *PRInspectViewModel) renderCommits() string {
 	case len(m.commits) == 0:
 		b.WriteString(listMutedStyle.Render(noCommitsText))
 	default:
-		columns := []listColumn{
-			{"Commit", commitIDWidth},
-			{"Message", flexColumnWidth(m.width, commitIDWidth+commitAuthorWidth+commitAgeWidth+3, minCommitSubject)},
-			{"Author", commitAuthorWidth},
-			{"Age", commitAgeWidth},
+		columns := []kit.ListColumn{
+			{Title: "Commit", Width: commitIDWidth},
+			{Title: "Message", Width: kit.FlexColumnWidth(m.width, commitIDWidth+commitAuthorWidth+commitAgeWidth+3, minCommitSubject)},
+			{Title: "Author", Width: commitAuthorWidth},
+			{Title: "Age", Width: commitAgeWidth},
 		}
-		b.WriteString(renderListRows(columns, len(m.commits), m.commitCursor, func(i int) listRow {
+		b.WriteString(listStyles.RenderRows(columns, len(m.commits), m.commitCursor, func(i int) kit.ListRow {
 			commit := m.commits[i]
-			return listRow{
-				icon:   renderListIcon("●", lipgloss.Color("214")),
-				values: []string{commit.ShortID(), commit.Subject(), commit.Author.Username, formatOptionalAge(commit.Date)},
-				style:  listRowStyle,
+			return kit.ListRow{
+				Icon:   kit.RenderListIcon("●", lipgloss.Color("214")),
+				Values: []string{commit.ShortID(), commit.Subject(), commit.Author.Username, kit.FormatOptionalAge(commit.Date)},
+				Style:  listRowStyle,
 			}
 		}))
 	}

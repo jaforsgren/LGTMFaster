@@ -10,6 +10,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 type newPRField int
@@ -93,11 +94,11 @@ func NewNewPRView() *NewPRViewModel {
 func (m *NewPRViewModel) SetSize(width, height int) {
 	m.width = width
 	m.height = height
-	inputWidth := max(width-newPRInputInset, minPaneSize)
+	inputWidth := max(width-newPRInputInset, kit.MinPaneSize)
 	m.target.SetWidth(inputWidth)
 	m.title.Width = inputWidth
 	m.workItems.Width = inputWidth
-	m.description.SetWidth(max(width-newPRBoxInset*2, minPaneSize))
+	m.description.SetWidth(max(width-newPRBoxInset*2, kit.MinPaneSize))
 	m.description.SetHeight(max(height-newPRFixedRows-branchDropdownRows, newPRMinTextareaRows))
 }
 
@@ -273,7 +274,7 @@ func (m *NewPRViewModel) View() string {
 
 	source := fmt.Sprintf(newPRSourceFormat, m.branch.Repository.FullName, m.branch.Branch)
 	if !m.branch.PushedAt.IsZero() {
-		source += listMutedStyle.Render(fmt.Sprintf(newPRPushedAgoFormat, FormatAge(m.branch.PushedAt)))
+		source += listMutedStyle.Render(fmt.Sprintf(newPRPushedAgoFormat, kit.FormatAge(m.branch.PushedAt)))
 	}
 	b.WriteString(m.label("From", false) + detailValueStyle.Render(source) + "\n")
 	b.WriteString(m.label("Into", m.focus == newPRFieldTarget) + m.target.View() + "\n")
@@ -286,7 +287,7 @@ func (m *NewPRViewModel) View() string {
 	b.WriteString("\n\n")
 	b.WriteString(listMutedStyle.Render(newPRHelp))
 
-	return newPRBoxStyle.Width(max(m.width-newPRBoxInset, minPaneSize)).Render(b.String())
+	return newPRBoxStyle.Width(max(m.width-newPRBoxInset, kit.MinPaneSize)).Render(b.String())
 }
 
 func (m *NewPRViewModel) label(text string, focused bool) string {
@@ -299,7 +300,7 @@ func renderFormLabel(text string, focused bool, width int) string {
 	if focused {
 		style = newPRFocusedLabelStyle
 	}
-	return style.Render(padToWidth(text+":", width))
+	return style.Render(kit.PadToWidth(text+":", width))
 }
 
 func (m *NewPRViewModel) renderDraft() string {

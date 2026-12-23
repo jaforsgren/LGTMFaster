@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 // MergeRunsAction is what a key press in the merge runs list asks the app to do.
@@ -38,14 +39,14 @@ type MergeRunsViewModel struct {
 	pr     domain.PullRequest
 	runs   []domain.PipelineRun
 	loaded bool
-	cursor listCursor
+	cursor kit.ListCursor
 	active bool
 	width  int
 	height int
 }
 
 func NewMergeRunsView() *MergeRunsViewModel {
-	return &MergeRunsViewModel{cursor: newListCursor()}
+	return &MergeRunsViewModel{cursor: kit.NewListCursor()}
 }
 
 func (m *MergeRunsViewModel) SetSize(width, height int) {
@@ -113,11 +114,11 @@ func (m *MergeRunsViewModel) View() string {
 	if !m.active {
 		return ""
 	}
-	innerWidth := max(m.width-mergeRunsInset, minPaneSize)
+	innerWidth := max(m.width-mergeRunsInset, kit.MinPaneSize)
 
 	var b strings.Builder
 	commit := m.pr.MergeCommitID[:min(len(m.pr.MergeCommitID), shortCommitLength)]
-	b.WriteString(listTitleStyle.Render(truncateString(fmt.Sprintf(mergeRunsTitleFormat, m.pr.Number, m.pr.Title, commit), innerWidth)))
+	b.WriteString(listTitleStyle.Render(kit.TruncateEnd(fmt.Sprintf(mergeRunsTitleFormat, m.pr.Number, m.pr.Title, commit), innerWidth)))
 	b.WriteString("\n\n")
 
 	switch {
@@ -126,7 +127,7 @@ func (m *MergeRunsViewModel) View() string {
 	case len(m.runs) == 0:
 		b.WriteString(listMutedStyle.Render(noMergeRunsList))
 	default:
-		b.WriteString(renderListRows(pipelineRunColumns(innerWidth), len(m.runs), m.cursor, func(i int) listRow {
+		b.WriteString(listStyles.RenderRows(pipelineRunColumns(innerWidth), len(m.runs), m.cursor, func(i int) kit.ListRow {
 			return pipelineRunRow(m.runs[i])
 		}))
 	}

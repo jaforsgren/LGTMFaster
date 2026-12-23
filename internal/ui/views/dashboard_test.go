@@ -8,6 +8,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -441,7 +442,7 @@ func TestDashboard_RunsPaneSitsAtTheBottom(t *testing.T) {
 	if top := lines[len(lines)-layout.runs.outer()]; !strings.Contains(top, "╭") {
 		t.Errorf("expected the runs pane to end on the last row, got %q above it", top)
 	}
-	if !strings.Contains(lines[len(lines)-layout.runs.outer()+paneVerticalPadding+1], dashboardRunsTitle) {
+	if !strings.Contains(lines[len(lines)-layout.runs.outer()+kit.PaneVerticalPadding+1], dashboardRunsTitle) {
 		t.Error("expected the runs pane's title right under its top border")
 	}
 }

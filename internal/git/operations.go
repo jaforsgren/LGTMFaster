@@ -5,7 +5,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
@@ -132,40 +131,6 @@ func Pull(repoPath string) error {
 	}
 
 	logger.Log("Pulled latest changes in %s: %s", expandedPath, strings.TrimSpace(string(output)))
-	return nil
-}
-
-func OpenFolder(path string) error {
-	expandedPath, err := ExpandPath(path)
-	if err != nil {
-		return err
-	}
-
-	info, err := os.Stat(expandedPath)
-	if err != nil {
-		return fmt.Errorf("path does not exist: %s", expandedPath)
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("path is not a directory: %s", expandedPath)
-	}
-
-	var cmd *exec.Cmd
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", expandedPath)
-	case "linux":
-		cmd = exec.Command("xdg-open", expandedPath)
-	case "windows":
-		cmd = exec.Command("explorer", expandedPath)
-	default:
-		return fmt.Errorf("unsupported operating system: %s", runtime.GOOS)
-	}
-
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("failed to open folder: %w", err)
-	}
-
-	logger.Log("Opened folder: %s", expandedPath)
 	return nil
 }
 

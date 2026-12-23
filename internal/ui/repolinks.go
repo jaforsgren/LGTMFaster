@@ -8,6 +8,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/git"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/repolink"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -192,11 +193,22 @@ func (m Model) openSelectedRepoFolder() Model {
 	if !ok {
 		return m
 	}
-	if err := openFolder(link.LocalPath); err != nil {
+	return m.revealLinkedFolder(link.LocalPath)
+}
+
+// revealLinkedFolder opens a linked clone's folder in the file manager.
+func (m Model) revealLinkedFolder(path string) Model {
+	expanded, err := git.ExpandPath(path)
+	if err == nil {
+		err = kit.RevealPath(expanded)
+	}
+	if err != nil {
+		logger.LogError("OPEN_FOLDER", path, err)
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to open folder: %v", err), true)
 		return m
 	}
-	m.statusBar.SetMessage(fmt.Sprintf("Opened %s", link.LocalPath), false)
+	logger.Log("Opened folder %s", expanded)
+	m.statusBar.SetMessage(fmt.Sprintf("Opened %s", path), false)
 	return m
 }
 

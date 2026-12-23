@@ -8,15 +8,23 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
+// The layout constants every view's height derives from; see kit.ContentHeight.
 const (
-	minContentHeight = 1
-	filterHelp       = "type to filter | enter: apply | esc: close"
-	commandHelp      = "tab: complete | enter: run | esc: cancel"
-	paneFocusHelp    = "j/k: scroll | ←/esc: back to the list"
-	textSearchHelp   = "type to search | enter: keep, then n/N | esc: clear"
+	topBarHeight     = components.TopBarHeight
+	commandBarHeight = kit.CommandBarHeight
+	statusBarHeight  = kit.StatusBarHeight
+	minContentHeight = kit.MinContentHeight
+)
+
+const (
+	filterHelp     = "type to filter | enter: apply | esc: close"
+	commandHelp    = "tab: complete | enter: run | esc: cancel"
+	paneFocusHelp  = "j/k: scroll | ←/esc: back to the list"
+	textSearchHelp = "type to search | enter: keep, then n/N | esc: clear"
 )
 
 type sizedView interface {
@@ -25,14 +33,15 @@ type sizedView interface {
 
 // contentHeight is the rows between the top bar and the command and status bars.
 func (m Model) contentHeight() int {
-	return max(m.height-m.topBarHeight()-components.CommandBarHeight-components.StatusBarHeight, minContentHeight)
+	return kit.ContentHeight(m.height, m.visibleTopBarHeight())
 }
 
-func (m Model) topBarHeight() int {
+// visibleTopBarHeight is 0 while the top bar is hidden with T.
+func (m Model) visibleTopBarHeight() int {
 	if m.topBarHidden {
 		return 0
 	}
-	return components.TopBarHeight
+	return topBarHeight
 }
 
 // handleToggleTopBarKey shows or hides the top bar and saves the choice for the next start.

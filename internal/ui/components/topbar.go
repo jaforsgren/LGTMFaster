@@ -2,12 +2,11 @@ package components
 
 import (
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
-	"github.com/charmbracelet/x/ansi"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -28,25 +27,16 @@ const (
 
 const (
 	topBarSectionRows = 6 // rows under each section heading
-	topBarTitleRows   = 2 // the title and the blank line under it
-	topBarHeadingRows = 1
-	topBarPaddingRows = 2 // titleStyle's vertical padding
-	topBarPaddingCols = 2 // titleStyle's horizontal padding
-
-	// TopBarHeight is the rendered height; View truncates lines so they never wrap and grow it.
-	TopBarHeight = topBarTitleRows + topBarHeadingRows + topBarSectionRows + topBarPaddingRows
-
+	// TopBarHeight is the rendered height of the top bar.
+	TopBarHeight  = kit.TopBarChromeRows + topBarSectionRows
 	topBarTitle   = "LGTMFaster"
 	topBarNameMax = 25
 	topBarPathMax = 35
 	// topBarContextMax caps the context column, so a long repository, path or branch name never
 	// leaves the shortcuts without room.
 	topBarContextMax      = 70
-	topBarSeparator       = " │ "
-	topBarShortcutsGap    = 3
 	accountActiveMarker   = "● "
 	accountPassiveMarker  = "○ "
-	truncationTail        = "..."
 	lastRefreshTimeFormat = "15:04:05"
 )
 
@@ -57,7 +47,7 @@ const (
 )
 
 var (
-	titleStyle           = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Background(lipgloss.Color("#000000")).Padding(1, 1)
+	titleStyle           = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Background(lipgloss.Color("#000000"))
 	titleOrangeStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true)
 	labelOrangeStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
 	valueWhiteStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
@@ -68,6 +58,19 @@ var (
 	descGrayStyle        = lipgloss.NewStyle().Foreground(lipgloss.Color("246"))
 	topBarHeadingStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("240")).Bold(true)
 	topBarSeparatorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
+
+	topBarLayout = kit.TopBar{
+		Title:       topBarTitle,
+		SectionRows: topBarSectionRows,
+		Styles: kit.TopBarStyles{
+			Bar:                 titleStyle,
+			Title:               titleOrangeStyle,
+			Heading:             topBarHeadingStyle,
+			Separator:           topBarSeparatorStyle,
+			ShortcutKey:         shortcutBlueStyle,
+			ShortcutDescription: descGrayStyle,
+		},
+	}
 )
 
 // Account is a PAT as the top bar lists it.
@@ -96,7 +99,7 @@ type TopBarModel struct {
 	totalPATCount  int
 	accounts       []Account
 	currentView    string
-	shortcuts      []string
+	shortcuts      []kit.Shortcut
 	linkedRepoPath string
 	linkedBranch   string
 	// linkedCheckedOut is set when the inspected pull request's branch is the clone's.
@@ -171,7 +174,7 @@ func (m *TopBarModel) SetView(view string) {
 	m.currentView = view
 }
 
-func (m *TopBarModel) SetShortcuts(shortcuts []string) {
+func (m *TopBarModel) SetShortcuts(shortcuts []kit.Shortcut) {
 	m.shortcuts = shortcuts
 }
 
@@ -236,73 +239,17 @@ func (m *TopBarModel) SetExcludedFiles(state ExcludedFilesState) {
 // View lays the context, the accounts and the shortcuts out as headed sections divided by
 // vertical rules.
 func (m *TopBarModel) View() string {
-	sections := [][]string{
-		topBarSection("CONTEXT", m.buildContextInfo()),
-		topBarSection(m.accountsHeading(), m.buildAccountsSection()),
+	sections := []kit.TopBarSection{
+		{Heading: "CONTEXT", Lines: m.buildContextInfo()},
+		{Heading: m.accountsHeading(), Lines: m.buildAccountsSection()},
 	}
-	used := topBarPaddingCols
-	for _, section := range sections {
-		used += columnWidth(section) + lipgloss.Width(topBarSeparator)
-	}
-	sections = append(sections, topBarSection("SHORTCUTS", m.buildShortcutsDisplay(m.width-used)))
-
-	lines := strings.Split(titleOrangeStyle.Render(topBarTitle)+"\n\n"+joinTopBarSections(sections), "\n")
-	for i := range lines {
-		lines[i] = ansi.Truncate(lines[i], max(m.width-topBarPaddingCols, 0), "")
-	}
-	return titleStyle.Width(m.width).Render(strings.Join(lines, "\n"))
-}
-
-func topBarSection(heading string, lines []string) []string {
-	if len(lines) > topBarSectionRows {
-		lines = lines[:topBarSectionRows]
-	}
-	return append([]string{topBarHeadingStyle.Render(heading)}, lines...)
-}
-
-func columnWidth(lines []string) int {
-	widest := 0
-	for _, line := range lines {
-		widest = max(widest, lipgloss.Width(line))
-	}
-	return widest
-}
-
-// joinTopBarSections pads every section to its widest line and puts a vertical rule between them
-// on every row.
-func joinTopBarSections(sections [][]string) string {
-	// Every row is emitted, even when all sections are short, to keep the height at TopBarHeight.
-	rows := topBarHeadingRows + topBarSectionRows
-
-	separator := topBarSeparatorStyle.Render(topBarSeparator)
-	lines := make([]string, rows)
-	for i := range lines {
-		var cells []string
-		for s, section := range sections {
-			cell := ""
-			if i < len(section) {
-				cell = section[i]
-			}
-			if s < len(sections)-1 {
-				cell += strings.Repeat(" ", columnWidth(section)-lipgloss.Width(cell))
-			}
-			cells = append(cells, cell)
-		}
-		lines[i] = strings.TrimRight(strings.Join(cells, separator), " ")
-	}
-	return strings.Join(lines, "\n")
-}
-
-func truncateName(name string, maxLength int) string {
-	return ansi.Truncate(name, maxLength, truncationTail)
+	return topBarLayout.Render(m.width, sections, m.shortcuts)
 }
 
 // truncatePathStart keeps the end of a path, which is the part that tells repositories apart.
 func truncatePathStart(path string, maxLength int) string {
-	if ansi.StringWidth(path) <= maxLength {
-		return path
-	}
-	return truncationTail + ansi.TruncateLeft(path, ansi.StringWidth(path)-maxLength+len(truncationTail), "")
+	shown, _ := kit.TruncateStart(path, maxLength)
+	return shown
 }
 
 func contextLine(emoji, label, value string) string {
@@ -347,7 +294,7 @@ func (m *TopBarModel) buildContextInfo() []string {
 		)
 	}
 	for i := range lines {
-		lines[i] = ansi.Truncate(lines[i], topBarContextMax, truncationTail)
+		lines[i] = kit.TruncateEnd(lines[i], topBarContextMax)
 	}
 	return lines
 }
@@ -385,7 +332,7 @@ func (m *TopBarModel) buildPRContextInfo() []string {
 		}
 		// A checked out clone is on the PR's own branch, so only another branch is worth naming.
 		if m.linkedBranch != "" && !m.linkedCheckedOut {
-			linkValue += " " + shortcutBlueStyle.Render("["+truncateName(m.linkedBranch, topBarNameMax)+"]")
+			linkValue += " " + shortcutBlueStyle.Render("["+kit.TruncateEnd(m.linkedBranch, topBarNameMax)+"]")
 		}
 		linkValue += dimStyle.Render(linkedSeparator) + valueWhiteStyle.Render(truncatePathStart(m.linkedRepoPath, topBarPathMax))
 		lines = append(lines, "🔗 "+labelOrangeStyle.Render("Local: ")+linkValue)
@@ -519,7 +466,7 @@ func (m *TopBarModel) buildAccountsSection() []string {
 }
 
 func renderAccount(account Account) string {
-	name := truncateName(account.Name, topBarNameMax)
+	name := kit.TruncateEnd(account.Name, topBarNameMax)
 	line := valueWhiteStyle.Render(accountPassiveMarker + name)
 	if account.Selected {
 		line = activeStyle.Render(accountActiveMarker + name)
@@ -531,40 +478,4 @@ func renderAccount(account Account) string {
 		line += dimStyle.Render(" (primary)")
 	}
 	return line
-}
-
-// buildShortcutsDisplay flows the view's shortcuts into as many columns of topBarSectionRows as
-// fit in width, dropping the ones that don't fit.
-func (m *TopBarModel) buildShortcutsDisplay(width int) []string {
-	var formatted []string
-	for _, shortcut := range m.shortcuts {
-		parts := strings.SplitN(shortcut, ">", 2)
-		if len(parts) != 2 {
-			continue
-		}
-		key := strings.TrimPrefix(parts[0], "<")
-		formatted = append(formatted, shortcutBlueStyle.Render("<"+key+">")+" "+descGrayStyle.Render(strings.TrimSpace(parts[1])))
-	}
-
-	rows := make([]string, min(len(formatted), topBarSectionRows))
-	used := 0
-	for start := 0; start < len(formatted); start += topBarSectionRows {
-		column := formatted[start:min(start+topBarSectionRows, len(formatted))]
-		columnW := columnWidth(column)
-		gap := 0
-		if start > 0 {
-			gap = topBarShortcutsGap
-		}
-		if used+gap+columnW > width {
-			break
-		}
-		for i := range column {
-			if start > 0 {
-				rows[i] += strings.Repeat(" ", used+gap-lipgloss.Width(rows[i]))
-			}
-			rows[i] += column[i]
-		}
-		used += gap + columnW
-	}
-	return rows
 }

@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -40,7 +41,7 @@ func (m *CommentDetailViewModel) SetSize(width, height int) {
 	m.width = width
 	m.height = height
 	m.viewport.Width = width
-	m.viewport.Height = max(height-commentDetailHelpRows, minPaneSize)
+	m.viewport.Height = max(height-commentDetailHelpRows, kit.MinPaneSize)
 }
 
 func (m *CommentDetailViewModel) Activate(comments []domain.Comment, diff *domain.Diff) {
@@ -166,7 +167,7 @@ func (m *CommentDetailViewModel) renderComment(b *strings.Builder, comment domai
 		Padding(0, 2)
 
 	if comment.IsSystem {
-		b.WriteString(metaStyle.Render(fmt.Sprintf("%s%s · %s", systemCommentMarker, comment.Body, FormatAge(comment.CreatedAt))))
+		b.WriteString(metaStyle.Render(fmt.Sprintf("%s%s · %s", systemCommentMarker, comment.Body, kit.FormatAge(comment.CreatedAt))))
 		b.WriteString("\n")
 		return
 	}
@@ -187,7 +188,7 @@ func (m *CommentDetailViewModel) renderComment(b *strings.Builder, comment domai
 		}
 		header += metaStyle.Render(lineDescription)
 	}
-	header += metaStyle.Render(" · " + FormatAge(comment.CreatedAt))
+	header += metaStyle.Render(" · " + kit.FormatAge(comment.CreatedAt))
 	content.WriteString(header)
 	content.WriteString("\n\n")
 

@@ -2,9 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"os"
-	"os/exec"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -13,10 +10,9 @@ import (
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/jaforsgren/LGTMFaster/internal/editor"
-	"github.com/jaforsgren/LGTMFaster/internal/git"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -984,10 +980,10 @@ func (cr *CommandRegistry) GenerateHelpText() string {
 }
 
 // GetContextualShortcuts lists the view's actions for the top bar.
-func (cr *CommandRegistry) GetContextualShortcuts(state ViewState, selection shortcutSelection) []string {
-	var shortcuts []string
+func (cr *CommandRegistry) GetContextualShortcuts(state ViewState, selection shortcutSelection) []kit.Shortcut {
+	var shortcuts []kit.Shortcut
 	for _, kb := range cr.visibleBindings(state, selection, false) {
-		shortcuts = append(shortcuts, fmt.Sprintf("<%s> %s", kb.ShortHelp, kb.Description))
+		shortcuts = append(shortcuts, kit.Shortcut{Key: kb.ShortHelp, Description: kb.Description})
 	}
 	return shortcuts
 }
@@ -1522,7 +1518,7 @@ func handleOpenBrowserKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 
-	if err := openExternal(url); err != nil {
+	if err := kit.OpenURL(url); err != nil {
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to open browser: %v", err), true)
 		return m, nil
 	}
@@ -1697,32 +1693,9 @@ func handleEditDescriptionKey(m Model) (Model, tea.Cmd) {
 	return m, nil
 }
 
-// openExternal and openFolder hand a URL, file or folder to the system, and writeClipboard text to
-// the system clipboard. They are variables so the tests can replace them; otherwise every test of
-// an "open" or yank key launches a real application or overwrites the developer's clipboard.
-var (
-	openExternal   = openWithSystem
-	openFolder     = git.OpenFolder
-	writeClipboard = clipboard.WriteAll
-)
-
-// openWithSystem opens a URL or a file with the system's default application.
-func openWithSystem(url string) error {
-	var cmd *exec.Cmd
-
-	switch runtime.GOOS {
-	case "darwin":
-		cmd = exec.Command("open", url)
-	case "linux":
-		cmd = exec.Command("xdg-open", url)
-	case "windows":
-		cmd = exec.Command("rundll32", "url.dll,FileProtocolHandler", url)
-	default:
-		return fmt.Errorf("unsupported platform: %s", runtime.GOOS)
-	}
-
-	return cmd.Start()
-}
+// writeClipboard writes text to the system clipboard. It is a variable so the tests can replace
+// it; otherwise every test of a yank key overwrites the developer's clipboard.
+var writeClipboard = clipboard.WriteAll
 
 func handleLinkCommand(m Model, args []string) (Model, tea.Cmd) {
 	return m.openLinkDialog(strings.Join(args, " ")), nil
@@ -1768,35 +1741,20 @@ func handleLinkKey(m Model) (Model, tea.Cmd) {
 }
 
 // openCommentsMarkdown writes every comment of the inspected pull request, with the code each is
-// about, to a markdown file and opens it in $EDITOR.
+// about, to a markdown file and opens it in $EDITOR; the file is removed when the editor exits.
 func (m Model) openCommentsMarkdown() (Model, tea.Cmd) {
 	pr := m.prInspect.GetPR()
 	number := 0
 	if pr != nil {
 		number = pr.Number
 	}
-
-	file, err := os.CreateTemp("", fmt.Sprintf(commentsMarkdownFilePattern, number))
-	if err == nil {
-		_, err = file.WriteString(m.commentDetailView.Markdown(pr))
-		file.Close()
-	}
-	if err != nil {
-		logger.LogError("OPEN_COMMENTS_MARKDOWN", "temp file", err)
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to open comments as markdown: %v", err), true)
-		return m, nil
-	}
-
-	logger.Log("FILE_WRITE %s", file.Name())
-	path := file.Name()
-	return m, tea.ExecProcess(editor.Command(path), func(err error) tea.Msg {
-		return CommentsMarkdownClosedMsg{path: path, err: err}
+	pattern := fmt.Sprintf(commentsMarkdownFilePattern, number)
+	return m, kit.EditTempFile(pattern, m.commentDetailView.Markdown(pr), func(result kit.EditResult) tea.Msg {
+		return CommentsMarkdownClosedMsg{err: result.Err}
 	})
 }
 
-// handleCommentsMarkdownClosed drops the markdown file, which only existed to be read in the editor.
 func (m Model) handleCommentsMarkdownClosed(msg CommentsMarkdownClosedMsg) (Model, tea.Cmd) {
-	os.Remove(msg.path)
 	if msg.err != nil {
 		logger.LogError("OPEN_COMMENTS_MARKDOWN", "editor process", msg.err)
 		m.statusBar.SetMessage(fmt.Sprintf("Editor error: %v", msg.err), true)

@@ -127,14 +127,12 @@ func TestPRListFilter_MatchesRepositoryAndLinkedWorkItems(t *testing.T) {
 	m.SetPRs(prs)
 	m.SetWorkItemIDs(map[string][]int{prs[1].Key(): {4711}}, nil)
 
-	m.filter.text = "proj/api"
-	m.rebuild()
+	setFilter(t, m, "proj/api")
 	if got := visibleNumbers(m); !slices.Equal(got, []int{3}) {
 		t.Errorf("expected the repository to match, got %v", got)
 	}
 
-	m.filter.text = "4711"
-	m.rebuild()
+	setFilter(t, m, "4711")
 	if got := visibleNumbers(m); !slices.Equal(got, []int{2}) {
 		t.Errorf("expected the linked work item to match, got %v", got)
 	}
@@ -189,4 +187,13 @@ func TestPRInfo_ShowsLinkedWorkItemsOnceLookedUp(t *testing.T) {
 
 func containsText(text string) func(string) bool {
 	return func(line string) bool { return strings.Contains(line, text) }
+}
+
+// setFilter types text into the PR list's filter in place of what it held.
+func setFilter(t *testing.T, m *PRListViewModel, text string) {
+	t.Helper()
+	m.filter.Clear()
+	m.filter.Activate()
+	typeIntoFilter(t, m.UpdateFilter, text)
+	m.filter.Deactivate()
 }

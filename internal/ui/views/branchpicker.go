@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const (
@@ -151,9 +152,9 @@ func (p *branchPicker) Dropdown(indentWidth int) string {
 		}
 		start := max(0, p.highlighted-branchDropdownRows+1)
 		for i := 0; i < branchDropdownRows && start+i < len(matches); i++ {
-			marker, style := unselectedRowMarker, listRowStyle
+			marker, style := kit.UnselectedRowMarker, listRowStyle
 			if start+i == p.highlighted {
-				marker, style = selectedRowMarker, listSelectedRowStyle
+				marker, style = kit.SelectedRowMarker, listSelectedRowStyle
 			}
 			rows[i] = style.Render(marker + matches[start+i])
 		}
