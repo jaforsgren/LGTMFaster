@@ -110,7 +110,7 @@ func (r *LocalRepository) load() error {
 
 // readConfig reads and parses the config file into a new Config, with its stamp.
 func (r *LocalRepository) readConfig() (*Config, fileStamp, error) {
-	logger.LogFileOpen(r.configPath)
+	logger.Log("FILE_OPEN %s", r.configPath)
 	stamp, err := r.statConfig()
 	if err != nil {
 		logger.LogError("LOAD", r.configPath, err)
@@ -187,7 +187,7 @@ func (r *LocalRepository) save() error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	logger.LogFileWrite(r.configPath)
+	logger.Log("FILE_WRITE %s", r.configPath)
 	if err := os.WriteFile(r.configPath, data, 0600); err != nil {
 		logger.LogError("SAVE", r.configPath, err)
 		return err

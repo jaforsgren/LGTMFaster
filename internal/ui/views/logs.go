@@ -133,12 +133,8 @@ func (m *LogsViewModel) View() string {
 			timestamp := entry.Timestamp.Format("15:04:05.000")
 
 			logColor := "#E5E7EB"
-			if strings.Contains(entry.Message, "[ERROR]") {
+			if entry.Level == logger.LevelError {
 				logColor = "#EF4444"
-			} else if strings.Contains(entry.Message, "[FILE_WRITE]") {
-				logColor = "#F59E0B"
-			} else if strings.Contains(entry.Message, "[FILE_OPEN]") {
-				logColor = "#10B981"
 			}
 
 			lineStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(logColor))

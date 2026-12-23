@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+
 	"github.com/jaforsgren/LGTMFaster/internal/headless"
 	"github.com/jaforsgren/LGTMFaster/internal/listing"
 	"github.com/jaforsgren/LGTMFaster/internal/usage"
@@ -10,22 +12,27 @@ import (
 const programName = "lgtmfaster"
 
 var (
-	optionDebug = usage.Option{Name: "debug", Value: "file", Help: "write debug logs to file (session logs are always in :logs)"}
+	optionLog     = usage.Option{Name: "log", Value: "file", Help: "also write the session log to file (it is always in :logs)"}
+	optionVersion = usage.Option{Name: "version", Help: "print the version and exit"}
 	// The flag package handles -h and --help itself; the option is only listed.
 	optionHelp = usage.Option{Name: "h", Long: "help", Help: "show this help"}
 )
+
+func versionLine() string {
+	return fmt.Sprintf("%s %s (commit %s, built %s)", programName, version.Version, version.GitCommit, version.BuildDate)
+}
 
 func helpPage() usage.Page {
 	return usage.Page{
 		Summary: programName + " " + version.Version + " - review pull requests and pipelines from GitHub and Azure DevOps",
 		Usages: []string{
-			programName + " [-debug <file>]",
+			programName + " [-log <file>]",
 			programName + " -prs | -pl",
 			programName + " -pr [pull request options]",
 			programName + " " + linkCommand + " [folder]",
 		},
 		Sections: []usage.Section{
-			{Title: "Options:", Options: []usage.Option{optionDebug, optionHelp}},
+			{Title: "Options:", Options: []usage.Option{optionLog, optionVersion, optionHelp}},
 			{Title: "Listing options (print and exit):", Options: listing.Options()},
 			{Title: "Pull request options (from the branch checked out here, pushed to origin):", Options: headless.Options()},
 		},

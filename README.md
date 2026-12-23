@@ -37,7 +37,7 @@ Or build directly with Go:
 go build -o lgtmfaster ./cmd/lgtmfaster
 ```
 
-Run with `lgtmfaster`, or use `lgtmfaster --debug /tmp/lgtm.log` to write logs to a file. `lgtmfaster -h` lists every option with examples.
+Run with `lgtmfaster`, or use `lgtmfaster --log /tmp/lgtm.log` to write logs to a file. `lgtmfaster -h` lists every option with examples.
 
 ## Getting started
 

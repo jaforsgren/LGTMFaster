@@ -36,9 +36,13 @@ var (
 )
 
 func main() {
-	debugLog, prFlags, listFlags := registerFlags(flag.CommandLine)
+	appFlags, prFlags, listFlags := registerFlags(flag.CommandLine)
 	flag.Usage = func() { usage.Write(flag.CommandLine.Output(), helpPage()) }
 	flag.Parse()
+	if *appFlags.version {
+		fmt.Println(versionLine())
+		return
+	}
 	if err := validateFlags(prFlags, listFlags); err != nil {
 		exitWithError("Error: %v\n", err)
 	}
@@ -46,21 +50,10 @@ func main() {
 		exitWithError("Error: %v\n", err)
 	}
 
-	if *debugLog != "" {
-		if err := logger.Init(*debugLog); err != nil {
-			exitWithError("Error initializing logger: %v\n", err)
-		}
-		defer logger.Close()
-		logger.Log("Application starting with debug logging enabled")
-	} else {
-		logger.EnsureInit()
-		logger.Log("Application starting (in-memory logging only)")
+	if err := logger.Init(*appFlags.logPath); err != nil {
+		exitWithError("Error initializing logger: %v\n", err)
 	}
-
-	// Enable global HTTP request/response logging
-	// This wraps http.DefaultTransport to log all HTTP traffic
-	// http.DefaultTransport = common.NewLoggingTransport(http.DefaultTransport)
-	// logger.Log("HTTP request logging enabled globally")
+	logger.Log("Application starting %s", versionLine())
 
 	repo, err := storage.NewLocalRepository()
 	if err != nil {
@@ -89,9 +82,18 @@ func main() {
 	runTUI(model)
 }
 
-func registerFlags(fs *flag.FlagSet) (*string, *headless.Flags, *listing.Flags) {
-	debugLog := fs.String(optionDebug.Name, "", optionDebug.Help)
-	return debugLog, headless.Register(fs), listing.Register(fs)
+// appFlags are the options that are neither listing nor pull request options.
+type appFlags struct {
+	logPath *string
+	version *bool
+}
+
+func registerFlags(fs *flag.FlagSet) (appFlags, *headless.Flags, *listing.Flags) {
+	flags := appFlags{
+		logPath: fs.String(optionLog.Name, "", optionLog.Help),
+		version: fs.Bool(optionVersion.Name, false, optionVersion.Help),
+	}
+	return flags, headless.Register(fs), listing.Register(fs)
 }
 
 func validateFlags(prFlags *headless.Flags, listFlags *listing.Flags) error {

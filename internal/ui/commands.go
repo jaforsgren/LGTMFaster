@@ -1787,7 +1787,7 @@ func (m Model) openCommentsMarkdown() (Model, tea.Cmd) {
 		return m, nil
 	}
 
-	logger.LogFileWrite(file.Name())
+	logger.Log("FILE_WRITE %s", file.Name())
 	path := file.Name()
 	return m, tea.ExecProcess(editor.Command(path), func(err error) tea.Msg {
 		return CommentsMarkdownClosedMsg{path: path, err: err}
