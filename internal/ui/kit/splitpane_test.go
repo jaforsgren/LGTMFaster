@@ -1,4 +1,4 @@
-package views
+package kit
 
 import (
 	"fmt"
@@ -21,38 +21,38 @@ func testDetailLines(count int) []string {
 	return lines
 }
 
-func TestSplitView_RendersAtTheMainWindowSize(t *testing.T) {
-	split := splitView{}
-	panes := []detailPane{
-		{title: "Info", lines: testDetailLines(4), fitContent: true},
-		{title: "Description", lines: testDetailLines(200)},
+func TestSplitView_RendersAtTheSizeOfOnePane(t *testing.T) {
+	split := SplitView{}
+	panes := []DetailPane{
+		{Title: "Info", Lines: testDetailLines(4), FitContent: true},
+		{Title: "Description", Lines: testDetailLines(200)},
 	}
-	closed := split.Render("list", panes, splitTestWidth, splitTestHeight)
+	closed := split.Render(SplitStyles{}, "list", panes, splitTestWidth, splitTestHeight)
 
 	split.Toggle()
-	open := split.Render("list", panes, splitTestWidth, splitTestHeight)
+	open := split.Render(SplitStyles{}, "list", panes, splitTestWidth, splitTestHeight)
 
 	if lipgloss.Height(open) != lipgloss.Height(closed) || lipgloss.Width(open) != lipgloss.Width(closed) {
-		t.Errorf("expected the split to match the main window, got %dx%d vs %dx%d",
+		t.Errorf("expected the split to match the single pane, got %dx%d vs %dx%d",
 			lipgloss.Width(open), lipgloss.Height(open), lipgloss.Width(closed), lipgloss.Height(closed))
 	}
 }
 
 func TestDetailHeights_FitContentPaneTakesOnlyWhatItNeeds(t *testing.T) {
 	outerHeight := 40
-	panes := []detailPane{
-		{lines: testDetailLines(3), fitContent: true},
-		{lines: testDetailLines(100)},
+	panes := []DetailPane{
+		{Lines: testDetailLines(3), FitContent: true},
+		{Lines: testDetailLines(100)},
 	}
 
 	heights := detailHeights(outerHeight, panes)
 
-	if heights[0] != len(panes[0].lines)+detailPaneTitleRows {
+	if heights[0] != len(panes[0].Lines)+detailPaneTitleRows {
 		t.Errorf("expected the fitted pane to hold exactly its lines and title, got %d", heights[0])
 	}
 	total := 0
 	for _, height := range heights {
-		total += outerSize(height, paneVerticalPadding)
+		total += OuterSize(height, PaneVerticalPadding)
 	}
 	if total != outerHeight {
 		t.Errorf("expected the panes to fill %d rows, got %d", outerHeight, total)
@@ -61,21 +61,21 @@ func TestDetailHeights_FitContentPaneTakesOnlyWhatItNeeds(t *testing.T) {
 
 func TestDetailHeights_FitContentPaneIsCappedAtAnEvenShare(t *testing.T) {
 	outerHeight := 30
-	panes := []detailPane{
-		{lines: testDetailLines(100), fitContent: true},
-		{lines: testDetailLines(100)},
+	panes := []DetailPane{
+		{Lines: testDetailLines(100), FitContent: true},
+		{Lines: testDetailLines(100)},
 	}
 
 	heights := detailHeights(outerHeight, panes)
 
-	if heights[0] != innerSize(outerHeight/len(panes), paneVerticalPadding) {
+	if heights[0] != InnerSize(outerHeight/len(panes), PaneVerticalPadding) {
 		t.Errorf("expected the fitted pane to be capped at an even share, got %d", heights[0])
 	}
 }
 
 func TestSplitView_FocusAndScroll(t *testing.T) {
-	split := splitView{}
-	panes := []detailPane{{title: "Description", lines: testDetailLines(200)}}
+	split := SplitView{}
+	panes := []DetailPane{{Title: "Description", Lines: testDetailLines(200)}}
 
 	split.FocusNext(len(panes))
 	if split.IsDetailFocused() {
@@ -94,7 +94,7 @@ func TestSplitView_FocusAndScroll(t *testing.T) {
 		t.Errorf("expected scrolling to stop at the top, got %d", split.scroll[0])
 	}
 	split.ScrollFocused(panes, 1000, splitTestWidth, splitTestHeight)
-	view := split.Render("list", panes, splitTestWidth, splitTestHeight)
+	view := split.Render(SplitStyles{}, "list", panes, splitTestWidth, splitTestHeight)
 	if !strings.Contains(view, "line 199") {
 		t.Error("expected scrolling to the end to show the last line")
 	}
@@ -106,8 +106,19 @@ func TestSplitView_FocusAndScroll(t *testing.T) {
 	}
 }
 
+func TestSplitView_ListWidth(t *testing.T) {
+	split := SplitView{}
+	if got := split.ListWidth(splitTestWidth); got != splitTestWidth {
+		t.Errorf("closed list width = %d", got)
+	}
+	split.Toggle()
+	if listWidth, _ := SplitWidths(splitTestWidth); split.ListWidth(splitTestWidth) != listWidth {
+		t.Errorf("open list width = %d, want %d", split.ListWidth(splitTestWidth), listWidth)
+	}
+}
+
 func TestRenderDetailPaneContent_SummarisesHiddenLines(t *testing.T) {
-	content := renderDetailPaneContent(detailPane{title: "T", lines: testDetailLines(10)}, 0, splitTestWidth, 6)
+	content := renderDetailPaneContent(SplitStyles{}, DetailPane{Title: "T", Lines: testDetailLines(10)}, 0, splitTestWidth, 6)
 
 	if !strings.Contains(content, "… 7 more") {
 		t.Errorf("expected a count of the hidden lines, got %q", content)
