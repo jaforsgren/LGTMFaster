@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/webapi"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/workitemtracking"
 )

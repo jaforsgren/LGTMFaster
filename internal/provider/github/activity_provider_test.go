@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/go-github/v57/github"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestTimelineActivity_ConvertsPushesCommentsAndReviews(t *testing.T) {

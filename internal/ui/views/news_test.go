@@ -6,7 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // newsView shares newsDashboard's feed with a failed nightly run on top of its pull request news.

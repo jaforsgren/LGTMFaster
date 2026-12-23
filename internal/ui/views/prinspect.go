@@ -7,9 +7,9 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/markdown"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/markdown"
 )
 
 type PRInspectMode int

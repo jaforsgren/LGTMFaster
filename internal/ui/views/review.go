@@ -6,7 +6,7 @@ import (
 	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 type ReviewMode int

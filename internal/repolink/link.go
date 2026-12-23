@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/git"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
 )
 
 const linkLogOperation = "REPO_LINK"

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 func TestFileFilterKey_PicksExtensionsForTheDiff(t *testing.T) {

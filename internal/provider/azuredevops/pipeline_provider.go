@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/common"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/pipelinesapproval"

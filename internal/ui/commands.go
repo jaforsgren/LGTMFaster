@@ -12,12 +12,12 @@ import (
 
 	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/editor"
-	"github.com/johanforsgren/lgtmfaster/internal/git"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/editor"
+	"github.com/jaforsgren/LGTMFaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 type CommandHandler func(Model, []string) (Model, tea.Cmd)

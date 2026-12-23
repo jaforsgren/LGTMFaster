@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // listingProvider lists the pull requests it holds, or fails with err.

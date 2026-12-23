@@ -4,8 +4,8 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/git"
 )
 
 // detachedHead is what git names the branch when none is checked out.

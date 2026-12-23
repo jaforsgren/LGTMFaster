@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 var errListFailed = errors.New("list failed")

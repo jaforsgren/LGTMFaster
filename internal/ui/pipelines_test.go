@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 const testPATID = "ado-pat"

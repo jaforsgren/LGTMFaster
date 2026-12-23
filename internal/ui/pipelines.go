@@ -6,10 +6,10 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 var errNoPipelineProviders = errors.New("no selected PAT supports pipelines (Azure DevOps only)")

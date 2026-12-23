@@ -2,7 +2,7 @@ package views
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // diffPosition is a line of the diff: a file and the index of the line among its diff lines.

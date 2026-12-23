@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // twoProcesses opens the same config twice, as the running TUI and lgtmfaster link do.

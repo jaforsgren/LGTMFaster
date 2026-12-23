@@ -2,7 +2,7 @@ package views
 
 import (
 	"github.com/charmbracelet/lipgloss"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // PRMetadata is what the user keeps locally about pull requests, keyed by PullRequest.Key.

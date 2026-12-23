@@ -2,7 +2,7 @@ package ui
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 // handleDiffLeaderKey is space in PR inspect: a second space in the diff opens the file finder.

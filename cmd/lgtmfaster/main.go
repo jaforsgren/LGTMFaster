@@ -9,16 +9,16 @@ import (
 	"os/signal"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/editor"
-	"github.com/johanforsgren/lgtmfaster/internal/headless"
-	"github.com/johanforsgren/lgtmfaster/internal/listing"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/factory"
-	"github.com/johanforsgren/lgtmfaster/internal/repolink"
-	"github.com/johanforsgren/lgtmfaster/internal/storage"
-	"github.com/johanforsgren/lgtmfaster/internal/ui"
-	"github.com/johanforsgren/lgtmfaster/internal/usage"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/editor"
+	"github.com/jaforsgren/LGTMFaster/internal/headless"
+	"github.com/jaforsgren/LGTMFaster/internal/listing"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/factory"
+	"github.com/jaforsgren/LGTMFaster/internal/repolink"
+	"github.com/jaforsgren/LGTMFaster/internal/storage"
+	"github.com/jaforsgren/LGTMFaster/internal/ui"
+	"github.com/jaforsgren/LGTMFaster/internal/usage"
 )
 
 // currentRepository is where -pr looks for the branch to open a pull request from, and what link

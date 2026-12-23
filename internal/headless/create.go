@@ -7,7 +7,7 @@ import (
 	"io"
 	"slices"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 var errSameBranch = errors.New("the current branch is the target branch; check out the branch to open a pull request from, or pass -t")

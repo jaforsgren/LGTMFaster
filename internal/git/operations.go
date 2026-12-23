@@ -8,7 +8,7 @@ import (
 	"runtime"
 	"strings"
 
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
 )
 
 type RepoStatus struct {

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestAutoRefreshKey_AvailableInPRList(t *testing.T) {

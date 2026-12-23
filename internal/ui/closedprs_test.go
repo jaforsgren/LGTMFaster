@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func closedPRsTestModel(t *testing.T) (Model, *mockProvider) {

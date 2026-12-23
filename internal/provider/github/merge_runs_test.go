@@ -5,7 +5,7 @@ import (
 	"time"
 
 	"github.com/google/go-github/v57/github"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestConvertWorkflowRun_CompletedRun(t *testing.T) {

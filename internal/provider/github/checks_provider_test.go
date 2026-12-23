@@ -4,7 +4,7 @@ import (
 	"testing"
 
 	"github.com/google/go-github/v57/github"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestChecks_CombineStatusesAndCheckRuns(t *testing.T) {

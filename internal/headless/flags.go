@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/johanforsgren/lgtmfaster/internal/usage"
+	"github.com/jaforsgren/LGTMFaster/internal/usage"
 )
 
 const (

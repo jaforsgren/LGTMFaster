@@ -3,7 +3,7 @@ package azuredevops
 import (
 	"context"
 	"errors"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"io"
 	"strings"
 	"testing"

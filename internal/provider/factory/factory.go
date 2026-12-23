@@ -4,9 +4,9 @@ package factory
 import (
 	"fmt"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/azuredevops"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/github"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/azuredevops"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/github"
 )
 
 func New(pat domain.PAT) (domain.Provider, error) {

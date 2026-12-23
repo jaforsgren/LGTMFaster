@@ -3,7 +3,7 @@ package ui
 import (
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestYankPrefix_WaitsForTheKeyNamingWhatToCopy(t *testing.T) {

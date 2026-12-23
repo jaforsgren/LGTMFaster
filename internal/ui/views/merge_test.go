@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestRenderMergeConflictNotice_OnlyWarnsOnRealConflicts(t *testing.T) {

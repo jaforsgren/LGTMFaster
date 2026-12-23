@@ -1,10 +1,10 @@
 package main
 
 import (
-	"github.com/johanforsgren/lgtmfaster/internal/headless"
-	"github.com/johanforsgren/lgtmfaster/internal/listing"
-	"github.com/johanforsgren/lgtmfaster/internal/usage"
-	"github.com/johanforsgren/lgtmfaster/internal/version"
+	"github.com/jaforsgren/LGTMFaster/internal/headless"
+	"github.com/jaforsgren/LGTMFaster/internal/listing"
+	"github.com/jaforsgren/LGTMFaster/internal/usage"
+	"github.com/jaforsgren/LGTMFaster/internal/version"
 )
 
 const programName = "lgtmfaster"

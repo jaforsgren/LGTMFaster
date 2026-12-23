@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/usage"
+	"github.com/jaforsgren/LGTMFaster/internal/usage"
 )
 
 func TestHelpPage_ListsEveryRegisteredFlag(t *testing.T) {

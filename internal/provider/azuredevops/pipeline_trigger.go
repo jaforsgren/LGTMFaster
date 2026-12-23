@@ -6,8 +6,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
 	"gopkg.in/yaml.v3"
 )

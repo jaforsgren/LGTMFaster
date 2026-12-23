@@ -4,9 +4,9 @@ BINARY_NAME=lgtmfaster
 VERSION?=dev
 GIT_COMMIT=$(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE=$(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
-LDFLAGS=-ldflags "-X github.com/johanforsgren/lgtmfaster/internal/version.Version=$(VERSION) \
-	-X github.com/johanforsgren/lgtmfaster/internal/version.GitCommit=$(GIT_COMMIT) \
-	-X github.com/johanforsgren/lgtmfaster/internal/version.BuildDate=$(BUILD_DATE)"
+LDFLAGS=-ldflags "-X github.com/jaforsgren/LGTMFaster/internal/version.Version=$(VERSION) \
+	-X github.com/jaforsgren/LGTMFaster/internal/version.GitCommit=$(GIT_COMMIT) \
+	-X github.com/jaforsgren/LGTMFaster/internal/version.BuildDate=$(BUILD_DATE)"
 
 build: ## Build the binary
 	go build $(LDFLAGS) -o $(BINARY_NAME) ./cmd/lgtmfaster

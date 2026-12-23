@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/johanforsgren/lgtmfaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/git"
 )
 
 type RepoLinkViewModel struct {

@@ -4,8 +4,8 @@ import (
 	"context"
 
 	"github.com/google/go-github/v57/github"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/provider/common"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
 )
 
 func (p *Provider) ListCommits(ctx context.Context, identifier domain.PRIdentifier) ([]domain.Commit, error) {

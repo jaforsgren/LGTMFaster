@@ -1,4 +1,4 @@
-module github.com/johanforsgren/lgtmfaster
+module github.com/jaforsgren/LGTMFaster
 
 go 1.25.1
 

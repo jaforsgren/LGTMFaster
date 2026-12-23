@@ -3,7 +3,7 @@ package ui
 import (
 	"strings"
 
-	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 const commandPrefix = ":"

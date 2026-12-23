@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 var errNoSelectedPATs = errors.New("no PATs selected; select one with :pats first")

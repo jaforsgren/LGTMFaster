@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 var prSortModeLabels = map[domain.PRSortMode]string{

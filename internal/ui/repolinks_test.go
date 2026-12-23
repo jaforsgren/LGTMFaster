@@ -6,9 +6,9 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/git"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 )
 
 const (

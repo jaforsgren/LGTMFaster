@@ -4,7 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 func TestParseGitHubIdentifier(t *testing.T) {

@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/johanforsgren/lgtmfaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/logger"
 )
 
 // Azure DevOps names change types by word or by flag value, depending on the endpoint.

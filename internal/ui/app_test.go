@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
-	"github.com/johanforsgren/lgtmfaster/internal/ui/views"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 type mockRepository struct {

@@ -4,7 +4,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // NewsItem is one entry of the news: a pull request others acted on, or one of the user's pipeline

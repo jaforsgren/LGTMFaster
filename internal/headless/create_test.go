@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/johanforsgren/lgtmfaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
 // creatingProvider records the pull request created and the work items linked.
