@@ -19,6 +19,7 @@ const (
 	ViewNamePRCommits     = "PR Commits"
 	ViewNamePRCommit      = "PR Commit"
 	ViewNameDashboard     = "Dashboard"
+	ViewNameNews          = "News"
 	ViewNamePipelines     = "Pipelines"
 	ViewNamePipelineRuns  = "Pipeline Runs"
 	ViewNamePipelineRun   = "Pipeline Run"

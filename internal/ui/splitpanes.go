@@ -27,6 +27,8 @@ func (m Model) activeSplitList() (splitList, bool) {
 		return m.pipelineRunsView, true
 	case ViewPipelineLog:
 		return m.pipelineLogView, true
+	case ViewNews:
+		return m.newsView, true
 	case ViewPRInspect:
 		if m.prInspect.GetMode() == views.PRInspectModeDescription {
 			return m.prInspect, true
@@ -52,6 +54,8 @@ func handleTogglePreviewKey(m Model) (Model, tea.Cmd) {
 		return m, m.loadPRListDetails()
 	case ViewPRInspect:
 		return m, m.loadInspectWorkItems()
+	case ViewNews:
+		return m, nil
 	}
 	return m, m.loadPipelinePreview()
 }

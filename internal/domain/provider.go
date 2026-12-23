@@ -85,6 +85,10 @@ type PipelineProvider interface {
 	// across every project.
 	ListActivePipelineRuns(ctx context.Context) ([]PipelineRun, error)
 
+	// ListRecentPipelineRuns returns the runs requested for the authenticated user that were queued
+	// after since, finished or not, across every project.
+	ListRecentPipelineRuns(ctx context.Context, since time.Time) ([]PipelineRun, error)
+
 	GetPipelineRunStages(ctx context.Context, identifier PipelineRunIdentifier) ([]PipelineStage, error)
 
 	SubmitStageApproval(ctx context.Context, approval StageApproval) error

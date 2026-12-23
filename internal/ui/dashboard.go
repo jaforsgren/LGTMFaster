@@ -37,7 +37,7 @@ func (m Model) openDashboard() (Model, tea.Cmd) {
 	m.topBar.SetView(components.ViewNameDashboard)
 	m.updateShortcuts()
 	m.dashboardView.SetPRs(m.prListView.AllPRs())
-	runs := m.watchDashboardRuns()
+	runs := tea.Batch(m.watchDashboardRuns(), m.loadRecentRuns())
 	if len(m.prListView.AllPRs()) == 0 && !m.loadingState.IsLoading {
 		return m, tea.Batch(m.loadPRsWithCache(), runs)
 	}
@@ -105,10 +105,14 @@ func (m Model) handleDashboardChecksLoaded(msg DashboardChecksLoadedMsg) (Model,
 	return m, nil
 }
 
-// loadDashboardActivity fetches the activity of the pull requests the News pane follows.
+// loadDashboardActivity fetches the activity of the followed pull requests the news has none for.
 func (m Model) loadDashboardActivity() tea.Cmd {
+	return m.loadActivityOf(m.dashboardView.PendingActivity())
+}
+
+func (m Model) loadActivityOf(prs []domain.PullRequest) tea.Cmd {
 	var cmds []tea.Cmd
-	for _, pr := range m.dashboardView.PendingActivity() {
+	for _, pr := range prs {
 		provider := m.getProviderForPR(pr)
 		ctx, target := m.ctx, pr
 		cmds = append(cmds, func() tea.Msg {
@@ -139,24 +143,27 @@ func (m Model) markPRViewed(pr domain.PullRequest) {
 	}
 }
 
-// showPRResults puts freshly loaded pull requests on screen: into the dashboard while it is open,
-// else into the PR list.
+// showPRResults puts freshly loaded pull requests on screen: into the dashboard or the news while
+// either is open, else into the PR list.
 func (m Model) showPRResults() (Model, tea.Cmd) {
 	cmd := m.refreshDashboardPRs()
-	if m.state == ViewDashboard {
+	if m.state == ViewDashboard || m.state == ViewNews {
 		return m, cmd
 	}
 	return m.showPRList(), nil
 }
 
-// refreshDashboardPRs hands the dashboard the loaded pull requests and, while it is open, fetches
-// what it needs for them.
+// refreshDashboardPRs hands the dashboard the loaded pull requests and fetches what it needs for
+// them while it is open, or their activity while the news is.
 func (m Model) refreshDashboardPRs() tea.Cmd {
 	m.dashboardView.SetPRs(m.prListView.AllPRs())
-	if m.state != ViewDashboard {
-		return nil
+	switch m.state {
+	case ViewDashboard:
+		return m.loadDashboardDetails()
+	case ViewNews:
+		return m.loadDashboardActivity()
 	}
-	return m.loadDashboardDetails()
+	return nil
 }
 
 func (m Model) showPRList() Model {
@@ -190,7 +197,7 @@ func (m Model) refreshDashboard() (Model, tea.Cmd) {
 	m.dashboardView.ResetDetails()
 	m.loadingState = LoadingState{}
 	m.prCache = nil
-	return m, tea.Batch(m.loadPRsStreaming(), m.loadDashboardRuns())
+	return m, tea.Batch(m.loadPRsStreaming(), m.loadDashboardRuns(), m.loadRecentRuns())
 }
 
 func handleDashboardKey(m Model) (Model, tea.Cmd) {

@@ -16,6 +16,8 @@ const (
 	dashboardFailingFormat   = "%s  (failing: %s)"
 	dashboardNewsFormat      = "%s  (%s)"
 	dashboardNewsMoreFormat  = "%s, +%d more"
+	dashboardRunNewsFormat   = "%s on %s"
+	dashboardRunsNewsLoading = " · reading runs..."
 	checksLoadingIcon        = "…"
 	// The pull request grid takes dashboardGridParts of dashboardHeightParts of the height; the
 	// active runs pane spans the rest below it.
@@ -48,10 +50,10 @@ const (
 type dashboardPRState struct {
 	checks       domain.Checks
 	checksLoaded bool
-	// news is what others did since the user last looked, newest first.
-	news []domain.Activity
 }
 
+// dashboardSection lists the pull requests it includes, except the News section, which lists the
+// news feed's items instead.
 type dashboardSection struct {
 	title    string
 	column   int
@@ -61,18 +63,12 @@ type dashboardSection struct {
 	orderedAt func(pr domain.PullRequest, state dashboardPRState) time.Time
 }
 
-// followsPR reports whether the user authored or reviews the open pull request, whose activity the
-// News pane follows.
-func followsPR(pr domain.PullRequest) bool {
-	return pr.Status == domain.PRStatusOpen && (pr.Category == domain.PRCategoryAuthored || pr.Category == domain.PRCategoryAssigned)
+func (s dashboardSection) isNews() bool {
+	return s.needs == dashboardDetailActivity
 }
 
 func byUpdate(pr domain.PullRequest, _ dashboardPRState) time.Time {
 	return pr.UpdatedAt
-}
-
-func byLatestNews(_ domain.PullRequest, state dashboardPRState) time.Time {
-	return state.news[0].At
 }
 
 // dashboardSections are listed column by column, which is also the tab order: the left column holds
@@ -84,9 +80,7 @@ var dashboardSections = []dashboardSection{
 	{"Created by you", 0, dashboardDetailNone, func(pr domain.PullRequest, _ dashboardPRState) bool {
 		return pr.IsOwnOpen()
 	}, byUpdate},
-	{"News", 1, dashboardDetailActivity, func(pr domain.PullRequest, state dashboardPRState) bool {
-		return followsPR(pr) && len(state.news) > 0
-	}, byLatestNews},
+	{"News", 1, dashboardDetailActivity, nil, nil},
 	{"Failing checks", 1, dashboardDetailChecks, func(pr domain.PullRequest, state dashboardPRState) bool {
 		return pr.IsOwnOpen() && state.checksLoaded && state.checks.State == domain.CheckStateFailing
 	}, byUpdate},
@@ -138,27 +132,24 @@ var activityAppearances = map[domain.ActivityKind]prCategoryAppearance{
 }
 
 // DashboardViewModel shows the loaded pull requests in a fixed grid of panes, one per section, each
-// with its own cursor. Checks are only fetched for the user's own pull requests, activity for the
-// ones the user authored or reviews.
+// with its own cursor. Checks are only fetched for the user's own pull requests; the News pane
+// shows the news feed, which it shares with the News view.
 type DashboardViewModel struct {
-	prs             []domain.PullRequest
-	runs            []domain.PipelineRun
-	runsLoaded      bool
-	runsCursor      listCursor
-	checks          map[string]domain.Checks
-	checksPending   map[string]bool
-	activity        map[string][]domain.Activity
-	activityPending map[string]bool
-	// lastViewed maps PullRequest.Key to when the user last opened it; news is what happened since,
-	// at most newsWindow back.
-	lastViewed map[string]time.Time
-	newsWindow time.Duration
-	sections   [][]domain.PullRequest
-	repoLinks  RepositoryLinks
-	metadata   PRMetadata
-	modes      []DashboardMode
-	cursors    []listCursor
-	focus      int
+	prs           []domain.PullRequest
+	runs          []domain.PipelineRun
+	runsLoaded    bool
+	runsCursor    listCursor
+	checks        map[string]domain.Checks
+	checksPending map[string]bool
+	feed          *NewsFeed
+	// news holds the News section's items; sections leaves that section empty.
+	news      []NewsItem
+	sections  [][]domain.PullRequest
+	repoLinks RepositoryLinks
+	metadata  PRMetadata
+	modes     []DashboardMode
+	cursors   []listCursor
+	focus     int
 	// focusChosen stops the focus from following the first filled pane once the user moved it.
 	focusChosen bool
 	width       int
@@ -180,16 +171,18 @@ func NewDashboardView() *DashboardViewModel {
 		cursors[i] = newListCursor()
 	}
 	return &DashboardViewModel{
-		checks:          make(map[string]domain.Checks),
-		checksPending:   make(map[string]bool),
-		activity:        make(map[string][]domain.Activity),
-		activityPending: make(map[string]bool),
-		lastViewed:      make(map[string]time.Time),
-		newsWindow:      domain.Settings{}.NewsWindow(),
-		sections:        make([][]domain.PullRequest, len(dashboardSections)),
-		cursors:         cursors,
-		runsCursor:      newListCursor(),
+		checks:        make(map[string]domain.Checks),
+		checksPending: make(map[string]bool),
+		feed:          NewNewsFeed(),
+		sections:      make([][]domain.PullRequest, len(dashboardSections)),
+		cursors:       cursors,
+		runsCursor:    newListCursor(),
 	}
+}
+
+// NewsFeed is the feed behind the News pane, for the News view to share.
+func (m *DashboardViewModel) NewsFeed() *NewsFeed {
+	return m.feed
 }
 
 func (m *DashboardViewModel) SetSize(width, height int) {
@@ -203,7 +196,7 @@ func (m *DashboardViewModel) SetSize(width, height int) {
 func (m *DashboardViewModel) fitCursors() {
 	layout := m.layout()
 	for section := range m.cursors {
-		m.cursors[section].SetVisibleRows(visibleListRows(layout.sectionHeight(section), len(m.sections[section])))
+		m.cursors[section].SetVisibleRows(visibleListRows(layout.sectionHeight(section), m.sectionLen(section)))
 	}
 	m.runsCursor.SetVisibleRows(visibleListRows(layout.runs.inner, len(m.runs)))
 }
@@ -218,8 +211,17 @@ func visibleListRows(inner, count int) int {
 	return rows
 }
 
+// sectionLen is how many rows the section lists.
+func (m *DashboardViewModel) sectionLen(section int) int {
+	if dashboardSections[section].isNews() {
+		return len(m.news)
+	}
+	return len(m.sections[section])
+}
+
 func (m *DashboardViewModel) SetPRs(prs []domain.PullRequest) {
 	m.prs = prs
+	m.feed.SetPRs(prs)
 	m.rebuild()
 }
 
@@ -241,47 +243,60 @@ func (m *DashboardViewModel) PendingChecks() []domain.PullRequest {
 // PendingActivity returns the followed pull requests whose activity is not fetched yet, and marks
 // them in flight.
 func (m *DashboardViewModel) PendingActivity() []domain.PullRequest {
-	var pending []domain.PullRequest
-	for _, pr := range m.prs {
-		key := pr.Key()
-		if _, loaded := m.activity[key]; loaded || m.activityPending[key] || !followsPR(pr) {
-			continue
-		}
-		m.activityPending[key] = true
-		pending = append(pending, pr)
-	}
-	return pending
+	return m.feed.PendingActivity()
+}
+
+// StaleActivity returns every followed pull request not already being fetched, to refetch their
+// activity for a watch tick.
+func (m *DashboardViewModel) StaleActivity() []domain.PullRequest {
+	return m.feed.StaleActivity()
 }
 
 func (m *DashboardViewModel) SetActivity(prKey string, activity []domain.Activity) {
-	delete(m.activityPending, prKey)
-	m.activity[prKey] = activity
+	m.feed.SetActivity(prKey, activity)
 	m.rebuild()
 }
 
-// ActivityFailed forgets the request; the pull request stays out of the News pane.
 func (m *DashboardViewModel) ActivityFailed(prKey string) {
-	delete(m.activityPending, prKey)
+	m.feed.ActivityFailed(prKey)
 }
 
-// SetLastViewed takes when each pull request was last opened, keeping its own copy since
-// MarkViewed adds to it.
 func (m *DashboardViewModel) SetLastViewed(lastViewed map[string]time.Time) {
-	m.lastViewed = make(map[string]time.Time, len(lastViewed))
-	for key, viewedAt := range lastViewed {
-		m.lastViewed[key] = viewedAt
-	}
+	m.feed.SetPRLastViewed(lastViewed)
 	m.rebuild()
 }
 
 // MarkViewed takes the pull request out of the News pane until something new happens on it.
 func (m *DashboardViewModel) MarkViewed(prKey string, viewedAt time.Time) {
-	m.lastViewed[prKey] = viewedAt
+	m.feed.MarkPRViewed(prKey, viewedAt)
 	m.rebuild()
 }
 
 func (m *DashboardViewModel) SetNewsWindow(window time.Duration) {
-	m.newsWindow = window
+	m.feed.SetWindow(window)
+	m.rebuild()
+}
+
+// NewsSince is the oldest time the news reaches back to, which the recent runs are fetched from.
+func (m *DashboardViewModel) NewsSince() time.Time {
+	return m.feed.Since()
+}
+
+// SetRecentRuns takes the user's runs within the news window, which the News pane picks from.
+func (m *DashboardViewModel) SetRecentRuns(runs []domain.PipelineRun) {
+	m.feed.SetRuns(runs)
+	m.rebuild()
+}
+
+func (m *DashboardViewModel) SetRunLastViewed(lastViewed map[string]time.Time) {
+	m.feed.SetRunLastViewed(lastViewed)
+	m.rebuild()
+}
+
+// MarkRunViewed takes the run out of the News pane until it changes, unless it is its pipeline's
+// latest failed run.
+func (m *DashboardViewModel) MarkRunViewed(runKey string, viewedAt time.Time) {
+	m.feed.MarkRunViewed(runKey, viewedAt)
 	m.rebuild()
 }
 
@@ -325,23 +340,28 @@ func (m *DashboardViewModel) ChecksFailed(prKey string) {
 func (m *DashboardViewModel) ResetDetails() {
 	m.checks = make(map[string]domain.Checks)
 	m.checksPending = make(map[string]bool)
-	m.activity = make(map[string][]domain.Activity)
-	m.activityPending = make(map[string]bool)
+	m.feed.ResetActivity()
 	m.rebuild()
 }
 
 func (m *DashboardViewModel) SectionCounts() []int {
 	counts := make([]int, len(m.sections))
-	for i, section := range m.sections {
-		counts[i] = len(section)
+	for section := range m.sections {
+		counts[section] = m.sectionLen(section)
 	}
 	return counts
 }
 
 // GetSelectedPR is the pull request under the cursor of the focused pane, nil while the runs pane
-// is focused.
+// or a run in the News pane is selected.
 func (m *DashboardViewModel) GetSelectedPR() *domain.PullRequest {
 	if m.focus == dashboardRunsPane {
+		return nil
+	}
+	if dashboardSections[m.focus].isNews() {
+		if item := m.selectedNews(); item != nil {
+			return item.PR
+		}
 		return nil
 	}
 	section := m.sections[m.focus]
@@ -352,12 +372,36 @@ func (m *DashboardViewModel) GetSelectedPR() *domain.PullRequest {
 	return &section[index]
 }
 
-// GetSelectedRun is the run under the cursor while the runs pane is focused.
+// GetSelectedRun is the run under the cursor of the runs pane, or the run selected in the News pane.
 func (m *DashboardViewModel) GetSelectedRun() *domain.PipelineRun {
-	if m.focus != dashboardRunsPane {
+	if m.focus == dashboardRunsPane {
+		return m.selectedRun()
+	}
+	if !dashboardSections[m.focus].isNews() {
 		return nil
 	}
-	return m.selectedRun()
+	if item := m.selectedNews(); item != nil {
+		return item.Run
+	}
+	return nil
+}
+
+func (m *DashboardViewModel) selectedNews() *NewsItem {
+	section := dashboardNewsSection()
+	index := m.cursors[section].Index()
+	if index < 0 || index >= len(m.news) {
+		return nil
+	}
+	return &m.news[index]
+}
+
+func dashboardNewsSection() int {
+	for section, definition := range dashboardSections {
+		if definition.isNews() {
+			return section
+		}
+	}
+	return noCursor
 }
 
 func (m *DashboardViewModel) selectedRun() *domain.PipelineRun {
@@ -377,7 +421,7 @@ func (m *DashboardViewModel) MoveDown() {
 		m.runsCursor.MoveDown(len(m.runs))
 		return
 	}
-	m.cursors[m.focus].MoveDown(len(m.sections[m.focus]))
+	m.cursors[m.focus].MoveDown(m.sectionLen(m.focus))
 }
 
 func (m *DashboardViewModel) focusedCursor() *listCursor {
@@ -430,23 +474,11 @@ func (m *DashboardViewModel) setFocus(section int) {
 
 func (m *DashboardViewModel) prState(pr domain.PullRequest) dashboardPRState {
 	checks, loaded := m.checks[pr.Key()]
-	return dashboardPRState{checks: checks, checksLoaded: loaded, news: m.newsOf(pr)}
+	return dashboardPRState{checks: checks, checksLoaded: loaded}
 }
 
-// newsOf is what others did on the pull request since the user last opened it, but at most the
-// news window back, so a pull request opened long ago does not stay in the News pane for good. Its
-// opening counts before the rest of its activity has loaded.
-func (m *DashboardViewModel) newsOf(pr domain.PullRequest) []domain.Activity {
-	activity := append([]domain.Activity{pr.OpenedActivity()}, m.activity[pr.Key()]...)
-	since := time.Now().Add(-m.newsWindow)
-	if viewedAt := m.lastViewed[pr.Key()]; viewedAt.After(since) {
-		since = viewedAt
-	}
-	return domain.ActivitySince(activity, since)
-}
-
-// rebuild sorts the pull requests into the sections, newest first, keeping each pane's cursor on
-// the same pull request.
+// rebuild sorts the pull requests into the sections, newest first, and takes the news from the
+// feed, keeping each pane's cursor on the same entry.
 func (m *DashboardViewModel) rebuild() {
 	states := make(map[string]dashboardPRState, len(m.prs))
 	for _, pr := range m.prs {
@@ -454,6 +486,10 @@ func (m *DashboardViewModel) rebuild() {
 	}
 
 	for section, definition := range dashboardSections {
+		if definition.isNews() {
+			m.rebuildNews(section)
+			continue
+		}
 		selectedKey := ""
 		if index := m.cursors[section].Index(); index < len(m.sections[section]) {
 			selectedKey = m.sections[section][index].Key()
@@ -479,14 +515,34 @@ func (m *DashboardViewModel) rebuild() {
 	}
 
 	if !m.focusChosen {
-		for section, members := range m.sections {
-			if len(members) > 0 {
+		for section := range m.sections {
+			if m.sectionLen(section) > 0 {
 				m.focus = section
 				break
 			}
 		}
 	}
 	m.fitCursors()
+}
+
+func (m *DashboardViewModel) rebuildNews(section int) {
+	selectedKey := ""
+	if item := m.selectedNews(); item != nil {
+		selectedKey = item.Key()
+	}
+	m.news = m.feed.Items()
+	selectNewsItem(&m.cursors[section], m.news, selectedKey)
+}
+
+// selectNewsItem keeps the cursor on the item with key, or within the items when it is gone.
+func selectNewsItem(cursor *listCursor, items []NewsItem, key string) {
+	cursor.Clamp(len(items))
+	for i, item := range items {
+		if item.Key() == key {
+			cursor.SetIndex(i, len(items))
+			return
+		}
+	}
 }
 
 // paneHeight is a pane's inner height and the vertical padding around it.
@@ -567,7 +623,7 @@ func fittedListRows(count int) int {
 func (m *DashboardViewModel) wantedRows(sections []int) []int {
 	wants := make([]int, len(sections))
 	for row, section := range sections {
-		if count := len(m.sections[section]); count > 0 {
+		if count := m.sectionLen(section); count > 0 {
 			wants[row] = fittedListRows(count)
 		}
 	}
@@ -745,11 +801,11 @@ func pipelineRunRow(run domain.PipelineRun) listRow {
 }
 
 func (m *DashboardViewModel) renderSection(section, width int) string {
-	members := m.sections[section]
 	definition := dashboardSections[section]
-	title := fmt.Sprintf("%s (%d)", definition.title, len(members)) + m.loadingSuffix(definition.needs)
+	count := m.sectionLen(section)
+	title := fmt.Sprintf("%s (%d)", definition.title, count) + m.loadingSuffix(definition.needs)
 
-	if len(members) == 0 {
+	if count == 0 {
 		return listTitleStyle.Render(title)
 	}
 
@@ -762,11 +818,11 @@ func (m *DashboardViewModel) renderSection(section, width int) string {
 		// Only the focused pane shows its cursor; the copy keeps the pane's scroll position.
 		cursor.index = noCursor
 	}
-	b.WriteString(renderListRows(prColumns(width, true, prAgeColumnTitle), len(members), cursor, func(i int) listRow {
-		if definition.needs == dashboardDetailActivity {
-			return m.newsRow(members[i])
+	b.WriteString(renderListRows(prColumns(width, true, prAgeColumnTitle), count, cursor, func(i int) listRow {
+		if definition.isNews() {
+			return m.newsRow(m.news[i])
 		}
-		return m.prRow(members[i])
+		return m.prRow(m.sections[section][i])
 	}))
 	return b.String()
 }
@@ -775,27 +831,70 @@ func (m *DashboardViewModel) loadingSuffix(needs dashboardDetail) string {
 	switch {
 	case needs == dashboardDetailChecks && len(m.checksPending) > 0:
 		return fmt.Sprintf(dashboardChecksLoading, len(m.checksPending))
-	case needs == dashboardDetailActivity && len(m.activityPending) > 0:
-		return fmt.Sprintf(dashboardActivityLoading, len(m.activityPending))
+	case needs == dashboardDetailActivity && m.feed.PendingActivityCount() > 0:
+		return fmt.Sprintf(dashboardActivityLoading, m.feed.PendingActivityCount())
+	case needs == dashboardDetailActivity && !m.feed.RunsLoaded():
+		return dashboardRunsNewsLoading
 	}
 	return ""
 }
 
-// newsRow badges the latest news by its kind, dates the row by it and says who did what.
-func (m *DashboardViewModel) newsRow(pr domain.PullRequest) listRow {
-	news := m.newsOf(pr)
+// newsRow shows a pull request's latest news, or one of the user's runs.
+func (m *DashboardViewModel) newsRow(item NewsItem) listRow {
+	if item.Run != nil {
+		return runNewsRow(*item.Run)
+	}
+	return m.prNewsRow(*item.PR, item.Activity)
+}
+
+// prNewsRow badges the latest news by its kind, dates the row by it and says who did what.
+func (m *DashboardViewModel) prNewsRow(pr domain.PullRequest, news []domain.Activity) listRow {
 	latest := news[0]
 	marks := newPRMarks(pr, m.repoLinks, m.metadata)
 	row := prRowWith(pr, true, marks, prApprovalBadges[pr.ApprovalStatus], FormatAge(latest.At))
 	appearance := activityAppearances[latest.Kind]
 	row.icon = renderListIcon(appearance.icon, appearance.color)
+	row.values[prTitleValue] = prNewsTitle(pr, marks, news)
+	return row
+}
 
-	description := describeActivity(latest)
+// prNewsTitle follows the pull request's title with who did the latest thing on it.
+func prNewsTitle(pr domain.PullRequest, marks prMarks, news []domain.Activity) string {
+	return fmt.Sprintf(dashboardNewsFormat, prTitle(pr, marks), describeNews(news))
+}
+
+// runNewsTitle follows the pipeline's name with how its run is doing.
+func runNewsTitle(run domain.PipelineRun) string {
+	return fmt.Sprintf(dashboardNewsFormat, valueOrPlaceholder(run.PipelineName), describeRun(run))
+}
+
+// describeNews says who did the latest thing, and how many more things happened.
+func describeNews(news []domain.Activity) string {
+	description := describeActivity(news[0])
 	if more := len(news) - 1; more > 0 {
 		description = fmt.Sprintf(dashboardNewsMoreFormat, description, more)
 	}
-	row.values[prTitleValue] = fmt.Sprintf(dashboardNewsFormat, prTitle(pr, marks), description)
-	return row
+	return description
+}
+
+// runNewsRow badges the run by its status and dates it by its latest change, in the columns of a
+// compact pull request row.
+func runNewsRow(run domain.PipelineRun) listRow {
+	return listRow{
+		icon: renderPipelineStatusIcon(run.Status),
+		values: []string{
+			"",
+			runNewsTitle(run),
+			valueOrPlaceholder(run.Number),
+			formatOptionalAge(run.ChangedAt()),
+		},
+		style: listRowStyle,
+	}
+}
+
+// describeRun says how the run is doing and what it builds: "failed on main".
+func describeRun(run domain.PipelineRun) string {
+	return fmt.Sprintf(dashboardRunNewsFormat, run.Status.Label(), valueOrPlaceholder(run.SourceBranch))
 }
 
 func describeActivity(activity domain.Activity) string {

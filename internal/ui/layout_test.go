@@ -66,6 +66,7 @@ func TestView_FillsTerminalExactlyInEveryState(t *testing.T) {
 		m.prListView.TogglePreview()
 		m.pipelineListView.TogglePreview()
 		m.pipelineRunsView.TogglePreview()
+		m.newsView.TogglePreview()
 		for _, state := range splitViewStates {
 			m.state = state
 			assertFillsTerminal(t, "open panes", m, size.width, size.height)

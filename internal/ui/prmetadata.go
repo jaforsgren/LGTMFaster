@@ -38,6 +38,7 @@ func (m Model) applyPRMetadata() {
 	metadata := views.NewPRMetadata(favorites, colors, m.prColorPalette())
 	m.prListView.SetMetadata(metadata)
 	m.dashboardView.SetMetadata(metadata)
+	m.newsView.SetMetadata(metadata)
 }
 
 func (m Model) togglePRFavorite() (Model, tea.Cmd) {

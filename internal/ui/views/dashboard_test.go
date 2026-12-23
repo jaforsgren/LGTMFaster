@@ -45,8 +45,19 @@ func dashboardTestPRs() []domain.PullRequest {
 	}
 }
 
+// sectionTitles names the section's pull requests, and in the News section its runs by pipeline.
 func sectionTitles(m *DashboardViewModel, section int) string {
 	var titles []string
+	if dashboardSections[section].isNews() {
+		for _, item := range m.news {
+			if item.Run != nil {
+				titles = append(titles, item.Run.PipelineName)
+				continue
+			}
+			titles = append(titles, item.PR.Title)
+		}
+		return strings.Join(titles, ",")
+	}
 	for _, pr := range m.sections[section] {
 		titles = append(titles, pr.Title)
 	}
@@ -321,7 +332,7 @@ func TestDashboard_NewsShowsWhatOthersDidLatelyNewestFirst(t *testing.T) {
 
 func TestDashboard_NewsOnlyCountsWhatHappenedSinceThePRWasOpened(t *testing.T) {
 	m := newsDashboard(t)
-	broken := m.sections[sectionNews][1]
+	broken := *m.news[1].PR
 
 	m.SetLastViewed(map[string]time.Time{broken.Key(): time.Now().Add(-time.Hour)})
 	if !strings.Contains(m.View(), "Bob commented: Thanks)") {
@@ -349,7 +360,7 @@ func TestDashboard_ResetDetailsRequestsActivityAgain(t *testing.T) {
 
 	m.ResetDetails()
 
-	if len(m.sections[sectionNews]) != 0 || len(m.PendingActivity()) != 6 {
+	if len(m.news) != 0 || len(m.PendingActivity()) != 6 {
 		t.Error("expected a refresh to drop the news and fetch the activity again")
 	}
 }
@@ -489,6 +500,76 @@ func TestDashboard_NewPRsShowInNewsBeforeTheirActivityLoads(t *testing.T) {
 	}
 	if !strings.Contains(m.View(), "Anna opened the pull request") {
 		t.Error("expected the opening in the News pane")
+	}
+}
+
+func newsRun(id int, pipeline string, status domain.PipelineStatus, finishedAgo time.Duration) domain.PipelineRun {
+	finishedAt := time.Now().Add(-finishedAgo)
+	return domain.PipelineRun{
+		ID: id, Number: fmt.Sprintf("2026121%d.1", id), PipelineID: id, PipelineName: pipeline, Project: "Proj",
+		Status: status, SourceBranch: "main", QueuedAt: finishedAt.Add(-time.Minute), StartedAt: finishedAt.Add(-time.Minute), FinishedAt: finishedAt,
+	}
+}
+
+func TestDashboard_NewsListsUnseenRunsBetweenThePullRequests(t *testing.T) {
+	m := newsDashboard(t)
+
+	m.SetRecentRuns([]domain.PipelineRun{
+		newsRun(1, "deploy", domain.PipelineStatusSucceeded, 20*time.Minute),
+		newsRun(2, "nightly", domain.PipelineStatusFailed, time.Minute),
+	})
+
+	if got := sectionTitles(m, sectionNews); got != "nightly,Needs my eyes,deploy,Broken build" {
+		t.Errorf("expected runs and PRs by their latest news, got %s", got)
+	}
+	view := m.View()
+	for _, text := range []string{"News (4)", "nightly  (failed on main)", "deploy  (succeeded on main)"} {
+		if !strings.Contains(view, text) {
+			t.Errorf("expected %q in the News pane", text)
+		}
+	}
+}
+
+func TestDashboard_OpenedRunsLeaveTheNewsUnlessTheyFailed(t *testing.T) {
+	m := newsDashboard(t)
+	deploy := newsRun(1, "deploy", domain.PipelineStatusSucceeded, 20*time.Minute)
+	nightly := newsRun(2, "nightly", domain.PipelineStatusFailed, time.Minute)
+	m.SetRecentRuns([]domain.PipelineRun{deploy, nightly})
+
+	m.MarkRunViewed(deploy.FavoriteKey(), time.Now())
+	m.MarkRunViewed(nightly.FavoriteKey(), time.Now())
+
+	if got := sectionTitles(m, sectionNews); got != "nightly,Needs my eyes,Broken build" {
+		t.Errorf("expected only the failed run left, got %s", got)
+	}
+}
+
+func TestDashboard_SelectingARunInTheNewsSelectsNoPullRequest(t *testing.T) {
+	m := newsDashboard(t)
+	m.SetRecentRuns([]domain.PipelineRun{newsRun(2, "nightly", domain.PipelineStatusFailed, time.Minute)})
+
+	m.FocusRight()
+	if m.focus != sectionNews || m.GetSelectedRun() != nil || m.GetSelectedPR().Title != "Needs my eyes" {
+		t.Fatalf("expected the cursor to stay on the pull request it was on, got %v", m.GetSelectedPR())
+	}
+
+	m.MoveUp()
+
+	if m.GetSelectedPR() != nil || m.GetSelectedRun() == nil || m.GetSelectedRun().PipelineName != "nightly" {
+		t.Errorf("expected the failed run selected in News, got PR %v run %v", m.GetSelectedPR(), m.GetSelectedRun())
+	}
+}
+
+func TestDashboard_NewsSaysItIsReadingRunsUntilTheyLoad(t *testing.T) {
+	m := NewDashboardView()
+	m.SetSize(160, 40)
+
+	if !strings.Contains(m.View(), "News (0)"+dashboardRunsNewsLoading) {
+		t.Error("expected the News pane to say it is reading runs")
+	}
+	m.SetRecentRuns(nil)
+	if strings.Contains(m.View(), dashboardRunsNewsLoading) {
+		t.Error("expected the loading note gone once the runs loaded")
 	}
 }
 

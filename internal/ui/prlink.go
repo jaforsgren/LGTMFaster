@@ -19,6 +19,8 @@ func (m Model) selectedPR() *domain.PullRequest {
 		return m.prInspect.GetPR()
 	case ViewDashboard:
 		return m.dashboardView.GetSelectedPR()
+	case ViewNews:
+		return m.newsView.GetSelectedPR()
 	}
 	return nil
 }

@@ -60,7 +60,7 @@ func (m Model) resizeViews() {
 	innerWidth, innerHeight := m.mainWindowContentSize()
 	framed := []sizedView{
 		m.patsView, m.prListView, m.prInspect, m.commentDetailView,
-		m.pipelineListView, m.pipelineRunsView, m.pipelineRunView, m.pipelineLogView, m.dashboardView,
+		m.pipelineListView, m.pipelineRunsView, m.pipelineRunView, m.pipelineLogView, m.dashboardView, m.newsView,
 	}
 	for _, view := range framed {
 		view.SetSize(innerWidth, innerHeight)
@@ -99,6 +99,8 @@ func (m Model) renderContent() string {
 		return m.pipelineLogView.View()
 	case ViewDashboard:
 		return m.dashboardView.View()
+	case ViewNews:
+		return m.newsView.View()
 	case ViewPRInspect:
 		return m.prInspect.View()
 	default:
@@ -173,6 +175,8 @@ func (m Model) isFiltering() bool {
 		return m.pipelineListView.IsFiltering()
 	case ViewPipelineRuns:
 		return m.pipelineRunsView.IsFiltering()
+	case ViewNews:
+		return m.newsView.IsFiltering()
 	}
 	return m.isTextSearching()
 }

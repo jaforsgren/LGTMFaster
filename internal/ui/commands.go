@@ -54,10 +54,10 @@ type shortcutSelection struct {
 	isOwnOpenPR   bool
 }
 
-var allViewStates = []ViewState{ViewPATs, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard}
+var allViewStates = []ViewState{ViewPATs, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews}
 
 // splitViewStates are the lists with a details pane beside them.
-var splitViewStates = []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns}
+var splitViewStates = []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewNews}
 
 // paneViewStates are the views whose panes tab, → and ← move between: the split lists and the
 // pipeline logs, whose steps and log sit side by side.
@@ -121,6 +121,14 @@ func (cr *CommandRegistry) registerCommands() {
 			Description: "PRs waiting for your review, failing checks, ready to merge",
 			ShortHelp:   ":d",
 			Handler:     handleDashboardCommand,
+			AvailableIn: allViewStates,
+		},
+		{
+			Name:        "news",
+			Aliases:     []string{"n"},
+			Description: "What happened on your PRs and pipeline runs",
+			ShortHelp:   ":n",
+			Handler:     handleNewsCommand,
 			AvailableIn: allViewStates,
 		},
 		{
@@ -212,7 +220,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "select",
 			ShortHelp:   keyEnter,
 			Handler:     handleEnterKey,
-			AvailableIn: []ViewState{ViewPATs, ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewDashboard},
+			AvailableIn: []ViewState{ViewPATs, ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewDashboard, ViewNews},
 			Navigation:  true,
 		},
 		{
@@ -227,7 +235,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "back",
 			ShortHelp:   keyBack,
 			Handler:     handleBackKey,
-			AvailableIn: []ViewState{ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewDashboard},
+			AvailableIn: []ViewState{ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewDashboard, ViewNews},
 			Navigation:  true,
 		},
 		{
@@ -267,7 +275,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "filter",
 			ShortHelp:   keyFilter,
 			Handler:     handleFilterKey,
-			AvailableIn: []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns},
+			AvailableIn: []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewNews},
 			Navigation:  true,
 		},
 		{
@@ -384,7 +392,14 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Dashboard",
 			ShortHelp:   keyDashboard,
 			Handler:     handleDashboardKey,
-			AvailableIn: []ViewState{ViewPRList},
+			AvailableIn: []ViewState{ViewPRList, ViewNews},
+		},
+		{
+			Keys:        []string{keyNews},
+			Description: "News",
+			ShortHelp:   keyNews,
+			Handler:     handleNewsKey,
+			AvailableIn: []ViewState{ViewPRList, ViewDashboard},
 		},
 		{
 			Keys:        []string{keyClosedPRs},
@@ -434,14 +449,14 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Refresh",
 			ShortHelp:   keyRefresh,
 			Handler:     handleRefreshKey,
-			AvailableIn: []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard},
+			AvailableIn: []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews},
 		},
 		{
 			Keys:        []string{keyOpenBrowser},
 			Description: "Open in browser",
 			ShortHelp:   keyOpenBrowser,
 			Handler:     handleOpenBrowserKey,
-			AvailableIn: []ViewState{ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard},
+			AvailableIn: []ViewState{ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews},
 		},
 		{
 			Keys:        []string{keyNextFile},
@@ -597,7 +612,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Copy PR link",
 			ShortHelp:   keyYankPrefix + keyYankPRLink,
 			Handler:     handleYankPrefixKey,
-			AvailableIn: []ViewState{ViewPRList, ViewDashboard},
+			AvailableIn: []ViewState{ViewPRList, ViewDashboard, ViewNews},
 		},
 		{
 			Keys:        []string{keyColorPrefix},
@@ -775,7 +790,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Toggle auto-refresh",
 			ShortHelp:   keyAutoRefresh,
 			Handler:     handleAutoRefreshKey,
-			AvailableIn: []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewDashboard},
+			AvailableIn: []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewDashboard, ViewNews},
 		},
 		{
 			Keys:        []string{keyFoldAll},
@@ -1138,6 +1153,13 @@ func handleEnterKey(m Model) (Model, tea.Cmd) {
 		if run := m.dashboardView.GetSelectedRun(); run != nil {
 			return m.enterPipelineRun(*run)
 		}
+	case ViewNews:
+		if pr := m.newsView.GetSelectedPR(); pr != nil {
+			return m.inspectPR(*pr)
+		}
+		if run := m.newsView.GetSelectedRun(); run != nil {
+			return m.enterPipelineRun(*run)
+		}
 	case ViewPRInspect:
 		switch m.prInspect.GetMode() {
 		case views.PRInspectModeCommits:
@@ -1189,6 +1211,8 @@ func handleUpKey(m Model) (Model, tea.Cmd) {
 		cmd = m.loadPRListDetails()
 	case ViewDashboard:
 		m.dashboardView.MoveUp()
+	case ViewNews:
+		m.newsView.MoveUp()
 	case ViewPRInspect:
 		if m.prInspect.GetMode() == views.PRInspectModeCommits {
 			m.prInspect.MoveCommitUp()
@@ -1227,6 +1251,8 @@ func handleDownKey(m Model) (Model, tea.Cmd) {
 		cmd = m.loadPRListDetails()
 	case ViewDashboard:
 		m.dashboardView.MoveDown()
+	case ViewNews:
+		m.newsView.MoveDown()
 	case ViewPRInspect:
 		if m.prInspect.GetMode() == views.PRInspectModeCommits {
 			m.prInspect.MoveCommitDown()
@@ -1296,6 +1322,9 @@ func handleRefreshKey(m Model) (Model, tea.Cmd) {
 	if m.state == ViewDashboard {
 		return m.refreshDashboard()
 	}
+	if m.state == ViewNews {
+		return m.refreshNews()
+	}
 	return m, nil
 }
 
@@ -1307,6 +1336,8 @@ func handleFilterKey(m Model) (Model, tea.Cmd) {
 		m.pipelineListView.ActivateFilter()
 	case ViewPipelineRuns:
 		m.pipelineRunsView.ActivateFilter()
+	case ViewNews:
+		m.newsView.ActivateFilter()
 	}
 	return m, nil
 }
@@ -1454,6 +1485,10 @@ func handleEscKey(m Model) (Model, tea.Cmd) {
 		m.pipelineRunsView.ClearFilter()
 		return m, nil
 	}
+	if m.state == ViewNews && m.newsView.GetFilterText() != "" {
+		m.newsView.ClearFilter()
+		return m, nil
+	}
 	if search, ok := m.activeTextSearch(); ok && search.SearchQuery() != "" {
 		search.ClearSearch()
 		return m, nil
@@ -1472,6 +1507,10 @@ func handleOpenBrowserKey(m Model) (Model, tea.Cmd) {
 	switch m.state {
 	case ViewDashboard:
 		if run := m.dashboardView.GetSelectedRun(); run != nil {
+			url, target = run.URL, "run"
+		}
+	case ViewNews:
+		if run := m.newsView.GetSelectedRun(); run != nil {
 			url, target = run.URL, "run"
 		}
 	case ViewPipelineList, ViewPipelineRuns, ViewPipelineRun:

@@ -638,3 +638,51 @@ func TestListActivePipelineRuns_ReturnsProjectListingErrors(t *testing.T) {
 		t.Error("expected the project listing error")
 	}
 }
+
+func TestListRecentPipelineRuns_QueriesRunsInEveryStateRequestedForTheUserSince(t *testing.T) {
+	failed := build.BuildResultValues.Failed
+	mock := &mockBuildClient{builds: []build.Build{
+		newTestBuild(1, "20260101.1", build.BuildStatusValues.InProgress, nil),
+		newTestBuild(2, "20260101.2", build.BuildStatusValues.Completed, &failed),
+	}}
+	provider := newActiveRunsTestProvider(mock, &mockCoreClient{projects: []core.TeamProjectReference{{Name: strPtr(testProject)}}})
+	since := time.Date(2026, 12, 16, 12, 0, 0, 0, time.UTC)
+
+	runs, err := provider.ListRecentPipelineRuns(context.Background(), since)
+
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(runs) != 2 || runs[0].Status != domain.PipelineStatusRunning || runs[1].Status != domain.PipelineStatusFailed {
+		t.Fatalf("expected the running and the failed run, got %+v", runs)
+	}
+	args := mock.lastGetBuildsArgs
+	if *args.RequestedFor != "user-guid" || *args.Project != testProject {
+		t.Errorf("expected builds requested for the user in the project, got %+v", args)
+	}
+	if args.StatusFilter != nil {
+		t.Errorf("expected no status filter, got %s", *args.StatusFilter)
+	}
+	if args.MinTime == nil || !args.MinTime.Time.Equal(since) {
+		t.Errorf("expected builds queued since %v, got %+v", since, args.MinTime)
+	}
+}
+
+func TestListRecentPipelineRuns_SkipsProjectsThatFail(t *testing.T) {
+	provider := newActiveRunsTestProvider(&mockBuildClient{err: errors.New("forbidden")},
+		&mockCoreClient{projects: []core.TeamProjectReference{{Name: strPtr(testProject)}}})
+
+	runs, err := provider.ListRecentPipelineRuns(context.Background(), time.Now())
+
+	if err != nil || len(runs) != 0 {
+		t.Errorf("expected no runs and no error, got %v, %v", runs, err)
+	}
+}
+
+func TestListRecentPipelineRuns_ReturnsProjectListingErrors(t *testing.T) {
+	provider := newActiveRunsTestProvider(&mockBuildClient{}, &mockCoreClient{err: errors.New("unauthorized")})
+
+	if _, err := provider.ListRecentPipelineRuns(context.Background(), time.Now()); err == nil {
+		t.Error("expected the project listing error")
+	}
+}

@@ -5,11 +5,14 @@ import (
 	"errors"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/johanforsgren/lgtmfaster/internal/domain"
 )
 
 const testPATID = "ado-pat"
+
+var _ domain.PipelineProvider = (*mockPipelineProvider)(nil)
 
 type mockPipelineProvider struct {
 	mockProvider
@@ -17,6 +20,8 @@ type mockPipelineProvider struct {
 	runs          []domain.PipelineRun
 	activeRuns    []domain.PipelineRun
 	activeRunsErr error
+	recentRuns    []domain.PipelineRun
+	recentSince   time.Time
 	run           *domain.PipelineRun
 	stages        []domain.PipelineStage
 	listErr       error
@@ -54,6 +59,11 @@ func (m *mockPipelineProvider) GetPipelineRun(ctx context.Context, identifier do
 
 func (m *mockPipelineProvider) ListActivePipelineRuns(ctx context.Context) ([]domain.PipelineRun, error) {
 	return m.activeRuns, m.activeRunsErr
+}
+
+func (m *mockPipelineProvider) ListRecentPipelineRuns(ctx context.Context, since time.Time) ([]domain.PipelineRun, error) {
+	m.recentSince = since
+	return m.recentRuns, nil
 }
 
 func (m *mockPipelineProvider) GetPipelineRunStages(ctx context.Context, identifier domain.PipelineRunIdentifier) ([]domain.PipelineStage, error) {

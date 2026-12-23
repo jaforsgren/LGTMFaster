@@ -53,6 +53,7 @@ func (m Model) reloadRepositoryLinks() Model {
 	m.repoLinks = views.NewRepositoryLinks(links, m.checkedOutBranches)
 	m.prListView.SetRepositoryLinks(m.repoLinks)
 	m.dashboardView.SetRepositoryLinks(m.repoLinks)
+	m.newsView.SetRepositoryLinks(m.repoLinks)
 	return m
 }
 

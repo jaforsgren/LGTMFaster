@@ -30,6 +30,7 @@ const (
 	ViewPipelineRun
 	ViewDashboard
 	ViewPipelineLog
+	ViewNews
 )
 
 const prCacheTTL = 30 * time.Second
@@ -98,6 +99,7 @@ type Model struct {
 	workItemPickerView  *views.WorkItemPickerViewModel
 	mergeRunsView       *views.MergeRunsViewModel
 	dashboardView       *views.DashboardViewModel
+	newsView            *views.NewsViewModel
 	// prInspectOrigin is the view a pull request was opened from, which going back returns to.
 	prInspectOrigin ViewState
 	mergeConflicts  mergeConflictCheck
@@ -149,6 +151,9 @@ func NewModel(repository domain.Repository) Model {
 	if lastViewed, err := repository.ListPRLastViewed(); err == nil {
 		dashboardView.SetLastViewed(lastViewed)
 	}
+	if lastViewed, err := repository.ListPipelineRunLastViewed(); err == nil {
+		dashboardView.SetRunLastViewed(lastViewed)
+	}
 
 	m := Model{
 		state:               ViewPATs,
@@ -180,6 +185,7 @@ func NewModel(repository domain.Repository) Model {
 		workItemPickerView:  views.NewWorkItemPickerView(),
 		mergeRunsView:       views.NewMergeRunsView(),
 		dashboardView:       dashboardView,
+		newsView:            views.NewNewsView(dashboardView.NewsFeed()),
 		repository:          repository,
 		providers:           make(map[string]domain.Provider),
 		ctx:                 context.Background(),
@@ -521,6 +527,17 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					return m, nil
 				default:
 					cmd = m.patsView.Update(msg)
+					return m, cmd
+				}
+			}
+
+			if m.state == ViewNews && m.newsView.IsFiltering() {
+				switch key {
+				case "enter", "esc":
+					m.newsView.DeactivateFilter()
+					return m, nil
+				default:
+					cmd = m.newsView.UpdateFilter(msg)
 					return m, cmd
 				}
 			}
@@ -926,6 +943,9 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case DashboardRunsLoadedMsg:
 		return m.handleDashboardRunsLoaded(msg)
 
+	case RecentRunsLoadedMsg:
+		return m.handleRecentRunsLoaded(msg)
+
 	case CommitsLoadedMsg:
 		return m.handleCommitsLoaded(msg)
 
@@ -1159,6 +1179,10 @@ func (m Model) navigateBack() (tea.Model, tea.Cmd) {
 			logger.Log("UI: Navigating back from PR Inspect to Dashboard")
 			return m.openDashboard()
 		}
+		if m.prInspectOrigin == ViewNews {
+			logger.Log("UI: Navigating back from PR Inspect to News")
+			return m.openNews()
+		}
 		logger.Log("UI: Navigating back from PR Inspect to PR List")
 		m.state = ViewPRList
 		m.topBar.SetContext("", "")
@@ -1168,6 +1192,9 @@ func (m Model) navigateBack() (tea.Model, tea.Cmd) {
 	case ViewDashboard:
 		logger.Log("UI: Navigating back from Dashboard to PR List")
 		return m.showPRList(), nil
+	case ViewNews:
+		logger.Log("UI: Navigating back from News to Dashboard")
+		return m.openDashboard()
 	case ViewPipelineList:
 		logger.Log("UI: Navigating back from Pipelines to PR List")
 		m.state = ViewPRList

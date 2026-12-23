@@ -30,6 +30,7 @@ const (
 	keyFavorite        = "f"
 	keyFavoritesOnly   = "F"
 	keyDashboard       = "D"
+	keyNews            = "N"
 	keyClosedPRs       = "H"
 	keyMergeRuns       = "b"
 	keyFold            = "z"

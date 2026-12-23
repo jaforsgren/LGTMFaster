@@ -673,6 +673,14 @@ func (r *LocalRepository) MarkPipelineViewed(key string, viewedAt time.Time) err
 	return r.markViewed(&r.config.PipelineLastViewed, key, viewedAt)
 }
 
+func (r *LocalRepository) ListPipelineRunLastViewed() (map[string]time.Time, error) {
+	return r.listViewTimes(&r.config.RunLastViewed), nil
+}
+
+func (r *LocalRepository) MarkPipelineRunViewed(key string, viewedAt time.Time) error {
+	return r.markViewed(&r.config.RunLastViewed, key, viewedAt)
+}
+
 func (r *LocalRepository) ListPRLastViewed() (map[string]time.Time, error) {
 	return r.listViewTimes(&r.config.PRLastViewed), nil
 }

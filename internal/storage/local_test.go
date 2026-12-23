@@ -615,6 +615,9 @@ func TestMarkPipelineViewedAndSortModePersist(t *testing.T) {
 	if err := repo.MarkPRViewed("pat/Proj/api#4", viewedAt); err != nil {
 		t.Fatalf("Failed to mark PR viewed: %v", err)
 	}
+	if err := repo.MarkPipelineRunViewed("run:pat:Proj:9", viewedAt); err != nil {
+		t.Fatalf("Failed to mark run viewed: %v", err)
+	}
 	if err := repo.SaveSettings(domain.Settings{PipelineSortMode: domain.PipelineSortStatus}); err != nil {
 		t.Fatalf("Failed to save settings: %v", err)
 	}
@@ -631,6 +634,10 @@ func TestMarkPipelineViewedAndSortModePersist(t *testing.T) {
 	prLastViewed, _ := reloaded.ListPRLastViewed()
 	if len(prLastViewed) != 1 || !prLastViewed["pat/Proj/api#4"].Equal(viewedAt) {
 		t.Errorf("Expected the PR view time kept apart from the pipelines', got %v", prLastViewed)
+	}
+	runLastViewed, _ := reloaded.ListPipelineRunLastViewed()
+	if len(runLastViewed) != 1 || !runLastViewed["run:pat:Proj:9"].Equal(viewedAt) {
+		t.Errorf("Expected the run view time kept apart from the pipelines', got %v", runLastViewed)
 	}
 	settings, _ := reloaded.GetSettings()
 	if settings.PipelineSortMode != domain.PipelineSortStatus {

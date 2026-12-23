@@ -20,6 +20,7 @@ type dashboardMode struct {
 
 var dashboardModes = []dashboardMode{
 	{name: "Dashboard", keys: keyDashboard, command: "dashboard"},
+	{name: "News", keys: keyNews, command: "news"},
 	{name: "Pull requests", command: "pr"},
 	{name: "Closed PRs", keys: keyClosedPRs, command: "closed"},
 	{name: "New PR", keys: keyNewPRPrefix + keyNewPR, command: "pr", args: "<repo>:<branch>"},

@@ -16,6 +16,7 @@ var sessionViews = map[ViewState]domain.SessionView{
 	ViewPipelineRuns: domain.SessionViewPipelineRuns,
 	ViewPipelineRun:  domain.SessionViewPipelineRun,
 	ViewDashboard:    domain.SessionViewDashboard,
+	ViewNews:         domain.SessionViewNews,
 	// The logs resume as their run, since they are reread on opening anyway.
 	ViewPipelineLog: domain.SessionViewPipelineRun,
 }
@@ -131,6 +132,10 @@ func (m Model) resumePRs(loadingDone bool) (Model, tea.Cmd) {
 	if m.resume.View == domain.SessionViewDashboard {
 		m.resume = nil
 		return m.openDashboard()
+	}
+	if m.resume.View == domain.SessionViewNews {
+		m.resume = nil
+		return m.openNews()
 	}
 	if !m.prListView.SelectPR(m.resume.PRKey) {
 		if loadingDone {

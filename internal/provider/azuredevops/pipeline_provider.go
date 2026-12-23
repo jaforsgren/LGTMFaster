@@ -57,12 +57,34 @@ func (p *Provider) ListPipelineRuns(ctx context.Context, identifier domain.Pipel
 	return p.convertPipelineRuns(ctx, builds, identifier.Project), nil
 }
 
-// ListActivePipelineRuns queries every project concurrently; projects whose builds cannot be read
-// are skipped, like inaccessible repositories when listing pipelines.
 func (p *Provider) ListActivePipelineRuns(ctx context.Context) ([]domain.PipelineRun, error) {
+	runs, err := p.listRunsRequestedForUser(ctx, "AZDO_LIST_ACTIVE_PIPELINE_RUNS",
+		func(project, requestedFor string) ([]build.Build, error) {
+			return p.client.ListActiveBuildsRequestedFor(ctx, project, requestedFor)
+		})
+	unfinished := []domain.PipelineRun{}
+	for _, run := range runs {
+		if !run.Status.IsFinished() {
+			unfinished = append(unfinished, run)
+		}
+	}
+	return unfinished, err
+}
+
+func (p *Provider) ListRecentPipelineRuns(ctx context.Context, since time.Time) ([]domain.PipelineRun, error) {
+	return p.listRunsRequestedForUser(ctx, "AZDO_LIST_RECENT_PIPELINE_RUNS",
+		func(project, requestedFor string) ([]build.Build, error) {
+			return p.client.ListBuildsRequestedForSince(ctx, project, requestedFor, since)
+		})
+}
+
+// listRunsRequestedForUser queries every project concurrently; projects whose builds cannot be read
+// are skipped, like inaccessible repositories when listing pipelines.
+func (p *Provider) listRunsRequestedForUser(ctx context.Context, logOperation string,
+	listBuilds func(project, requestedFor string) ([]build.Build, error)) ([]domain.PipelineRun, error) {
 	projects, err := p.client.ListProjects(ctx)
 	if err != nil {
-		logger.LogError("AZDO_LIST_ACTIVE_PIPELINE_RUNS", p.client.organization, err)
+		logger.LogError(logOperation, p.client.organization, err)
 		return nil, err
 	}
 	requestedFor := p.client.requestedForUser(ctx)
@@ -74,24 +96,20 @@ func (p *Provider) ListActivePipelineRuns(ctx context.Context) ([]domain.Pipelin
 		wg.Add(1)
 		go func(projectName string) {
 			defer wg.Done()
-			builds, err := p.client.ListActiveBuildsRequestedFor(ctx, projectName, requestedFor)
+			builds, err := listBuilds(projectName, requestedFor)
 			if err != nil {
-				logger.Log("AzureDevOps: Skipping active runs of inaccessible project %s: %v", projectName, err)
+				logger.Log("AzureDevOps: Skipping runs of inaccessible project %s: %v", projectName, err)
 				return
 			}
 			projectRuns := p.convertPipelineRuns(ctx, builds, projectName)
 			mu.Lock()
 			defer mu.Unlock()
-			for _, run := range projectRuns {
-				if !run.Status.IsFinished() {
-					runs = append(runs, run)
-				}
-			}
+			runs = append(runs, projectRuns...)
 		}(common.GetString(project.Name))
 	}
 	wg.Wait()
 
-	logger.Log("AzureDevOps: Listed %d active pipeline runs requested for %s", len(runs), requestedFor)
+	logger.Log("AzureDevOps: %s listed %d pipeline runs requested for %s", logOperation, len(runs), requestedFor)
 	return runs, nil
 }
 

@@ -18,6 +18,7 @@ type mockRepository struct {
 	prColors           map[string]string
 	pipelineLastViewed map[string]time.Time
 	prLastViewed       map[string]time.Time
+	runLastViewed      map[string]time.Time
 	settings           domain.Settings
 	session            domain.Session
 	repositoryLinks    []domain.RepositoryLink
@@ -159,6 +160,18 @@ func (m *mockRepository) MarkPipelineViewed(key string, viewedAt time.Time) erro
 		m.pipelineLastViewed = make(map[string]time.Time)
 	}
 	m.pipelineLastViewed[key] = viewedAt
+	return nil
+}
+
+func (m *mockRepository) ListPipelineRunLastViewed() (map[string]time.Time, error) {
+	return m.runLastViewed, nil
+}
+
+func (m *mockRepository) MarkPipelineRunViewed(key string, viewedAt time.Time) error {
+	if m.runLastViewed == nil {
+		m.runLastViewed = make(map[string]time.Time)
+	}
+	m.runLastViewed[key] = viewedAt
 	return nil
 }
 

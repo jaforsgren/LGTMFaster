@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/johanforsgren/lgtmfaster/internal/logger"
+	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/pipelinesapproval"
 )
@@ -88,6 +90,27 @@ func (c *Client) ListActiveBuildsRequestedFor(ctx context.Context, project strin
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list active runs in project '%s': %w", project, err)
+	}
+	if response == nil {
+		return []build.Build{}, nil
+	}
+	return response.Value, nil
+}
+
+// ListBuildsRequestedForSince lists the project's builds requested for the user that were queued
+// after since, in every state, newest first.
+func (c *Client) ListBuildsRequestedForSince(ctx context.Context, project string, requestedFor string, since time.Time) ([]build.Build, error) {
+	queryOrder := build.BuildQueryOrderValues.QueueTimeDescending
+	minTime := azuredevops.Time{Time: since}
+	response, err := c.buildClient.GetBuilds(ctx, build.GetBuildsArgs{
+		Project:      &project,
+		RequestedFor: &requestedFor,
+		MinTime:      &minTime,
+		Top:          intPtr(pipelineRunsPageSize),
+		QueryOrder:   &queryOrder,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to list recent runs in project '%s': %w", project, err)
 	}
 	if response == nil {
 		return []build.Build{}, nil

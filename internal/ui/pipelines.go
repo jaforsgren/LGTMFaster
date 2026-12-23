@@ -292,6 +292,10 @@ func (m Model) leavePipelineRun() (Model, tea.Cmd) {
 		logger.Log("UI: Navigating back from Pipeline Run to Dashboard")
 		return m.openDashboard()
 	}
+	if m.pipelineRunOrigin == ViewNews {
+		logger.Log("UI: Navigating back from Pipeline Run to News")
+		return m.openNews()
+	}
 	if m.pipelineRunOrigin == ViewPRList {
 		logger.Log("UI: Navigating back from Pipeline Run to PR List")
 		return m.showPRList(), nil
@@ -319,11 +323,12 @@ func (m Model) showPipelineRuns() (Model, tea.Cmd) {
 	return m, tea.Batch(m.loadPipelineRuns(*pipeline), watch)
 }
 
-// enterPipelineRun opens a run from the pipeline list, the runs list or the dashboard, and
+// enterPipelineRun opens a run from the pipeline list, the runs list, the dashboard or the news, and
 // remembers which so going back returns there.
 func (m Model) enterPipelineRun(run domain.PipelineRun) (Model, tea.Cmd) {
 	m.pipelineRunOrigin = m.state
 	m.state = ViewPipelineRun
+	m.markRunViewed(run)
 	m.pipelineRunView.SetRun(run)
 	m.topBar.SetView(components.ViewNamePipelineRun)
 	m.setPipelineRunContext(run)
@@ -428,7 +433,9 @@ func (m Model) handlePipelineWatchTick(msg PipelineWatchTickMsg) (Model, tea.Cmd
 		}
 		return m, tea.Batch(cmds...)
 	case ViewDashboard:
-		return m, tea.Batch(m.loadDashboardRuns(), nextTick)
+		return m, tea.Batch(m.loadDashboardRuns(), m.loadRecentRuns(), nextTick)
+	case ViewNews:
+		return m, tea.Batch(m.watchNews(), nextTick)
 	case ViewPipelineRun:
 		run := m.pipelineRunView.GetRun()
 		if run == nil || run.Status.IsFinished() {
