@@ -15,6 +15,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/fsutil"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/seen"
 )
 
 const (
@@ -27,6 +28,8 @@ const (
 type LocalRepository struct {
 	configPath string
 	config     *Config
+	// seen holds when pipelines, runs and pull requests were last opened, in seen.json.
+	seen *seen.Store
 	// diskStamp is the config file as this process last read or wrote it; a different file on
 	// disk was written by someone else (lgtmfaster link, a hand edit) and is read again first.
 	diskStamp fileStamp
@@ -58,6 +61,12 @@ func NewLocalRepository() (*LocalRepository, error) {
 	if err := repo.ensureConfigDir(); err != nil {
 		return nil, err
 	}
+
+	seenStore, err := loadSeen(filepath.Join(dir, seen.FileName), configPath)
+	if err != nil {
+		return nil, err
+	}
+	repo.seen = seenStore
 
 	if err := repo.load(); err != nil {
 		if !os.IsNotExist(err) {
@@ -710,50 +719,38 @@ func (r *LocalRepository) toggleFavorite(favorites *[]string, kind, key string) 
 }
 
 func (r *LocalRepository) ListPipelineLastViewed() (map[string]time.Time, error) {
-	return r.listViewTimes(&r.config.PipelineLastViewed), nil
+	return r.seen.Times(seenKindPipeline), nil
 }
 
 func (r *LocalRepository) MarkPipelineViewed(key string, viewedAt time.Time) error {
-	return r.markViewed(&r.config.PipelineLastViewed, key, viewedAt)
+	return r.markViewed(seenKindPipeline, key, viewedAt)
 }
 
 func (r *LocalRepository) ListPipelineRunLastViewed() (map[string]time.Time, error) {
-	return r.listViewTimes(&r.config.RunLastViewed), nil
+	return r.seen.Times(seenKindRun), nil
 }
 
 func (r *LocalRepository) MarkPipelineRunViewed(key string, viewedAt time.Time) error {
-	return r.markViewed(&r.config.RunLastViewed, key, viewedAt)
+	return r.markViewed(seenKindRun, key, viewedAt)
 }
 
 func (r *LocalRepository) ListPRLastViewed() (map[string]time.Time, error) {
-	return r.listViewTimes(&r.config.PRLastViewed), nil
+	return r.seen.Times(seenKindPR), nil
 }
 
 func (r *LocalRepository) MarkPRViewed(key string, viewedAt time.Time) error {
-	return r.markViewed(&r.config.PRLastViewed, key, viewedAt)
+	return r.markViewed(seenKindPR, key, viewedAt)
 }
 
-// listViewTimes copies a map of view times, so callers can keep it while the config changes.
-func (r *LocalRepository) listViewTimes(viewTimes *map[string]time.Time) map[string]time.Time {
-	r.rLock()
-	defer r.mu.RUnlock()
-
-	copied := make(map[string]time.Time, len(*viewTimes))
-	for key, viewedAt := range *viewTimes {
-		copied[key] = viewedAt
+func (r *LocalRepository) markViewed(kind, key string, viewedAt time.Time) error {
+	if !r.seen.Set(seen.Key(kind, key), seen.Mark{At: viewedAt}) {
+		return nil
 	}
-	return copied
-}
-
-func (r *LocalRepository) markViewed(viewTimes *map[string]time.Time, key string, viewedAt time.Time) error {
-	r.lock()
-	defer r.mu.Unlock()
-
-	if *viewTimes == nil {
-		*viewTimes = make(map[string]time.Time)
+	if err := r.seen.Save(); err != nil {
+		logger.LogError("SAVE_SEEN", key, err)
+		return err
 	}
-	(*viewTimes)[key] = viewedAt
-	return r.save()
+	return nil
 }
 
 func (r *LocalRepository) GetSettings() (domain.Settings, error) {

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const favoriteMarkerText = "★ "
@@ -99,7 +100,7 @@ func TestColorPrefix_ColorsTheSelectedPRAndZeroClearsIt(t *testing.T) {
 	}
 
 	m, _ = pressKey(t, m, keyColorPrefix)
-	m, _ = pressKey(t, m, clearPRColorKey)
+	m, _ = pressKey(t, m, kit.ColorChordClearKey)
 	if _, colored := repository.prColors[favoriteTestPR.Key()]; colored {
 		t.Error("expected C0 to remove the colour")
 	}
@@ -109,7 +110,7 @@ func TestColorPrefix_IgnoresKeysOutsideThePalette(t *testing.T) {
 	m, repository := prMetadataTestModel(t)
 
 	m, _ = pressKey(t, m, keyColorPrefix)
-	m, _ = pressKey(t, m, strconv.Itoa(domain.MaxPRColors+1))
+	m, _ = pressKey(t, m, strconv.Itoa(kit.MaxColorPresets+1))
 	if len(repository.prColors) != 0 {
 		t.Errorf("expected no colour for a key past the palette, got %v", repository.prColors)
 	}

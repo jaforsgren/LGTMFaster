@@ -1,6 +1,7 @@
 package storage
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -68,5 +69,48 @@ func TestMigrateSettingsKeys_KeepsANewKeyOverItsLegacyOne(t *testing.T) {
 	}
 	if _, migrated, _ := migrateSettingsKeys([]byte(`{"settings":{"top_bar_hidden":true}}`)); migrated {
 		t.Error("a current config was migrated")
+	}
+}
+
+func TestNewLocalRepository_MovesPRColorsToColors(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(ConfigDirEnv, dir)
+	legacy := `{"pats":[],"pr_colors":{"pr-1":"pink"},"settings":{"pr_colors":[{"name":"pink","color":"#ff00ff"}]}}`
+	path := filepath.Join(dir, configFile)
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	repo, err := NewLocalRepository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := repo.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(settings.PRColors) != 1 || settings.PRColors[0].Name != "pink" {
+		t.Errorf("colour presets = %v, want the legacy pink preset", settings.PRColors)
+	}
+	colors, err := repo.ListPRColors()
+	if err != nil || colors["pr-1"] != "pink" {
+		t.Errorf("PR colours = %v, %v; want pr-1 kept pink", colors, err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var config struct {
+		Settings map[string]json.RawMessage `json:"settings"`
+	}
+	if err := json.Unmarshal(data, &config); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := config.Settings["colors"]; !ok {
+		t.Errorf("rewritten settings lack colors:\n%s", data)
+	}
+	if _, ok := config.Settings["pr_colors"]; ok {
+		t.Errorf("rewritten settings kept pr_colors:\n%s", data)
 	}
 }

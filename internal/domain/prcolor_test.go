@@ -24,14 +24,3 @@ func TestPRColorPalette_ByNameFindsOnlyConfiguredPresets(t *testing.T) {
 		t.Error("expected no preset for no colour")
 	}
 }
-
-func TestPRColorPalette_SelectableCapsAtTheChordDigits(t *testing.T) {
-	palette := append(PRColorPalette{{Name: "pink", Color: "#ff00ff"}}, DefaultPRColors...)
-
-	if got := palette.Selectable(); len(got) != MaxPRColors || got[0].Name != "pink" {
-		t.Errorf("expected the first %d presets, got %v", MaxPRColors, got)
-	}
-	if got := DefaultPRColors[:2].Selectable(); len(got) != 2 {
-		t.Errorf("expected a short palette kept whole, got %v", got)
-	}
-}

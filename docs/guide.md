@@ -35,7 +35,7 @@ The details pane (`tab`) shows the PR's info, including how many comment threads
 
 | Key | |
 |---|---|
-| `C` then `1`–`6` / `0` | Colour the PR (also on the dashboard) with that `pr_colors` preset / clear it; the status bar lists the presets after `C` |
+| `C` then `1`–`6` / `0` | Colour the PR (also on the dashboard) with that `colors` preset / clear it; the status bar lists the presets after `C` |
 
 ### Inspecting a pull request
 
