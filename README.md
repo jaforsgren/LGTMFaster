@@ -90,7 +90,7 @@ The title comes from the branch name (`feature/add-login` → "Add login"). The 
 | `:pr <repo>:<branch>` / `pr` | Create a pull request (Azure DevOps) |
 | `:pipelines` | Browse Azure DevOps pipelines |
 | `:session` | Restore previous view |
-| `:settings` | Edit configuration |
+| `:config` | Edit configuration |
 
 | Key | Action |
 |---|---|
@@ -100,8 +100,9 @@ The title comes from the branch name (`feature/add-login` → "Add login"). The 
 | `a` / `r` | Approve / request changes |
 | `ctrl+s` | Submit review |
 | `q` / `ctrl+c` | Back / quit |
+| `?` | Help |
 
-See [all commands and shortcuts](docs/commands-and-keys.md).
+See [all commands and shortcuts](docs/commands-and-keys.md) (generated from the key registry) and [the guide](docs/guide.md).
 
 ## Configuration
 
