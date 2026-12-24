@@ -57,7 +57,7 @@ lgtmfaster -pl                          # pipelines with their latest run (Azure
 lgtmfaster -pl | grep failed            # pipelines whose latest run failed
 ```
 
-Old PRs of others are left out as in the PR list (`HideOldOtherPRs` in the settings). A PAT that fails is reported after the rest are printed, and the exit code is non-zero.
+Old PRs of others are left out as in the PR list (`hide_old_other_prs` in the settings). A PAT that fails is reported after the rest are printed, and the exit code is non-zero.
 
 ## Pull requests from the command line
 

@@ -19,6 +19,8 @@ import (
 const (
 	configDir  = ".lgtmfaster"
 	configFile = "config.json"
+	// ConfigDirEnv overrides where the config directory is (default ~/.lgtmfaster).
+	ConfigDirEnv = "LGTMFASTER_CONFIG_DIR"
 )
 
 type LocalRepository struct {
@@ -27,7 +29,9 @@ type LocalRepository struct {
 	// diskStamp is the config file as this process last read or wrote it; a different file on
 	// disk was written by someone else (lgtmfaster link, a hand edit) and is read again first.
 	diskStamp fileStamp
-	mu        sync.RWMutex
+	// settingsKeysMigrated is set when the file last read had legacy settings keys.
+	settingsKeysMigrated bool
+	mu                   sync.RWMutex
 }
 
 type fileStamp struct {
@@ -36,12 +40,11 @@ type fileStamp struct {
 }
 
 func NewLocalRepository() (*LocalRepository, error) {
-	homeDir, err := os.UserHomeDir()
+	dir, err := ConfigDir()
 	if err != nil {
-		return nil, fmt.Errorf("failed to get home directory: %w", err)
+		return nil, err
 	}
-
-	configPath := filepath.Join(homeDir, configDir, configFile)
+	configPath := filepath.Join(dir, configFile)
 
 	repo := &LocalRepository{
 		configPath: configPath,
@@ -62,6 +65,18 @@ func NewLocalRepository() (*LocalRepository, error) {
 	return repo, nil
 }
 
+// ConfigDir is $LGTMFASTER_CONFIG_DIR, else ~/.lgtmfaster.
+func ConfigDir() (string, error) {
+	if dir := os.Getenv(ConfigDirEnv); dir != "" {
+		return dir, nil
+	}
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("failed to get home directory: %w", err)
+	}
+	return filepath.Join(homeDir, configDir), nil
+}
+
 func (r *LocalRepository) ensureConfigDir() error {
 	dir := filepath.Dir(r.configPath)
 	return os.MkdirAll(dir, 0700)
@@ -78,7 +93,10 @@ func (r *LocalRepository) load() error {
 	*r.config = *fresh
 	r.diskStamp = stamp
 
-	needsSave := false
+	needsSave := r.settingsKeysMigrated
+	if needsSave {
+		logger.Log("Migrating legacy settings keys in %s", r.configPath)
+	}
 
 	if len(r.config.SelectedPATs) == 0 && r.config.ActivePAT != "" {
 		logger.Log("Migrating old config format: ActivePAT=%s -> SelectedPATs", r.config.ActivePAT)
@@ -108,7 +126,8 @@ func (r *LocalRepository) load() error {
 	return nil
 }
 
-// readConfig reads and parses the config file into a new Config, with its stamp.
+// readConfig reads and parses the config file into a new Config, with its stamp. Legacy settings
+// keys are read under their new names; load saves them so.
 func (r *LocalRepository) readConfig() (*Config, fileStamp, error) {
 	logger.Log("FILE_OPEN %s", r.configPath)
 	stamp, err := r.statConfig()
@@ -121,6 +140,12 @@ func (r *LocalRepository) readConfig() (*Config, fileStamp, error) {
 		logger.LogError("LOAD", r.configPath, err)
 		return nil, fileStamp{}, err
 	}
+	data, migrated, err := migrateSettingsKeys(data)
+	if err != nil {
+		logger.LogError("UNMARSHAL", r.configPath, err)
+		return nil, fileStamp{}, err
+	}
+	r.settingsKeysMigrated = migrated
 	fresh := &Config{PATs: []domain.PAT{}}
 	if err := json.Unmarshal(data, fresh); err != nil {
 		logger.LogError("UNMARSHAL", r.configPath, err)

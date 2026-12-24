@@ -98,7 +98,7 @@ func TestPipelineLogs_FollowReadsOnlyNewLines(t *testing.T) {
 	}
 
 	provider.logLines[testDeployLogID] = append(provider.logLines[testDeployLogID], "three")
-	m, cmd := m.handlePipelineLogTick(PipelineLogTickMsg{watchID: m.pipelineLogWatchID})
+	m, cmd := m.handlePipelineLogTick(PipelineLogTickMsg{generation: m.pipelineLogWatchGeneration})
 	if cmd == nil {
 		t.Fatal("expected a tick to reload the followed run")
 	}
@@ -118,14 +118,14 @@ func TestPipelineLogs_StaleOrUnfollowedTicksAreDropped(t *testing.T) {
 	provider := &mockPipelineProvider{run: &runningRun, logs: testLogs(domain.PipelineStatusRunning)}
 	m := openedLogsModel(t, provider, runningRun)
 
-	if _, cmd := m.handlePipelineLogTick(PipelineLogTickMsg{watchID: m.pipelineLogWatchID - 1}); cmd != nil {
+	if _, cmd := m.handlePipelineLogTick(PipelineLogTickMsg{generation: m.pipelineLogWatchGeneration - 1}); cmd != nil {
 		t.Error("expected a stale tick to be dropped")
 	}
 	m, _ = handleFollowKey(m)
 	if m.pipelineLogView.IsFollowing() {
 		t.Fatal("expected F to stop following")
 	}
-	if _, cmd := m.handlePipelineLogTick(PipelineLogTickMsg{watchID: m.pipelineLogWatchID}); cmd != nil {
+	if _, cmd := m.handlePipelineLogTick(PipelineLogTickMsg{generation: m.pipelineLogWatchGeneration}); cmd != nil {
 		t.Error("expected no reload while not following")
 	}
 }

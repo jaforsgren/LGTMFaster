@@ -470,9 +470,9 @@ func TestReloadPicksUpExternalConfigChanges(t *testing.T) {
 		t.Fatalf("Failed to read config file: %v", err)
 	}
 
-	edited := strings.Replace(string(data), `"HideOldOtherPRs": false`, `"HideOldOtherPRs": true`, 1)
+	edited := strings.Replace(string(data), `"hide_old_other_prs": false`, `"hide_old_other_prs": true`, 1)
 	if edited == string(data) {
-		t.Fatal("Expected to find HideOldOtherPRs field in config file")
+		t.Fatal("Expected to find hide_old_other_prs field in config file")
 	}
 
 	if err := os.WriteFile(repo.ConfigPath(), []byte(edited), 0600); err != nil {
@@ -692,8 +692,8 @@ func TestLoad_WritesTheDefaultAutoRefreshIntervalToTheConfigFile(t *testing.T) {
 	}
 
 	settings, _ := repo.GetSettings()
-	if settings.PipelineAutoRefreshSeconds != domain.DefaultPipelineAutoRefreshSeconds || settings.PipelineAutoRefreshEnabled {
-		t.Errorf("expected auto-refresh off with a %ds interval, got %+v", domain.DefaultPipelineAutoRefreshSeconds, settings)
+	if settings.AutoRefreshSeconds != domain.DefaultAutoRefreshSeconds || settings.AutoRefreshEnabled {
+		t.Errorf("expected auto-refresh off with a %ds interval, got %+v", domain.DefaultAutoRefreshSeconds, settings)
 	}
 	if settings.HideOldOtherPRsDays != 7 {
 		t.Errorf("expected the configured settings kept, got %+v", settings)
@@ -702,7 +702,7 @@ func TestLoad_WritesTheDefaultAutoRefreshIntervalToTheConfigFile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, setting := range []string{`"PipelineAutoRefreshSeconds": 15`, `"RecentBranchMinutes": 60`, `"DiffExclusions": []`} {
+	for _, setting := range []string{`"auto_refresh_seconds": 15`, `"recent_branch_minutes": 60`, `"diff_exclusions": []`} {
 		if !strings.Contains(string(written), setting) {
 			t.Errorf("expected %s written to the config file, got %s", setting, written)
 		}

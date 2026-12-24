@@ -101,12 +101,12 @@ type Model struct {
 	dashboardView       *views.DashboardViewModel
 	newsView            *views.NewsViewModel
 	// prInspectOrigin is the view a pull request was opened from, which going back returns to.
-	prInspectOrigin ViewState
-	mergeConflicts  mergeConflictCheck
-	recentBranches  recentBranches
-	pipelineWatchID int
-	// pipelineLogWatchID is the generation of the loop following a run's log.
-	pipelineLogWatchID int
+	prInspectOrigin         ViewState
+	mergeConflicts          mergeConflictCheck
+	recentBranches          recentBranches
+	pipelineWatchGeneration int
+	// pipelineLogWatchGeneration is the generation of the loop following a run's log.
+	pipelineLogWatchGeneration int
 	// pipelineRunOrigin is the view the open run was entered from, which going back returns to.
 	pipelineRunOrigin ViewState
 	repository        domain.Repository

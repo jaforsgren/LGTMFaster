@@ -109,34 +109,36 @@ func (pr PullRequest) IsClosed() bool {
 }
 
 const (
-	DefaultHideOldOtherPRsDays        = 30
-	DefaultPipelineAutoRefreshSeconds = 15
-	DefaultRecentBranchMinutes        = 60
-	DefaultNewsWindowHours            = 24
+	DefaultHideOldOtherPRsDays = 30
+	DefaultAutoRefreshSeconds  = 15
+	DefaultRecentBranchMinutes = 60
+	DefaultNewsWindowHours     = 24
 )
 
+// Settings are stored under "settings" in config.json; the keys were the Go field names until
+// storage migrated them to these snake_case ones.
 type Settings struct {
-	HideOldOtherPRs     bool
-	HideOldOtherPRsDays int
-	PipelineSortMode    PipelineSortMode
-	PRSortMode          PRSortMode
-	// PipelineAutoRefreshSeconds is how often the PR list, dashboard and pipeline views refresh while
-	// auto-refresh is on. The name predates the PR list refreshing and is kept for existing configs.
-	PipelineAutoRefreshSeconds int
-	// PipelineAutoRefreshEnabled turns auto-refresh on; it is off by default.
-	PipelineAutoRefreshEnabled bool
+	HideOldOtherPRs     bool             `json:"hide_old_other_prs"`
+	HideOldOtherPRsDays int              `json:"hide_old_other_prs_days"`
+	PipelineSortMode    PipelineSortMode `json:"pipeline_sort_mode"`
+	PRSortMode          PRSortMode       `json:"pr_sort_mode"`
+	// AutoRefreshSeconds is how often the PR list, dashboard and pipeline views refresh while
+	// auto-refresh is on.
+	AutoRefreshSeconds int `json:"auto_refresh_seconds"`
+	// AutoRefreshEnabled turns auto-refresh on; it is off by default.
+	AutoRefreshEnabled bool `json:"auto_refresh_enabled"`
 	// RecentBranchMinutes is how far back :pr looks for pushed branches to open a pull request from.
-	RecentBranchMinutes int
+	RecentBranchMinutes int `json:"recent_branch_minutes"`
 	// NewsWindowHours is how far back the dashboard's News pane looks on a pull request that was
 	// never opened; once opened, it shows what happened since.
-	NewsWindowHours int
+	NewsWindowHours int `json:"news_window_hours"`
 	// TopBarHidden collapses the top bar to give the content its rows; T toggles it.
-	TopBarHidden bool
+	TopBarHidden bool `json:"top_bar_hidden"`
 	// DiffExclusions are the patterns of the files X hides from a pull request's diff: "tests/" hides
 	// files under a folder of that name, "*.test.*" files whose name matches, "src/*.props" a path.
-	DiffExclusions []string
+	DiffExclusions []string `json:"diff_exclusions"`
 	// PRColors are the presets C colours a pull request with, picked by their position.
-	PRColors PRColorPalette
+	PRColors PRColorPalette `json:"pr_colors"`
 }
 
 // WithDefaults fills in the settings that are missing or out of range.
@@ -144,8 +146,8 @@ func (s Settings) WithDefaults() Settings {
 	if s.HideOldOtherPRsDays <= 0 {
 		s.HideOldOtherPRsDays = DefaultHideOldOtherPRsDays
 	}
-	if s.PipelineAutoRefreshSeconds <= 0 {
-		s.PipelineAutoRefreshSeconds = DefaultPipelineAutoRefreshSeconds
+	if s.AutoRefreshSeconds <= 0 {
+		s.AutoRefreshSeconds = DefaultAutoRefreshSeconds
 	}
 	if s.RecentBranchMinutes <= 0 {
 		s.RecentBranchMinutes = DefaultRecentBranchMinutes
@@ -171,8 +173,8 @@ func (s Settings) NewsWindow() time.Duration {
 	return time.Duration(s.WithDefaults().NewsWindowHours) * time.Hour
 }
 
-func (s Settings) PipelineAutoRefreshInterval() time.Duration {
-	return time.Duration(s.WithDefaults().PipelineAutoRefreshSeconds) * time.Second
+func (s Settings) AutoRefreshInterval() time.Duration {
+	return time.Duration(s.WithDefaults().AutoRefreshSeconds) * time.Second
 }
 
 // CommentSide says which version of a file an inline comment's line number refers to.

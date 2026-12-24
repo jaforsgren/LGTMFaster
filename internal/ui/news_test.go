@@ -95,7 +95,7 @@ func TestNews_RunsAlsoShowInTheDashboardsNewsPane(t *testing.T) {
 func TestNews_WatchTickReloadsRunsActivityAndPullRequests(t *testing.T) {
 	m, _ := openedNews(t)
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{watchID: m.pipelineWatchID})
+	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: m.pipelineWatchGeneration})
 
 	msgs := runCmd(cmd)
 	var runs, prs bool

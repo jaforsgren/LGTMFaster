@@ -2,10 +2,12 @@ package ui
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/storage"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
@@ -67,10 +69,12 @@ func withRepository(repository *mockRepository) testModelOption {
 }
 
 // newTestModel is a model sized to the layout test terminal on an empty mock repository, with HOME
-// in a temp directory so nothing touches the developer's config.
+// and the config directory in a temp directory so nothing touches the developer's config.
 func newTestModel(t *testing.T, opts ...testModelOption) Model {
 	t.Helper()
-	t.Setenv("HOME", t.TempDir())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv(storage.ConfigDirEnv, filepath.Join(home, "config"))
 	config := testModelConfig{
 		width:      layoutTestWidth,
 		height:     layoutTestHeight,

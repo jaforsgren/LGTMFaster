@@ -21,9 +21,9 @@ func TestAutoRefreshKey_AvailableInPRList(t *testing.T) {
 func TestPipelineWatchTick_KeepsTickingOutsidePipelineViews(t *testing.T) {
 	m := newPRTestModel(t, &mockProvider{})
 	m.state = ViewPRInspect
-	m.pipelineWatchID = 3
+	m.pipelineWatchGeneration = 3
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{watchID: 3})
+	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: 3})
 
 	if cmd == nil {
 		t.Error("expected the watch to keep ticking so the PR list refreshes once it is back on screen")

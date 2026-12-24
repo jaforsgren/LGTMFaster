@@ -39,7 +39,7 @@ type PipelineLogLinesFailedMsg struct {
 // PipelineLogTickMsg carries the follow generation it was scheduled for; ticks of an older one
 // are dropped.
 type PipelineLogTickMsg struct {
-	watchID int
+	generation int
 }
 
 // openPipelineLogs shows the logs of the inspected run, opening on the selected stage.
@@ -66,7 +66,7 @@ func (m Model) openPipelineLogs() (Model, tea.Cmd) {
 // leavePipelineLogs goes back to the run, stopping the follow loop.
 func (m Model) leavePipelineLogs() (Model, tea.Cmd) {
 	logger.Log("UI: Navigating back from Pipeline Logs to Pipeline Run")
-	m.pipelineLogWatchID++
+	m.pipelineLogWatchGeneration++
 	m.state = ViewPipelineRun
 	m.topBar.SetView(components.ViewNamePipelineRun)
 	m.updateShortcuts()
@@ -163,17 +163,17 @@ func (m Model) handlePipelineLogLinesFailed(msg PipelineLogLinesFailedMsg) (Mode
 // startPipelineLogFollow restarts the follow loop, which runs while the log view follows an
 // unfinished run. Bumping the generation stops the previous loop.
 func (m *Model) startPipelineLogFollow() tea.Cmd {
-	m.pipelineLogWatchID++
+	m.pipelineLogWatchGeneration++
 	run := m.pipelineLogView.GetRun()
 	if !m.pipelineLogView.IsFollowing() || run == nil || run.Status.IsFinished() {
 		return nil
 	}
-	return schedulePipelineLogTick(m.pipelineLogWatchID)
+	return schedulePipelineLogTick(m.pipelineLogWatchGeneration)
 }
 
-func schedulePipelineLogTick(watchID int) tea.Cmd {
+func schedulePipelineLogTick(generation int) tea.Cmd {
 	return tea.Tick(pipelineLogFollowInterval, func(time.Time) tea.Msg {
-		return PipelineLogTickMsg{watchID: watchID}
+		return PipelineLogTickMsg{generation: generation}
 	})
 }
 
@@ -181,20 +181,20 @@ func schedulePipelineLogTick(watchID int) tea.Cmd {
 // this last load has read its final lines.
 func (m Model) handlePipelineLogTick(msg PipelineLogTickMsg) (Model, tea.Cmd) {
 	run := m.pipelineLogView.GetRun()
-	if msg.watchID != m.pipelineLogWatchID || m.state != ViewPipelineLog || run == nil || !m.pipelineLogView.IsFollowing() {
+	if msg.generation != m.pipelineLogWatchGeneration || m.state != ViewPipelineLog || run == nil || !m.pipelineLogView.IsFollowing() {
 		return m, nil
 	}
 	load := m.loadPipelineLogs(*run)
 	if run.Status.IsFinished() {
 		return m, load
 	}
-	return m, tea.Batch(load, schedulePipelineLogTick(msg.watchID))
+	return m, tea.Batch(load, schedulePipelineLogTick(msg.generation))
 }
 
 func (m Model) toggleLogFollow() (Model, tea.Cmd) {
 	m.pipelineLogView.ToggleFollow()
 	if !m.pipelineLogView.IsFollowing() {
-		m.pipelineLogWatchID++
+		m.pipelineLogWatchGeneration++
 		return m, m.setStatus("Stopped following the log")
 	}
 	m.statusBar.SetMessage("Following the log", false)

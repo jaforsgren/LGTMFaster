@@ -286,7 +286,7 @@ func TestDashboard_WatchTickReloadsActiveRuns(t *testing.T) {
 	m, _ := activeRunsTestModel(t)
 	m, _ = m.openDashboard()
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{watchID: m.pipelineWatchID})
+	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: m.pipelineWatchGeneration})
 
 	if cmd == nil {
 		t.Error("expected the tick to reload the active runs")
