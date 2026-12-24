@@ -1,6 +1,6 @@
 # Configuration
 
-Everything is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): PATs, linked repositories, pipeline favorites, the last session and these settings (edit them with `:config`):
+Everything is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): PATs, linked repositories, pipeline favorites, the last session and these settings (edit them with `:config`). When you last opened each pull request, pipeline and run (for News and the unseen markers) is kept apart in `seen.json` in the same directory; older configs have those times moved there on the next start.
 
 | Setting | Default | |
 |---|---|---|
