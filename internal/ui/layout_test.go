@@ -44,7 +44,7 @@ func assertFillsTerminal(t *testing.T, name string, m Model, width, height int) 
 	}
 }
 
-func TestView_FillsTerminalExactlyInEveryState(t *testing.T) {
+func TestViewFillsTerminalInEveryState(t *testing.T) {
 	for _, size := range []struct{ width, height int }{{layoutTestWidth, layoutTestHeight}, {100, 30}} {
 		m := newTestModel(t, withSize(size.width, size.height))
 		m.prListView.SetPRs(layoutTestPRs())
