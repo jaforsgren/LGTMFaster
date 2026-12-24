@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/fsutil"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 )
 
@@ -213,7 +214,7 @@ func (r *LocalRepository) save() error {
 	}
 
 	logger.Log("FILE_WRITE %s", r.configPath)
-	if err := os.WriteFile(r.configPath, data, 0600); err != nil {
+	if err := fsutil.WriteFilePrivate(r.configPath, data); err != nil {
 		logger.LogError("SAVE", r.configPath, err)
 		return err
 	}

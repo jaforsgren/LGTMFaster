@@ -731,3 +731,42 @@ func TestLoad_KeepsTheConfiguredDiffExclusions(t *testing.T) {
 		t.Errorf("expected the configured exclusions, got %q", settings.DiffExclusions)
 	}
 }
+
+func TestSave_KeepsASymlinkedConfigALinkAndOwnerOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	target := filepath.Join(t.TempDir(), "dotfiles", "config.json")
+	if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte(`{"settings": {}}`), 0644); err != nil {
+		t.Fatal(err)
+	}
+	configDir := filepath.Join(home, ".lgtmfaster")
+	if err := os.MkdirAll(configDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(configDir, "config.json")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+
+	repo, err := NewLocalRepository()
+	if err != nil {
+		t.Fatalf("Failed to create repository: %v", err)
+	}
+	if err := repo.SaveSettings(domain.Settings{TopBarHidden: true}); err != nil {
+		t.Fatalf("Failed to save settings: %v", err)
+	}
+
+	if info, err := os.Lstat(link); err != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("expected %s to remain a symlink", link)
+	}
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0600 {
+		t.Errorf("expected the config owner-only, got %v", info.Mode().Perm())
+	}
+}
