@@ -3,14 +3,12 @@ package ui
 import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 // The layout constants every view's height derives from; see kit.ContentHeight.
 const (
-	topBarHeight     = components.TopBarHeight
 	commandBarHeight = kit.CommandBarHeight
 	statusBarHeight  = kit.StatusBarHeight
 	minContentHeight = kit.MinContentHeight
@@ -37,7 +35,17 @@ func (m Model) visibleTopBarHeight() int {
 	if m.topBarHidden {
 		return 0
 	}
-	return topBarHeight
+	return m.topBar.Height()
+}
+
+// resizeOnTopBarHeightChange resizes the views when the top bar grew or shrank, which it does as
+// the view's shortcuts stop or start fitting side by side.
+func (m Model) resizeOnTopBarHeightChange() Model {
+	if height := m.visibleTopBarHeight(); height != m.sizedTopBarHeight {
+		m.sizedTopBarHeight = height
+		m.resizeViews()
+	}
+	return m
 }
 
 // handleToggleTopBarKey shows or hides the top bar and saves the choice for the next start.

@@ -96,6 +96,7 @@ type Model struct {
 	newPRView           *views.NewPRViewModel
 	extensionFilterView *views.ExtensionFilterViewModel
 	topBarHidden        bool
+	sizedTopBarHeight   int
 	workItemPickerView  *views.WorkItemPickerViewModel
 	mergeRunsView       *views.MergeRunsViewModel
 	dashboardView       *views.DashboardViewModel
@@ -265,6 +266,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.update(msg)
 	if model, ok := next.(Model); ok {
 		model.updateShortcuts()
+		return model.resizeOnTopBarHeightChange(), cmd
 	}
 	return next, cmd
 }

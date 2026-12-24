@@ -28,11 +28,12 @@ const (
 
 const (
 	topBarSectionRows = 6 // rows under each section heading
-	// TopBarHeight is the rendered height of the top bar.
-	TopBarHeight  = kit.TopBarChromeRows + topBarSectionRows
-	topBarTitle   = "LGTMFaster"
-	topBarNameMax = 25
-	topBarPathMax = 35
+	// topBarMaxShortcutRows is how tall the shortcuts may grow the top bar when they don't fit
+	// side by side.
+	topBarMaxShortcutRows = 10
+	topBarTitle           = "LGTMFaster"
+	topBarNameMax         = 25
+	topBarPathMax         = 35
 	// topBarContextMax caps the context column, so a long repository, path or branch name never
 	// leaves the shortcuts without room.
 	topBarContextMax      = 70
@@ -61,8 +62,9 @@ var (
 	topBarSeparatorStyle = lipgloss.NewStyle().Foreground(theme.ColorBorder)
 
 	topBarLayout = kit.TopBar{
-		Title:       topBarTitle,
-		SectionRows: topBarSectionRows,
+		Title:           topBarTitle,
+		SectionRows:     topBarSectionRows,
+		MaxShortcutRows: topBarMaxShortcutRows,
 		Styles: kit.TopBarStyles{
 			Bar:                 titleStyle,
 			Title:               titleOrangeStyle,
@@ -240,11 +242,19 @@ func (m *TopBarModel) SetExcludedFiles(state ExcludedFilesState) {
 // View lays the context, the accounts and the shortcuts out as headed sections divided by
 // vertical rules.
 func (m *TopBarModel) View() string {
-	sections := []kit.TopBarSection{
+	return topBarLayout.Render(m.width, m.sections(), m.shortcuts)
+}
+
+// Height is the rendered height, which grows while the shortcuts don't fit side by side.
+func (m *TopBarModel) Height() int {
+	return topBarLayout.Height(m.width, m.sections(), m.shortcuts)
+}
+
+func (m *TopBarModel) sections() []kit.TopBarSection {
+	return []kit.TopBarSection{
 		{Heading: "CONTEXT", Lines: m.buildContextInfo()},
 		{Heading: m.accountsHeading(), Lines: m.buildAccountsSection()},
 	}
-	return topBarLayout.Render(m.width, sections, m.shortcuts)
 }
 
 // truncatePathStart keeps the end of a path, which is the part that tells repositories apart.

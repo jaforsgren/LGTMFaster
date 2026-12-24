@@ -48,8 +48,8 @@ func TestTopBarView_HasFixedHeightAndNeverWraps(t *testing.T) {
 
 	view := m.View()
 
-	if height := lipgloss.Height(view); height != TopBarHeight {
-		t.Errorf("expected height %d, got %d", TopBarHeight, height)
+	if height := lipgloss.Height(view); height != m.Height() {
+		t.Errorf("expected height %d, got %d", m.Height(), height)
 	}
 	for line := range strings.SplitSeq(view, "\n") {
 		if lipgloss.Width(line) > narrowTerminal {
@@ -62,8 +62,8 @@ func TestTopBarView_KeepsHeightWithShortSections(t *testing.T) {
 	m := NewTopBar()
 	m.SetWidth(wideTerminal)
 
-	if height := lipgloss.Height(m.View()); height != TopBarHeight {
-		t.Errorf("expected height %d, got %d", TopBarHeight, height)
+	if height := lipgloss.Height(m.View()); height != m.Height() {
+		t.Errorf("expected height %d, got %d", m.Height(), height)
 	}
 }
 
