@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type workItemsState int
@@ -25,15 +26,15 @@ const (
 	noWorkItemDescription    = "No description."
 	workItemHeaderFormat     = "#%d %s"
 	workItemStateSeparator   = " · "
-	defaultWorkItemColor     = lipgloss.Color("7")
+	defaultWorkItemColor     = theme.ColorText
 )
 
 // workItemTypeColors tells Azure DevOps work item types and GitHub issues apart at a glance.
 var workItemTypeColors = map[string]lipgloss.Color{
-	"Bug":        lipgloss.Color("#EF4444"),
-	"Task":       lipgloss.Color("#FBBF24"),
-	"User Story": lipgloss.Color("#3B82F6"),
-	"Issue":      lipgloss.Color("#10B981"),
+	"Bug":        theme.ColorError,
+	"Task":       theme.ColorHighlight,
+	"User Story": theme.ColorInfo,
+	"Issue":      theme.ColorSuccess,
 }
 
 func workItemTypeColor(workItemType string) lipgloss.Color {

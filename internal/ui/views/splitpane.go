@@ -4,6 +4,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -12,7 +13,7 @@ const (
 )
 
 var (
-	favoriteStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#FBBF24"))
+	favoriteStyle = lipgloss.NewStyle().Foreground(theme.ColorHighlight)
 
 	splitStyles = kit.SplitStyles{
 		ListBorder:   mainWindowBorderColor,

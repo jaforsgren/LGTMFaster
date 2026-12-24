@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -47,17 +48,17 @@ const (
 )
 
 var (
-	titleStyle           = lipgloss.NewStyle().Foreground(lipgloss.Color("6")).Background(lipgloss.Color("#000000"))
-	titleOrangeStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true)
-	labelOrangeStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
-	valueWhiteStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
-	dimStyle             = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	activeStyle          = lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Bold(true)
-	autoRefreshOffStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Bold(true)
-	shortcutBlueStyle    = lipgloss.NewStyle().Foreground(lipgloss.Color("33")).Bold(true)
-	descGrayStyle        = lipgloss.NewStyle().Foreground(lipgloss.Color("246"))
-	topBarHeadingStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("240")).Bold(true)
-	topBarSeparatorStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
+	titleStyle           = lipgloss.NewStyle().Foreground(theme.ColorTitle).Background(theme.ColorBarBackground)
+	titleOrangeStyle     = lipgloss.NewStyle().Foreground(theme.ColorLabel).Bold(true)
+	labelOrangeStyle     = lipgloss.NewStyle().Foreground(theme.ColorLabel)
+	valueWhiteStyle      = lipgloss.NewStyle().Foreground(theme.ColorTextBright)
+	dimStyle             = lipgloss.NewStyle().Foreground(theme.ColorDim)
+	activeStyle          = lipgloss.NewStyle().Foreground(theme.ColorOK).Bold(true)
+	autoRefreshOffStyle  = lipgloss.NewStyle().Foreground(theme.ColorAlert).Bold(true)
+	shortcutBlueStyle    = lipgloss.NewStyle().Foreground(theme.ColorShortcut).Bold(true)
+	descGrayStyle        = lipgloss.NewStyle().Foreground(theme.ColorHelp)
+	topBarHeadingStyle   = lipgloss.NewStyle().Foreground(theme.ColorDim).Bold(true)
+	topBarSeparatorStyle = lipgloss.NewStyle().Foreground(theme.ColorBorder)
 
 	topBarLayout = kit.TopBar{
 		Title:       topBarTitle,
@@ -346,20 +347,20 @@ type badgeAppearance struct {
 }
 
 var prStatusBadges = map[string]badgeAppearance{
-	"merged": {"MERGED ✓", lipgloss.Color("10")},
-	"closed": {"CLOSED", lipgloss.Color("8")},
+	"merged": {"MERGED ✓", theme.ColorOK},
+	"closed": {"CLOSED", theme.ColorFaint},
 }
 
 var prApprovalBadges = map[string]badgeAppearance{
-	"approved":          {"APPROVED ✓", lipgloss.Color("10")},
-	"changes_requested": {"CHANGES ✗", lipgloss.Color("9")},
-	"pending":           {"PENDING ◯", lipgloss.Color("214")},
+	"approved":          {"APPROVED ✓", theme.ColorOK},
+	"changes_requested": {"CHANGES ✗", theme.ColorAlert},
+	"pending":           {"PENDING ◯", theme.ColorLabel},
 }
 
 var mergeConflictBadges = map[domain.MergeConflictStatus]badgeAppearance{
-	domain.MergeConflictNone:     {"NO CONFLICTS ✓", lipgloss.Color("10")},
-	domain.MergeConflictFound:    {"CONFLICTS ✗", lipgloss.Color("9")},
-	domain.MergeConflictChecking: {"CHECKING MERGE…", lipgloss.Color("246")},
+	domain.MergeConflictNone:     {"NO CONFLICTS ✓", theme.ColorOK},
+	domain.MergeConflictFound:    {"CONFLICTS ✗", theme.ColorAlert},
+	domain.MergeConflictChecking: {"CHECKING MERGE…", theme.ColorHelp},
 }
 
 const prStatusOpen = "open"
@@ -367,7 +368,7 @@ const prStatusOpen = "open"
 func (m *TopBarModel) statusBadge() string {
 	appearance, ok := prStatusBadges[m.prStatus]
 	if m.prStatus == prStatusOpen {
-		appearance, ok = badgeAppearance{"OPEN", lipgloss.Color("214")}, true
+		appearance, ok = badgeAppearance{"OPEN", theme.ColorLabel}, true
 	}
 	if !ok {
 		return ""

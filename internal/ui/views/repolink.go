@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/git"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type RepoLinkViewModel struct {
@@ -212,7 +213,7 @@ func (m *RepoLinkViewModel) View() string {
 	var b strings.Builder
 
 	titleStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7C3AED")).
+		Foreground(theme.ColorAccent).
 		Bold(true).
 		Padding(1, 0)
 
@@ -220,7 +221,7 @@ func (m *RepoLinkViewModel) View() string {
 	b.WriteString("\n\n")
 
 	repoStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#10B981")).
+		Foreground(theme.ColorSuccess).
 		Bold(true)
 
 	b.WriteString("Remote: ")
@@ -228,7 +229,7 @@ func (m *RepoLinkViewModel) View() string {
 	b.WriteString("\n\n")
 
 	labelStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#9CA3AF"))
+		Foreground(theme.ColorSubtle)
 
 	b.WriteString(labelStyle.Render("Local Path:"))
 	b.WriteString("\n")
@@ -237,12 +238,12 @@ func (m *RepoLinkViewModel) View() string {
 
 	if m.errorMessage != "" {
 		errorStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#EF4444"))
+			Foreground(theme.ColorError)
 		b.WriteString(errorStyle.Render("⚠ " + m.errorMessage))
 		b.WriteString("\n")
 	} else if m.isValidRepo {
 		successStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#10B981"))
+			Foreground(theme.ColorSuccess)
 		b.WriteString(successStyle.Render("✓ Valid git repository"))
 		b.WriteString("\n")
 	}
@@ -250,7 +251,7 @@ func (m *RepoLinkViewModel) View() string {
 	if len(m.suggestions) > 0 {
 		b.WriteString("\n")
 		suggestLabelStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#6B7280")).
+			Foreground(theme.ColorMuted).
 			Italic(true)
 		b.WriteString(suggestLabelStyle.Render("Suggestions (Tab to select, Up/Down to navigate):"))
 		b.WriteString("\n")
@@ -258,12 +259,12 @@ func (m *RepoLinkViewModel) View() string {
 		for i, suggestion := range m.suggestions {
 			if i == m.selectedIdx {
 				selectedStyle := lipgloss.NewStyle().
-					Foreground(lipgloss.Color("#7C3AED")).
+					Foreground(theme.ColorAccent).
 					Bold(true)
 				b.WriteString(selectedStyle.Render("▸ " + suggestion))
 			} else {
 				normalStyle := lipgloss.NewStyle().
-					Foreground(lipgloss.Color("#9CA3AF"))
+					Foreground(theme.ColorSubtle)
 				b.WriteString(normalStyle.Render("  " + suggestion))
 			}
 			b.WriteString("\n")
@@ -272,7 +273,7 @@ func (m *RepoLinkViewModel) View() string {
 
 	b.WriteString("\n")
 	helpStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#6B7280")).
+		Foreground(theme.ColorMuted).
 		Italic(true)
 
 	help := "Enter: Confirm | Tab: Complete | ↑/↓: Navigate | Esc: Cancel"
@@ -280,7 +281,7 @@ func (m *RepoLinkViewModel) View() string {
 
 	boxStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#7C3AED")).
+		BorderForeground(theme.ColorPopup).
 		Padding(1, 2).
 		Width(m.width - 4)
 

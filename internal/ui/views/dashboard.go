@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -119,17 +120,17 @@ func dashboardPanePosition(section int) (column, row int) {
 }
 
 var checkAppearances = map[domain.CheckState]prCategoryAppearance{
-	domain.CheckStatePassing: {icon: "✓", color: lipgloss.Color("#10B981")},
-	domain.CheckStateFailing: {icon: "✗", color: lipgloss.Color("#EF4444")},
-	domain.CheckStatePending: {icon: "●", color: lipgloss.Color("#3B82F6")},
-	domain.CheckStateNone:    {icon: "○", color: lipgloss.Color("#6B7280")},
+	domain.CheckStatePassing: {icon: "✓", color: theme.ColorSuccess},
+	domain.CheckStateFailing: {icon: "✗", color: theme.ColorError},
+	domain.CheckStatePending: {icon: "●", color: theme.ColorInfo},
+	domain.CheckStateNone:    {icon: "○", color: theme.ColorMuted},
 }
 
 var activityAppearances = map[domain.ActivityKind]prCategoryAppearance{
-	domain.ActivityKindOpened:  {icon: "●", color: lipgloss.Color("#A855F7")},
-	domain.ActivityKindPush:    {icon: "↑", color: lipgloss.Color("#3B82F6")},
-	domain.ActivityKindComment: {icon: "✎", color: lipgloss.Color("#F59E0B")},
-	domain.ActivityKindReview:  {icon: "★", color: lipgloss.Color("#10B981")},
+	domain.ActivityKindOpened:  {icon: "●", color: theme.ColorOpened},
+	domain.ActivityKindPush:    {icon: "↑", color: theme.ColorInfo},
+	domain.ActivityKindComment: {icon: "✎", color: theme.ColorWarning},
+	domain.ActivityKindReview:  {icon: "★", color: theme.ColorSuccess},
 }
 
 // DashboardViewModel shows the loaded pull requests in a fixed grid of panes, one per section, each
@@ -916,7 +917,7 @@ func (m *DashboardViewModel) prRow(pr domain.PullRequest) kit.ListRow {
 		appearance := checkAppearances[checks.State]
 		row.Icon = kit.RenderListIcon(appearance.icon, appearance.color)
 	case m.checksPending[pr.Key()]:
-		row.Icon = kit.RenderListIcon(checksLoadingIcon, lipgloss.Color("#6B7280"))
+		row.Icon = kit.RenderListIcon(checksLoadingIcon, theme.ColorMuted)
 	}
 	if failing := checks.Failing(); len(failing) > 0 {
 		row.Values[prTitleValue] = fmt.Sprintf(dashboardFailingFormat, row.Values[prTitleValue], strings.Join(failing, ", "))

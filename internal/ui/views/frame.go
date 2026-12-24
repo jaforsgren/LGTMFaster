@@ -1,14 +1,14 @@
 package views
 
 import (
-	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 var (
-	mainWindowBorderColor  = lipgloss.Color("81")
-	detailPaneBorderColor  = lipgloss.Color("5")
-	focusedPaneBorderColor = lipgloss.Color("11")
+	mainWindowBorderColor  = theme.ColorWindow
+	detailPaneBorderColor  = theme.ColorDetailBorder
+	focusedPaneBorderColor = theme.ColorFocus
 )
 
 // MainWindowContentSize is the room left for a view's content once the main window's border and

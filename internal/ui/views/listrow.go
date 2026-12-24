@@ -3,6 +3,7 @@ package views
 import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -12,16 +13,16 @@ const (
 )
 
 var (
-	listHeaderStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("240")).Bold(true)
-	listSelectedRowStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("1")).Background(lipgloss.Color("#000000")).Bold(true)
-	listRowStyle         = lipgloss.NewStyle().Foreground(lipgloss.Color("7"))
-	listMutedStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
-	listTitleStyle       = lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
-	listDividerStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("238"))
-	detailLabelStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true)
-	detailValueStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("15"))
-	searchLabelStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("#F59E0B")).Bold(true)
-	searchMatchStyle     = lipgloss.NewStyle().Background(lipgloss.Color("236"))
+	listHeaderStyle      = lipgloss.NewStyle().Foreground(theme.ColorDim).Bold(true)
+	listSelectedRowStyle = lipgloss.NewStyle().Foreground(theme.ColorSelectedText).Background(theme.ColorSelected).Bold(true)
+	listRowStyle         = lipgloss.NewStyle().Foreground(theme.ColorText)
+	listMutedStyle       = lipgloss.NewStyle().Foreground(theme.ColorFaint)
+	listTitleStyle       = lipgloss.NewStyle().Foreground(theme.ColorListTitle)
+	listDividerStyle     = lipgloss.NewStyle().Foreground(theme.ColorBorder)
+	detailLabelStyle     = lipgloss.NewStyle().Foreground(theme.ColorLabel).Bold(true)
+	detailValueStyle     = lipgloss.NewStyle().Foreground(theme.ColorTextBright)
+	searchLabelStyle     = lipgloss.NewStyle().Foreground(theme.ColorWarning).Bold(true)
+	searchMatchStyle     = lipgloss.NewStyle().Background(theme.ColorSearchMatch)
 
 	listStyles = kit.ListStyles{
 		Title:       listTitleStyle,

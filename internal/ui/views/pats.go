@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type PATItem struct {
@@ -265,7 +266,7 @@ func (m *PATsViewModel) viewFormMode() string {
 	}
 
 	title := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7C3AED")).
+		Foreground(theme.ColorAccent).
 		Bold(true).
 		Render(titleText)
 
@@ -282,7 +283,7 @@ func (m *PATsViewModel) viewFormMode() string {
 	b.WriteString(m.organizationInput.View() + "\n\n")
 
 	help := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#6B7280")).
+		Foreground(theme.ColorMuted).
 		Italic(true).
 		Render("Tab: Next | Shift+Tab: Previous | Enter: Save | Esc: Cancel")
 

@@ -135,7 +135,7 @@ type Model struct {
 func NewModel(repository domain.Repository) Model {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
-	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("#7C3AED"))
+	s.Style = spinnerStyle
 
 	prListView := views.NewPRListView()
 	dashboardView := views.NewDashboardView()

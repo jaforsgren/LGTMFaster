@@ -4,15 +4,16 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 var logViewStyles = kit.LogViewStyles{
-	Box:   lipgloss.NewStyle().BorderForeground(lipgloss.Color("#7C3AED")),
-	Title: lipgloss.NewStyle().Foreground(lipgloss.Color("#7C3AED")).Bold(true),
-	Empty: lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280")).Italic(true),
-	Line:  lipgloss.NewStyle().Foreground(lipgloss.Color("#E5E7EB")),
-	Error: lipgloss.NewStyle().Foreground(lipgloss.Color("#EF4444")),
-	Help:  lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280")).Italic(true),
+	Box:   lipgloss.NewStyle().BorderForeground(theme.ColorPopup),
+	Title: lipgloss.NewStyle().Foreground(theme.ColorAccent).Bold(true),
+	Empty: lipgloss.NewStyle().Foreground(theme.ColorMuted).Italic(true),
+	Line:  lipgloss.NewStyle().Foreground(theme.ColorLogText),
+	Error: lipgloss.NewStyle().Foreground(theme.ColorError),
+	Help:  lipgloss.NewStyle().Foreground(theme.ColorMuted).Italic(true),
 }
 
 // LogsViewModel is the :logs overlay over the session log.

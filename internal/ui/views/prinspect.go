@@ -11,6 +11,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/markdown"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type PRInspectMode int
@@ -77,7 +78,7 @@ func NewPRInspectView() *PRInspectViewModel {
 		currentFile:  0,
 		showComments: false,
 		mode:         PRInspectModeDescription,
-		mdRenderer:   markdown.NewRenderer(markdown.DefaultStyles()),
+		mdRenderer:   markdown.NewRenderer(markdown.DefaultStyles(theme.ColorAccent)),
 	}
 }
 
@@ -463,7 +464,7 @@ const (
 	diffViewModeCompact = "compact"
 )
 
-var prInspectStatusStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("8"))
+var prInspectStatusStyle = lipgloss.NewStyle().Foreground(theme.ColorFaint)
 
 // View frames the content in the main window, beside the work items pane when it is open.
 func (m *PRInspectViewModel) View() string {
@@ -552,14 +553,14 @@ func (m *PRInspectViewModel) renderPRHeader() string {
 	var b strings.Builder
 
 	titleStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7C3AED")).
+		Foreground(theme.ColorAccent).
 		Bold(true)
 
 	b.WriteString(titleStyle.Render(m.pr.Title))
 	b.WriteString("\n")
 
 	metaStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#6B7280"))
+		Foreground(theme.ColorMuted)
 
 	meta := fmt.Sprintf("%s #%d | %s → %s | by %s",
 		m.pr.Repository.FullName,
@@ -575,11 +576,11 @@ func (m *PRInspectViewModel) renderPRHeader() string {
 	statusText := string(m.pr.Status)
 	switch m.pr.Status {
 	case domain.PRStatusOpen:
-		statusStyle = statusStyle.Foreground(lipgloss.Color("#10B981"))
+		statusStyle = statusStyle.Foreground(theme.ColorSuccess)
 	case domain.PRStatusClosed:
-		statusStyle = statusStyle.Foreground(lipgloss.Color("#EF4444"))
+		statusStyle = statusStyle.Foreground(theme.ColorError)
 	case domain.PRStatusMerged:
-		statusStyle = statusStyle.Foreground(lipgloss.Color("#7C3AED"))
+		statusStyle = statusStyle.Foreground(theme.ColorAccent)
 	}
 
 	if m.pr.IsDraft {
@@ -590,7 +591,7 @@ func (m *PRInspectViewModel) renderPRHeader() string {
 	b.WriteString("\n")
 
 	if m.pr.Description != "" {
-		dividerStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#374151"))
+		dividerStyle := lipgloss.NewStyle().Foreground(theme.ColorSurface)
 		divider := strings.Repeat("─", max(m.viewport.Width-4, 0))
 		b.WriteString("\n")
 		b.WriteString(dividerStyle.Render(divider))
@@ -602,9 +603,9 @@ func (m *PRInspectViewModel) renderPRHeader() string {
 }
 
 var fileHeaderStyle = lipgloss.NewStyle().
-	Foreground(lipgloss.Color("#7C3AED")).
+	Foreground(theme.ColorAccent).
 	Bold(true).
-	Background(lipgloss.Color("#1F2937")).
+	Background(theme.ColorSurfaceDark).
 	Padding(0, 1)
 
 // renderDiffHeader names the shown file (and commit), with a blank row under it. It stays above
@@ -643,7 +644,7 @@ func (m *PRInspectViewModel) renderDiff() string {
 	lineIdx := 0
 	for hunkIdx, hunk := range file.Hunks {
 		hunkHeaderStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#3B82F6"))
+			Foreground(theme.ColorInfo)
 
 		hasVisibleLines := m.diffViewMode == DiffViewModeFull || m.hunkHasChanges(hunk)
 		if hasVisibleLines {
@@ -685,11 +686,11 @@ func (m *PRInspectViewModel) renderDiffLine(line domain.DiffLine, lineIdx, gutte
 
 	switch line.Type {
 	case "add":
-		style = style.Foreground(lipgloss.Color("#10B981"))
+		style = style.Foreground(theme.ColorSuccess)
 	case "delete":
-		style = style.Foreground(lipgloss.Color("#EF4444"))
+		style = style.Foreground(theme.ColorError)
 	default:
-		style = style.Foreground(lipgloss.Color("#6B7280"))
+		style = style.Foreground(theme.ColorMuted)
 	}
 
 	if m.search.Matches(line.Content) {
@@ -703,7 +704,7 @@ func (m *PRInspectViewModel) renderDiffLine(line domain.DiffLine, lineIdx, gutte
 	prefix := ""
 	if isCursor {
 		prefix = "► "
-		style = style.Bold(true).Background(lipgloss.Color("#374151")).Underline(true)
+		style = style.Bold(true).Background(theme.ColorSurface).Underline(true)
 	} else {
 		prefix = "  "
 	}
@@ -743,7 +744,7 @@ func (m *PRInspectViewModel) renderComments(filePath string) string {
 
 	b.WriteString("\n")
 	commentHeaderStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#F59E0B")).
+		Foreground(theme.ColorWarning).
 		Bold(true)
 	b.WriteString(commentHeaderStyle.Render("Comments"))
 	b.WriteString("\n\n")
@@ -757,7 +758,7 @@ func (m *PRInspectViewModel) renderComments(filePath string) string {
 
 	if len(relevantComments) == 0 {
 		b.WriteString(lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#6B7280")).
+			Foreground(theme.ColorMuted).
 			Italic(true).
 			Render("No comments"))
 		return b.String()
@@ -765,7 +766,7 @@ func (m *PRInspectViewModel) renderComments(filePath string) string {
 
 	for _, comment := range relevantComments {
 		authorStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#7C3AED")).
+			Foreground(theme.ColorAccent).
 			Bold(true)
 
 		b.WriteString(authorStyle.Render(comment.Author.Username))
@@ -775,7 +776,7 @@ func (m *PRInspectViewModel) renderComments(filePath string) string {
 		b.WriteString(":\n")
 
 		commentStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#F9FAFB")).
+			Foreground(theme.ColorTextLight).
 			PaddingLeft(2)
 		b.WriteString(commentStyle.Render(comment.Body))
 		b.WriteString("\n\n")
@@ -860,7 +861,7 @@ func (m *PRInspectViewModel) renderCommits() string {
 		b.WriteString(listStyles.RenderRows(columns, len(m.commits), m.commitCursor, func(i int) kit.ListRow {
 			commit := m.commits[i]
 			return kit.ListRow{
-				Icon:   kit.RenderListIcon("●", lipgloss.Color("214")),
+				Icon:   kit.RenderListIcon("●", theme.ColorLabel),
 				Values: []string{commit.ShortID(), commit.Subject(), commit.Author.Username, kit.FormatOptionalAge(commit.Date)},
 				Style:  listRowStyle,
 			}

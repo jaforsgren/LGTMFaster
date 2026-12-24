@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 // PipelineTriggerAction is what a key press in the trigger form asks the app to do.
@@ -38,7 +39,7 @@ const (
 var (
 	errTriggerNoBranch      = errors.New("choose a branch to run on")
 	errTriggerUnknownBranch = errors.New("the branch does not exist")
-	triggerChoiceStyle      = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
+	triggerChoiceStyle      = lipgloss.NewStyle().Foreground(theme.ColorLabel)
 )
 
 // triggerParameter is a parameter and the value entered for it. A parameter with fixed values (or

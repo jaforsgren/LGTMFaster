@@ -3,10 +3,25 @@ package markdown
 import (
 	"strings"
 	"testing"
+
+	"github.com/charmbracelet/lipgloss"
 )
 
+// testAccent is the heading colour the tests render with.
+const testAccent = lipgloss.Color("#7C3AED")
+
+func TestDefaultStyles_HeadingsTakeTheAccent(t *testing.T) {
+	accent := lipgloss.Color("#aa4466")
+	styles := DefaultStyles(accent)
+	for name, style := range map[string]lipgloss.Style{"H1": styles.H1, "H2": styles.H2, "H3": styles.H3, "H4": styles.H4} {
+		if style.GetForeground() != accent {
+			t.Errorf("%s foreground = %v, want %v", name, style.GetForeground(), accent)
+		}
+	}
+}
+
 func TestRenderer_EmptyText(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("")
 
 	if result != "" {
@@ -15,7 +30,7 @@ func TestRenderer_EmptyText(t *testing.T) {
 }
 
 func TestRenderer_PlainText(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("Hello world")
 
 	if !strings.Contains(result, "Hello world") {
@@ -24,7 +39,7 @@ func TestRenderer_PlainText(t *testing.T) {
 }
 
 func TestRenderer_H1(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("# Heading 1")
 
 	if !strings.Contains(result, "Heading 1") {
@@ -36,7 +51,7 @@ func TestRenderer_H1(t *testing.T) {
 }
 
 func TestRenderer_H2(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("## Heading 2")
 
 	if !strings.Contains(result, "Heading 2") {
@@ -45,7 +60,7 @@ func TestRenderer_H2(t *testing.T) {
 }
 
 func TestRenderer_H3(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("### Heading 3")
 
 	if !strings.Contains(result, "Heading 3") {
@@ -54,7 +69,7 @@ func TestRenderer_H3(t *testing.T) {
 }
 
 func TestRenderer_BulletList(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 
 	tests := []struct {
 		input    string
@@ -77,7 +92,7 @@ func TestRenderer_BulletList(t *testing.T) {
 }
 
 func TestRenderer_NumberedList(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("1. First item\n2. Second item\n3. Third item")
 
 	if !strings.Contains(result, "First item") {
@@ -89,7 +104,7 @@ func TestRenderer_NumberedList(t *testing.T) {
 }
 
 func TestRenderer_HorizontalRule(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	r.SetWidth(40)
 
 	tests := []string{"---", "***", "___", "----", "- - -"}
@@ -103,7 +118,7 @@ func TestRenderer_HorizontalRule(t *testing.T) {
 }
 
 func TestRenderer_Bold(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("This is **bold** text")
 
 	if !strings.Contains(result, "bold") {
@@ -115,7 +130,7 @@ func TestRenderer_Bold(t *testing.T) {
 }
 
 func TestRenderer_Italic(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("This is *italic* text")
 
 	if !strings.Contains(result, "italic") {
@@ -127,7 +142,7 @@ func TestRenderer_Italic(t *testing.T) {
 }
 
 func TestRenderer_BoldItalic(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("This is ***bold italic*** text")
 
 	if !strings.Contains(result, "bold italic") {
@@ -139,7 +154,7 @@ func TestRenderer_BoldItalic(t *testing.T) {
 }
 
 func TestRenderer_InlineCode(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("Use `code` here")
 
 	if !strings.Contains(result, "code") {
@@ -151,7 +166,7 @@ func TestRenderer_InlineCode(t *testing.T) {
 }
 
 func TestRenderer_CodeBlock(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	input := "```\nfunc main() {\n    fmt.Println(\"Hello\")\n}\n```"
 	result := r.Render(input)
 
@@ -164,7 +179,7 @@ func TestRenderer_CodeBlock(t *testing.T) {
 }
 
 func TestRenderer_Link(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("Check out [this link](https://example.com)")
 
 	if !strings.Contains(result, "this link") {
@@ -176,7 +191,7 @@ func TestRenderer_Link(t *testing.T) {
 }
 
 func TestRenderer_Blockquote(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	result := r.Render("> This is a quote")
 
 	if !strings.Contains(result, "This is a quote") {
@@ -185,7 +200,7 @@ func TestRenderer_Blockquote(t *testing.T) {
 }
 
 func TestRenderer_MixedContent(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	input := `# Title
 
 This is a **description** with some *emphasis*.
@@ -221,7 +236,7 @@ Check the [docs](https://docs.example.com) for more info.`
 }
 
 func TestRenderer_SetWidth(t *testing.T) {
-	r := NewRenderer(DefaultStyles())
+	r := NewRenderer(DefaultStyles(testAccent))
 	r.SetWidth(50)
 
 	result := r.Render("---")
@@ -233,7 +248,7 @@ func TestRenderer_SetWidth(t *testing.T) {
 }
 
 func TestDefaultStyles_ReturnsValidStyles(t *testing.T) {
-	styles := DefaultStyles()
+	styles := DefaultStyles(testAccent)
 
 	testText := "test"
 	h1Rendered := styles.H1.Render(testText)

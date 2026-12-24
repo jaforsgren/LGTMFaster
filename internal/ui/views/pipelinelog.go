@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -25,10 +26,10 @@ const (
 )
 
 var (
-	logErrorStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("#EF4444"))
-	logWarningStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#F59E0B"))
-	logMarkedStyle  = lipgloss.NewStyle().Background(lipgloss.Color("#F59E0B")).Foreground(lipgloss.Color("#000000"))
-	logFollowStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("#3B82F6")).Bold(true)
+	logErrorStyle   = lipgloss.NewStyle().Foreground(theme.ColorError)
+	logWarningStyle = lipgloss.NewStyle().Foreground(theme.ColorWarning)
+	logMarkedStyle  = lipgloss.NewStyle().Background(theme.ColorWarning).Foreground(theme.ColorBarBackground)
+	logFollowStyle  = lipgloss.NewStyle().Foreground(theme.ColorInfo).Bold(true)
 )
 
 // LogLinesRequest is a read of a step's log after the lines already shown. Finished tells that

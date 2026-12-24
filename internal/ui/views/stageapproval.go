@@ -7,12 +7,13 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
 	stageApprovalCommentCharLimit = 1000
-	approveColor                  = lipgloss.Color("#10B981")
-	rejectColor                   = lipgloss.Color("#EF4444")
+	approveColor                  = theme.ColorSuccess
+	rejectColor                   = theme.ColorError
 )
 
 type StageApprovalViewModel struct {

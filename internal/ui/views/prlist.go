@@ -12,6 +12,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -38,9 +39,9 @@ type prCategoryAppearance struct {
 }
 
 var prCategoryAppearances = map[domain.PRCategory]prCategoryAppearance{
-	domain.PRCategoryAuthored: {"✎", lipgloss.Color("#86EFAC"), lipgloss.NewStyle().Foreground(lipgloss.Color("#86EFAC"))},
-	domain.PRCategoryAssigned: {"→", lipgloss.Color("#F59E0B"), listRowStyle},
-	domain.PRCategoryOther:    {"○", lipgloss.Color("#6B7280"), lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))},
+	domain.PRCategoryAuthored: {"✎", theme.ColorAuthored, lipgloss.NewStyle().Foreground(theme.ColorAuthored)},
+	domain.PRCategoryAssigned: {"→", theme.ColorWarning, listRowStyle},
+	domain.PRCategoryOther:    {"○", theme.ColorMuted, lipgloss.NewStyle().Foreground(theme.ColorMuted)},
 }
 
 var prCategoryOrder = map[domain.PRCategory]int{

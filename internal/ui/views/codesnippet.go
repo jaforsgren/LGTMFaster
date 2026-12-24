@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -20,11 +21,11 @@ const (
 )
 
 var (
-	snippetAddStyle     = lipgloss.NewStyle().Foreground(lipgloss.Color("#10B981"))
-	snippetDeleteStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("#EF4444"))
-	snippetContextStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("246"))
-	snippetNumberStyle  = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
-	snippetFocusStyle   = lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true)
+	snippetAddStyle     = lipgloss.NewStyle().Foreground(theme.ColorSuccess)
+	snippetDeleteStyle  = lipgloss.NewStyle().Foreground(theme.ColorError)
+	snippetContextStyle = lipgloss.NewStyle().Foreground(theme.ColorHelp)
+	snippetNumberStyle  = lipgloss.NewStyle().Foreground(theme.ColorDim)
+	snippetFocusStyle   = lipgloss.NewStyle().Foreground(theme.ColorLabel).Bold(true)
 )
 
 // codeSnippet is a few diff lines around the one a comment is about.

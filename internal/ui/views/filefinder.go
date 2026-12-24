@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -16,15 +17,15 @@ const (
 )
 
 var (
-	fileFinderAddStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#10B981"))
-	fileFinderDelStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#EF4444"))
+	fileFinderAddStyle = lipgloss.NewStyle().Foreground(theme.ColorSuccess)
+	fileFinderDelStyle = lipgloss.NewStyle().Foreground(theme.ColorError)
 
 	fileFinderStyles = kit.PickerStyles{
 		Box:         lipgloss.NewStyle().BorderForeground(focusedPaneBorderColor),
 		Title:       listTitleStyle,
 		Row:         listRowStyle,
 		SelectedRow: listSelectedRowStyle,
-		Match:       lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true),
+		Match:       lipgloss.NewStyle().Foreground(theme.ColorLabel).Bold(true),
 		Muted:       listMutedStyle,
 		Divider:     listDividerStyle,
 	}

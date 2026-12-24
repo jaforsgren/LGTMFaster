@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/bubbles/textarea"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type DescriptionEditViewModel struct {
@@ -76,7 +77,7 @@ func (m *DescriptionEditViewModel) View() string {
 	var b strings.Builder
 
 	titleStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7C3AED")).
+		Foreground(theme.ColorAccent).
 		Bold(true).
 		Padding(1, 0)
 
@@ -86,7 +87,7 @@ func (m *DescriptionEditViewModel) View() string {
 	b.WriteString("\n\n")
 
 	helpStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#6B7280")).
+		Foreground(theme.ColorMuted).
 		Italic(true)
 
 	help := "Ctrl+S: Save | Ctrl+G: Open in editor | Esc: Cancel"
@@ -94,7 +95,7 @@ func (m *DescriptionEditViewModel) View() string {
 
 	boxStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#7C3AED")).
+		BorderForeground(theme.ColorPopup).
 		Padding(1, 2).
 		Width(m.width - 4)
 

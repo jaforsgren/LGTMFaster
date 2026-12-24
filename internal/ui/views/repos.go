@@ -9,6 +9,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/git"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type RepoLinkItem struct {
@@ -121,7 +122,7 @@ func (m *ReposViewModel) View() string {
 	var b strings.Builder
 
 	titleStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7C3AED")).
+		Foreground(theme.ColorAccent).
 		Bold(true).
 		Padding(1, 0)
 
@@ -130,7 +131,7 @@ func (m *ReposViewModel) View() string {
 
 	if len(m.links) == 0 {
 		emptyStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#6B7280")).
+			Foreground(theme.ColorMuted).
 			Italic(true)
 		b.WriteString(emptyStyle.Render("No repositories linked yet."))
 		b.WriteString("\n")
@@ -138,7 +139,7 @@ func (m *ReposViewModel) View() string {
 		b.WriteString("\n\n")
 	} else {
 		headerStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#9CA3AF")).
+			Foreground(theme.ColorSubtle).
 			Bold(true)
 
 		repoColWidth := 30
@@ -155,7 +156,7 @@ func (m *ReposViewModel) View() string {
 		b.WriteString("\n")
 
 		divider := strings.Repeat("─", repoColWidth+pathColWidth+branchColWidth+statusColWidth+10)
-		dividerStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#374151"))
+		dividerStyle := lipgloss.NewStyle().Foreground(theme.ColorSurface)
 		b.WriteString(dividerStyle.Render(divider))
 		b.WriteString("\n")
 
@@ -173,21 +174,21 @@ func (m *ReposViewModel) View() string {
 
 			branch := "-"
 			statusText := ""
-			statusColor := "#6B7280"
+			statusColor := theme.ColorMuted
 
 			if item.Status != nil {
 				if item.Status.IsGitRepo {
 					branch = item.Status.CurrentBranch
 					if item.Status.HasUncommittedChanges {
 						statusText = "dirty"
-						statusColor = "#F59E0B"
+						statusColor = theme.ColorWarning
 					} else {
 						statusText = "clean"
-						statusColor = "#10B981"
+						statusColor = theme.ColorSuccess
 					}
 				} else {
 					statusText = "not a repo"
-					statusColor = "#EF4444"
+					statusColor = theme.ColorError
 				}
 			} else {
 				statusText = "unknown"
@@ -203,14 +204,14 @@ func (m *ReposViewModel) View() string {
 			var rowStyle lipgloss.Style
 			if isSelected {
 				rowStyle = lipgloss.NewStyle().
-					Foreground(lipgloss.Color("#7C3AED")).
+					Foreground(theme.ColorAccent).
 					Bold(true)
 			} else {
 				rowStyle = lipgloss.NewStyle().
-					Foreground(lipgloss.Color("#D1D5DB"))
+					Foreground(theme.ColorTextSoft)
 			}
 
-			statusStyle := lipgloss.NewStyle().Foreground(lipgloss.Color(statusColor))
+			statusStyle := lipgloss.NewStyle().Foreground(statusColor)
 
 			row := fmt.Sprintf("%s%-*s %-*s %-*s",
 				cursor,
@@ -225,14 +226,14 @@ func (m *ReposViewModel) View() string {
 
 		if len(m.links) > m.visibleRows {
 			scrollInfo := fmt.Sprintf("\n[%d-%d of %d]", m.scrollTop+1, endIdx, len(m.links))
-			scrollStyle := lipgloss.NewStyle().Foreground(lipgloss.Color("#6B7280"))
+			scrollStyle := lipgloss.NewStyle().Foreground(theme.ColorMuted)
 			b.WriteString(scrollStyle.Render(scrollInfo))
 		}
 	}
 
 	b.WriteString("\n\n")
 	helpStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#6B7280")).
+		Foreground(theme.ColorMuted).
 		Italic(true)
 
 	help := "j/k: Navigate | O: Open folder | d: Delete link | r: Refresh | Esc: Close"
@@ -240,7 +241,7 @@ func (m *ReposViewModel) View() string {
 
 	boxStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#7C3AED")).
+		BorderForeground(theme.ColorPopup).
 		Padding(1, 2).
 		Width(m.width - 4)
 

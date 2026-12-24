@@ -6,6 +6,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type pipelineStatusAppearance struct {
@@ -14,14 +15,14 @@ type pipelineStatusAppearance struct {
 }
 
 var pipelineStatusAppearances = map[domain.PipelineStatus]pipelineStatusAppearance{
-	domain.PipelineStatusQueued:             {"○", lipgloss.Color("#9CA3AF")},
-	domain.PipelineStatusRunning:            {"●", lipgloss.Color("#3B82F6")},
-	domain.PipelineStatusWaitingForApproval: {"⏸", lipgloss.Color("#F59E0B")},
-	domain.PipelineStatusSucceeded:          {"✓", lipgloss.Color("#10B981")},
-	domain.PipelineStatusPartiallySucceeded: {"!", lipgloss.Color("#FBBF24")},
-	domain.PipelineStatusFailed:             {"✗", lipgloss.Color("#EF4444")},
-	domain.PipelineStatusCanceled:           {"⊘", lipgloss.Color("#6B7280")},
-	domain.PipelineStatusSkipped:            {"»", lipgloss.Color("#6B7280")},
+	domain.PipelineStatusQueued:             {"○", theme.ColorSubtle},
+	domain.PipelineStatusRunning:            {"●", theme.ColorInfo},
+	domain.PipelineStatusWaitingForApproval: {"⏸", theme.ColorWarning},
+	domain.PipelineStatusSucceeded:          {"✓", theme.ColorSuccess},
+	domain.PipelineStatusPartiallySucceeded: {"!", theme.ColorHighlight},
+	domain.PipelineStatusFailed:             {"✗", theme.ColorError},
+	domain.PipelineStatusCanceled:           {"⊘", theme.ColorMuted},
+	domain.PipelineStatusSkipped:            {"»", theme.ColorMuted},
 }
 
 const (
@@ -45,7 +46,7 @@ func runCommitLabel(run domain.PipelineRun) string {
 	return kit.ValueOrPlaceholder(run.CommitMessage)
 }
 
-var unknownPipelineStatusAppearance = pipelineStatusAppearance{"?", lipgloss.Color("#6B7280")}
+var unknownPipelineStatusAppearance = pipelineStatusAppearance{"?", theme.ColorMuted}
 
 func appearanceFor(status domain.PipelineStatus) pipelineStatusAppearance {
 	if appearance, ok := pipelineStatusAppearances[status]; ok {

@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -16,7 +17,7 @@ const (
 	decimalBase         = 10
 )
 
-var diffGutterStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("240"))
+var diffGutterStyle = lipgloss.NewStyle().Foreground(theme.ColorDim)
 
 // diffMotion is a vim motion being typed in the diff: a count, then g for gg, or the space leader.
 type diffMotion struct {

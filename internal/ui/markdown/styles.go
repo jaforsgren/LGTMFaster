@@ -22,8 +22,8 @@ type Styles struct {
 	Blockquote lipgloss.Style
 }
 
-func DefaultStyles() Styles {
-	purple := lipgloss.Color("#7C3AED")
+// DefaultStyles colours headings in the app's accent; the other colours are the renderer's own.
+func DefaultStyles(accent lipgloss.TerminalColor) Styles {
 	cyan := lipgloss.Color("#06B6D4")
 	gray := lipgloss.Color("#6B7280")
 	lightGray := lipgloss.Color("#F9FAFB")
@@ -32,22 +32,22 @@ func DefaultStyles() Styles {
 
 	return Styles{
 		H1: lipgloss.NewStyle().
-			Foreground(purple).
+			Foreground(accent).
 			Bold(true).
 			MarginTop(1).
 			MarginBottom(1),
 
 		H2: lipgloss.NewStyle().
-			Foreground(purple).
+			Foreground(accent).
 			Bold(true).
 			MarginTop(1),
 
 		H3: lipgloss.NewStyle().
-			Foreground(purple).
+			Foreground(accent).
 			Bold(true),
 
 		H4: lipgloss.NewStyle().
-			Foreground(purple),
+			Foreground(accent),
 
 		Text: lipgloss.NewStyle().
 			Foreground(lightGray),

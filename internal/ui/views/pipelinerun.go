@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 const (
@@ -20,7 +21,7 @@ const (
 	pipelinesTitle        = "Pipelines"
 )
 
-var approvalHintStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("#F59E0B")).Bold(true)
+var approvalHintStyle = lipgloss.NewStyle().Foreground(theme.ColorWarning).Bold(true)
 
 type PipelineRunViewModel struct {
 	run          *domain.PipelineRun

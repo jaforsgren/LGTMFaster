@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type MergeViewModel struct {
@@ -132,7 +133,7 @@ func (m *MergeViewModel) View() string {
 	var b strings.Builder
 
 	titleStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#7C3AED")).
+		Foreground(theme.ColorAccent).
 		Bold(true).
 		Padding(1, 0)
 
@@ -140,7 +141,7 @@ func (m *MergeViewModel) View() string {
 	b.WriteString("\n\n")
 
 	prInfoStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("15"))
+		Foreground(theme.ColorTextBright)
 
 	b.WriteString(prInfoStyle.Render(fmt.Sprintf("Title: %s", m.pr.Title)))
 	b.WriteString("\n")
@@ -151,7 +152,7 @@ func (m *MergeViewModel) View() string {
 	b.WriteString("\n\n")
 
 	mergeMethodTitle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("15")).
+		Foreground(theme.ColorTextBright).
 		Bold(true)
 
 	b.WriteString(mergeMethodTitle.Render("Select merge method:"))
@@ -163,11 +164,11 @@ func (m *MergeViewModel) View() string {
 
 		if selected {
 			optionStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("#7C3AED")).
+				Foreground(theme.ColorAccent).
 				Bold(true)
 		} else {
 			optionStyle = lipgloss.NewStyle().
-				Foreground(lipgloss.Color("15"))
+				Foreground(theme.ColorTextBright)
 		}
 
 		marker := " "
@@ -181,7 +182,7 @@ func (m *MergeViewModel) View() string {
 		b.WriteString("\n")
 
 		descStyle := lipgloss.NewStyle().
-			Foreground(lipgloss.Color("246")).
+			Foreground(theme.ColorHelp).
 			PaddingLeft(4)
 
 		b.WriteString(descStyle.Render(option.description))
@@ -189,14 +190,14 @@ func (m *MergeViewModel) View() string {
 	}
 
 	noteStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("246")).
+		Foreground(theme.ColorHelp).
 		Italic(true)
 
 	b.WriteString(noteStyle.Render("Note: Source branch will be deleted after merge"))
 	b.WriteString("\n\n")
 
 	helpStyle := lipgloss.NewStyle().
-		Foreground(lipgloss.Color("#6B7280")).
+		Foreground(theme.ColorMuted).
 		Italic(true)
 
 	help := "↑↓: Navigate | Enter: Confirm | Esc: Cancel"
@@ -204,7 +205,7 @@ func (m *MergeViewModel) View() string {
 
 	boxStyle := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		BorderForeground(lipgloss.Color("#7C3AED")).
+		BorderForeground(theme.ColorPopup).
 		Padding(1, 2).
 		Width(min(80, m.width-4))
 
@@ -221,15 +222,15 @@ func min(a, b int) int {
 func renderMergeConflictNotice(status domain.MergeConflictStatus) string {
 	switch status {
 	case domain.MergeConflictFound:
-		warning := lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true).
+		warning := lipgloss.NewStyle().Foreground(theme.ColorLabel).Bold(true).
 			Render("⚠ Warning: This PR has merge conflicts")
-		hint := lipgloss.NewStyle().Foreground(lipgloss.Color("246")).Render("Resolve conflicts before merging")
+		hint := lipgloss.NewStyle().Foreground(theme.ColorHelp).Render("Resolve conflicts before merging")
 		return warning + "\n" + hint
 	case domain.MergeConflictNone:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("10")).Render("✓ This PR is mergeable")
+		return lipgloss.NewStyle().Foreground(theme.ColorOK).Render("✓ This PR is mergeable")
 	case domain.MergeConflictChecking:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("246")).Render("… Still checking for merge conflicts")
+		return lipgloss.NewStyle().Foreground(theme.ColorHelp).Render("… Still checking for merge conflicts")
 	default:
-		return lipgloss.NewStyle().Foreground(lipgloss.Color("246")).Render("? Merge conflict status unknown")
+		return lipgloss.NewStyle().Foreground(theme.ColorHelp).Render("? Merge conflict status unknown")
 	}
 }

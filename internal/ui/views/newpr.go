@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
 type newPRField int
@@ -58,9 +59,9 @@ var (
 	errNewPRSameBranch     = errors.New("the target branch is the source branch")
 	errNewPRUnknownTarget  = errors.New("the target branch does not exist")
 	newPRBoxStyle          = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(mainWindowBorderColor).Padding(1, 2)
-	newPRFocusedLabelStyle = lipgloss.NewStyle().Foreground(lipgloss.Color("214")).Bold(true)
-	newPRLabelStyle        = lipgloss.NewStyle().Foreground(lipgloss.Color("246"))
-	newPRDraftStyle        = lipgloss.NewStyle().Foreground(lipgloss.Color("214"))
+	newPRFocusedLabelStyle = lipgloss.NewStyle().Foreground(theme.ColorLabel).Bold(true)
+	newPRLabelStyle        = lipgloss.NewStyle().Foreground(theme.ColorHelp)
+	newPRDraftStyle        = lipgloss.NewStyle().Foreground(theme.ColorLabel)
 )
 
 type NewPRViewModel struct {
