@@ -94,4 +94,9 @@ const (
 	keyPrevChange      = "K"
 	keyPrevChangeCtrl  = "ctrl+k"
 	keyPrevChangeArrow = "ctrl+up"
+	keyConfirm         = "y"
+	keyDecline         = "n"
+	keyDisconnect      = "d"
+	keyReauthenticate  = "r"
+	keySetPrimary      = "*"
 )

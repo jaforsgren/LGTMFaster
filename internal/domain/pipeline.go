@@ -52,7 +52,7 @@ func (s PipelineStatus) IsFinished() bool {
 	}
 }
 
-// Favorite keys are scoped by PAT so identically named projects in different organizations stay distinct.
+// Favorite keys are scoped by account so identically named projects in different organizations stay distinct.
 const (
 	favoriteKindProject    = "project"
 	favoriteKindRepository = "repo"
@@ -133,7 +133,7 @@ type Pipeline struct {
 	URL          string
 	LatestRun    *PipelineRun
 	ProviderType ProviderType
-	PATID        string
+	AccountID    string
 }
 
 // DisplayName prefixes the pipeline name with its folder; the root folder is omitted.
@@ -150,7 +150,7 @@ func (p Pipeline) Identifier() PipelineIdentifier {
 }
 
 func (p Pipeline) FavoriteKey() string {
-	return PipelineFavoriteKey(p.PATID, p.Project, p.ID)
+	return PipelineFavoriteKey(p.AccountID, p.Project, p.ID)
 }
 
 type PipelineRun struct {
@@ -171,7 +171,7 @@ type PipelineRun struct {
 	FinishedAt   time.Time
 	URL          string
 	ProviderType ProviderType
-	PATID        string
+	AccountID    string
 }
 
 func (r PipelineRun) Identifier() PipelineRunIdentifier {
@@ -183,7 +183,7 @@ func (r PipelineRun) PipelineIdentifier() PipelineIdentifier {
 }
 
 func (r PipelineRun) FavoriteKey() string {
-	return PipelineRunFavoriteKey(r.PATID, r.Project, r.ID)
+	return PipelineRunFavoriteKey(r.AccountID, r.Project, r.ID)
 }
 
 type PipelineStage struct {

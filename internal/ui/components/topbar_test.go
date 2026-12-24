@@ -70,7 +70,7 @@ func TestTopBarView_KeepsHeightWithShortSections(t *testing.T) {
 func TestTopBarView_HeadedSections(t *testing.T) {
 	m := NewTopBar()
 	m.SetWidth(wideTerminal)
-	m.SetPATCounts(1, 2)
+	m.SetAccountCounts(1, 2)
 
 	view := m.View()
 
@@ -156,7 +156,7 @@ func TestTopBarView_ShowsAutoRefreshInRefreshingViews(t *testing.T) {
 		t.Error("expected auto-refresh in the PR list context")
 	}
 
-	m.SetView(ViewNamePATs)
+	m.SetView(ViewNameAccounts)
 	if strings.Contains(m.View(), "Auto-refresh") {
 		t.Error("expected no auto-refresh line in the PATs view")
 	}

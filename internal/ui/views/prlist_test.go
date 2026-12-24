@@ -71,15 +71,15 @@ func TestSetSettingsDisabledShowsAllPRs(t *testing.T) {
 func TestSetPRGroups_KeepsSelectionWhenMorePRsStreamIn(t *testing.T) {
 	m := NewPRListView()
 	m.SetSize(120, 40)
-	first := domain.PRGroup{PATID: "a", PRs: []domain.PullRequest{
-		{Number: 1, PATID: "a", Category: domain.PRCategoryOther, UpdatedAt: time.Now().Add(-time.Hour)},
-		{Number: 2, PATID: "a", Category: domain.PRCategoryOther, UpdatedAt: time.Now().Add(-2 * time.Hour)},
+	first := domain.PRGroup{AccountID: "a", PRs: []domain.PullRequest{
+		{Number: 1, AccountID: "a", Category: domain.PRCategoryOther, UpdatedAt: time.Now().Add(-time.Hour)},
+		{Number: 2, AccountID: "a", Category: domain.PRCategoryOther, UpdatedAt: time.Now().Add(-2 * time.Hour)},
 	}}
 	m.SetPRGroups([]domain.PRGroup{first})
 	m.MoveDown()
 
-	second := domain.PRGroup{PATID: "b", PRs: []domain.PullRequest{
-		{Number: 3, PATID: "b", Category: domain.PRCategoryAuthored, UpdatedAt: time.Now()},
+	second := domain.PRGroup{AccountID: "b", PRs: []domain.PullRequest{
+		{Number: 3, AccountID: "b", Category: domain.PRCategoryAuthored, UpdatedAt: time.Now()},
 	}}
 	m.SetPRGroups([]domain.PRGroup{first, second})
 
@@ -238,8 +238,8 @@ func TestPRList_MarksDrafts(t *testing.T) {
 func TestFavoritesOnly_HidesOtherPRsAndExplainsEmptyList(t *testing.T) {
 	m := NewPRListView()
 	m.SetSize(120, 20)
-	starred := domain.PullRequest{Number: 1, Title: "Starred", PATID: "pat", Repository: domain.Repo{FullName: "Proj/api"}}
-	plain := domain.PullRequest{Number: 2, Title: "Plain", PATID: "pat", Repository: domain.Repo{FullName: "Proj/api"}}
+	starred := domain.PullRequest{Number: 1, Title: "Starred", AccountID: "pat", Repository: domain.Repo{FullName: "Proj/api"}}
+	plain := domain.PullRequest{Number: 2, Title: "Plain", AccountID: "pat", Repository: domain.Repo{FullName: "Proj/api"}}
 	m.SetPRs([]domain.PullRequest{starred, plain})
 
 	m.ToggleFavoritesOnly()

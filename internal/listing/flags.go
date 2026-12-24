@@ -13,8 +13,8 @@ const (
 	flagPRs           = "prs"
 	flagPipelines     = "pl"
 	flagPipelinesLong = "pipelines"
-	flagHelpPRs       = "print the open pull requests of the selected PATs"
-	flagHelpPipelines = "print the pipelines of the selected PATs with their latest run"
+	flagHelpPRs       = "print the open pull requests of the selected accounts"
+	flagHelpPipelines = "print the pipelines of the selected accounts with their latest run"
 )
 
 var (

@@ -21,11 +21,11 @@ func typeIntoFilter(t *testing.T, update func(tea.Msg) tea.Cmd, text string) {
 
 func testPipelines() []domain.Pipeline {
 	return []domain.Pipeline{
-		{ID: 3, Name: "deploy", Project: "Beta", Repository: "api", PATID: "pat",
+		{ID: 3, Name: "deploy", Project: "Beta", Repository: "api", AccountID: "pat",
 			LatestRun: &domain.PipelineRun{Status: domain.PipelineStatusSucceeded}},
-		{ID: 1, Name: "ci", Project: "Alpha", Repository: "web", PATID: "pat",
+		{ID: 1, Name: "ci", Project: "Alpha", Repository: "web", AccountID: "pat",
 			LatestRun: &domain.PipelineRun{Status: domain.PipelineStatusSucceeded}},
-		{ID: 2, Name: "ci", Folder: `\infra`, Project: "Alpha", Repository: "api", PATID: "pat",
+		{ID: 2, Name: "ci", Folder: `\infra`, Project: "Alpha", Repository: "api", AccountID: "pat",
 			LatestRun: &domain.PipelineRun{Status: domain.PipelineStatusWaitingForApproval}},
 	}
 }
@@ -122,13 +122,13 @@ func TestPipelineList_FavoritesSortFirstAtEachLevel(t *testing.T) {
 
 func sortTestPipelines() []domain.Pipeline {
 	return []domain.Pipeline{
-		{ID: 1, Name: "zeta", Project: "Alpha", Repository: "web", PATID: "pat",
+		{ID: 1, Name: "zeta", Project: "Alpha", Repository: "web", AccountID: "pat",
 			LatestRun: &domain.PipelineRun{Status: domain.PipelineStatusSucceeded, QueuedAt: time.Now().Add(-1 * time.Hour)}},
-		{ID: 2, Name: "alpha", Project: "Beta", Repository: "api", PATID: "pat",
+		{ID: 2, Name: "alpha", Project: "Beta", Repository: "api", AccountID: "pat",
 			LatestRun: &domain.PipelineRun{Status: domain.PipelineStatusFailed, QueuedAt: time.Now().Add(-3 * time.Hour)}},
-		{ID: 3, Name: "mid", Project: "Alpha", Repository: "api", PATID: "pat",
+		{ID: 3, Name: "mid", Project: "Alpha", Repository: "api", AccountID: "pat",
 			LatestRun: &domain.PipelineRun{Status: domain.PipelineStatusWaitingForApproval, QueuedAt: time.Now().Add(-2 * time.Hour)}},
-		{ID: 4, Name: "never", Project: "Beta", Repository: "api", PATID: "pat"},
+		{ID: 4, Name: "never", Project: "Beta", Repository: "api", AccountID: "pat"},
 	}
 }
 
@@ -349,7 +349,7 @@ func TestPipelineRuns_FilterByBranch(t *testing.T) {
 func TestPipelineRuns_FavoritesFloatToTop(t *testing.T) {
 	m := NewPipelineRunsView()
 	m.SetPipeline(domain.Pipeline{ID: 1})
-	m.SetRuns([]domain.PipelineRun{{ID: 10, PATID: "pat"}, {ID: 9, PATID: "pat"}, {ID: 8, PATID: "pat"}})
+	m.SetRuns([]domain.PipelineRun{{ID: 10, AccountID: "pat"}, {ID: 9, AccountID: "pat"}, {ID: 8, AccountID: "pat"}})
 
 	m.SetFavorites(map[string]bool{domain.PipelineRunFavoriteKey("pat", "", 8): true})
 
@@ -588,7 +588,7 @@ func TestPipelineList_UnfoldedPipelineRequestsAndShowsItsRuns(t *testing.T) {
 	m := NewPipelineListView()
 	m.SetSize(viewTestWidth, viewTestHeight)
 	m.SetSortMode(domain.PipelineSortPipeline)
-	pipeline := domain.Pipeline{ID: 1, Name: "ci", Project: "Alpha", Repository: "web", PATID: "pat"}
+	pipeline := domain.Pipeline{ID: 1, Name: "ci", Project: "Alpha", Repository: "web", AccountID: "pat"}
 	m.SetPipelines([]domain.Pipeline{pipeline})
 
 	m.ToggleSelected()
@@ -598,7 +598,7 @@ func TestPipelineList_UnfoldedPipelineRequestsAndShowsItsRuns(t *testing.T) {
 	}
 
 	m.SetPreviewRuns(pipeline.FavoriteKey(), []domain.PipelineRun{
-		{ID: 10, Number: "run-10", PipelineID: 1, Project: "Alpha", PATID: "pat", Status: domain.PipelineStatusFailed},
+		{ID: 10, Number: "run-10", PipelineID: 1, Project: "Alpha", AccountID: "pat", Status: domain.PipelineStatusFailed},
 	})
 	assertVisible(t, m, "ci  (Alpha/web)", "run-10")
 

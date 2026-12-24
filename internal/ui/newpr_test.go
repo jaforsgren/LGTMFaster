@@ -9,6 +9,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/signin/signintest"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
@@ -16,15 +17,15 @@ func newPRTestModel(t *testing.T, provider *mockProvider) Model {
 	t.Helper()
 	m := newTestModel(t)
 	m.state = ViewPRList
-	m.providers = map[string]domain.Provider{testPATID: provider}
-	m.primaryPATID = testPATID
+	m.providers = map[string]domain.Provider{testAccountID: provider}
+	m.primaryAccountID = testAccountID
 	return m
 }
 
 func recentTestBranches() []domain.PushedBranch {
 	return []domain.PushedBranch{
-		{Repository: domain.Repo{FullName: "Proj/api"}, Branch: "feature/login", PushedAt: time.Now().Add(-5 * time.Minute), PATID: testPATID},
-		{Repository: domain.Repo{FullName: "Proj/web"}, Branch: "fix/css", PushedAt: time.Now().Add(-20 * time.Minute), PATID: testPATID},
+		{Repository: domain.Repo{FullName: "Proj/api"}, Branch: "feature/login", PushedAt: time.Now().Add(-5 * time.Minute), AccountID: testAccountID},
+		{Repository: domain.Repo{FullName: "Proj/web"}, Branch: "fix/css", PushedAt: time.Now().Add(-20 * time.Minute), AccountID: testAccountID},
 	}
 }
 
@@ -67,7 +68,7 @@ func TestPRCommandArgument_FetchesAndSuggestsRecentBranches(t *testing.T) {
 			t.Errorf("expected %q suggested, got %q", expected, help)
 		}
 	}
-	if msg.branches[0].PATID != testPATID {
+	if msg.branches[0].AccountID != testAccountID {
 		t.Error("expected the branches tagged with their PAT")
 	}
 }
@@ -133,7 +134,7 @@ func TestNewPR_CreatesThePullRequestAndOpensIt(t *testing.T) {
 	if m.newPRView.IsActive() || m.state != ViewPRInspect {
 		t.Errorf("expected the form closed and the new pull request inspected, got state %v", m.state)
 	}
-	if msg.pr.PATID != testPATID {
+	if msg.pr.AccountID != testAccountID {
 		t.Error("expected the created pull request tagged with its PAT")
 	}
 }
@@ -278,14 +279,13 @@ func startupTestDraft() domain.NewPullRequestDraft {
 	}
 }
 
-func TestWithNewPullRequest_OpensThePrefilledFormOnceThePATsLoad(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}}
-	m := NewModel(repository).WithNewPullRequest(startupTestDraft(), testPATID)
+func TestWithNewPullRequest_OpensThePrefilledFormOnceTheAccountsConnect(t *testing.T) {
+	repository := &mockRepository{accounts: map[string]*domain.Account{}}
+	m := NewModel(repository, signintest.NewAuthenticator()).WithNewPullRequest(startupTestDraft(), testAccountID)
 
-	updated, _ := m.Update(PATsLoadedMsg{pats: []domain.PAT{{ID: testPATID, Name: "gh", Provider: domain.ProviderGitHub, IsSelected: true, IsPrimary: true}}})
-	m = updated.(Model)
+	m = connectTestAccounts(m, domain.Account{ID: testAccountID, Name: "gh", Auth: domain.AuthMethodPAT, Provider: domain.ProviderGitHub, IsSelected: true, IsPrimary: true})
 
-	if !m.newPRView.IsActive() || m.newPRView.Branch().Key() != "Proj/api:feature/login" || m.newPRView.Branch().PATID != testPATID {
+	if !m.newPRView.IsActive() || m.newPRView.Branch().Key() != "Proj/api:feature/login" || m.newPRView.Branch().AccountID != testAccountID {
 		t.Fatalf("expected the form for Proj/api:feature/login, got %+v", m.newPRView.Branch())
 	}
 	if m.startupPR != nil {
@@ -298,7 +298,7 @@ func TestWithNewPullRequest_PrefillsTargetDescriptionAndWorkItems(t *testing.T) 
 		branches:  domain.RepositoryBranches{Default: "main", Names: []string{"main", "develop", "feature/login"}},
 		createdPR: &domain.PullRequest{Number: 7, Title: "Login", Repository: domain.Repo{FullName: "Proj/api"}},
 	}
-	m := newPRTestModel(t, provider).WithNewPullRequest(startupTestDraft(), testPATID)
+	m := newPRTestModel(t, provider).WithNewPullRequest(startupTestDraft(), testAccountID)
 
 	m, cmd := m.openStartupPR()
 	m, _ = m.handleNewPRBranchesLoaded(cmd().(NewPRBranchesLoadedMsg))

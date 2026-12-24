@@ -3,10 +3,10 @@ package github
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"github.com/google/go-github/v57/github"
-	"golang.org/x/oauth2"
 )
 
 type Client struct {
@@ -14,15 +14,10 @@ type Client struct {
 	username string
 }
 
-func NewClient(token string, username string) *Client {
-	ts := oauth2.StaticTokenSource(
-		&oauth2.Token{AccessToken: token},
-	)
-	tc := oauth2.NewClient(context.Background(), ts)
-	client := github.NewClient(tc)
-
+// NewClient talks to GitHub through httpClient, which authenticates the requests.
+func NewClient(httpClient *http.Client, username string) *Client {
 	return &Client{
-		client:   client,
+		client:   github.NewClient(httpClient),
 		username: username,
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/signin/signintest"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 )
 
@@ -52,7 +53,7 @@ func TestExcludedFilesKey_ExplainsWhereToConfigureExclusions(t *testing.T) {
 }
 
 func TestNewModel_ReadsTheDiffExclusionsFromTheSettings(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{DiffExclusions: []string{"tests/"}}})
+	m := NewModel(&mockRepository{accounts: map[string]*domain.Account{}, settings: domain.Settings{DiffExclusions: []string{"tests/"}}}, signintest.NewAuthenticator())
 
 	if !m.prInspect.HasDiffExclusions() {
 		t.Error("expected the configured exclusions in PR inspect")

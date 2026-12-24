@@ -34,7 +34,7 @@ func TestPipelineWatchTick_KeepsTickingOutsidePipelineViews(t *testing.T) {
 func TestBackgroundPRsLoaded_UpdatesTheListWithoutLeavingTheView(t *testing.T) {
 	m := newPRTestModel(t, &mockProvider{})
 	m.state = ViewPRInspect
-	refreshed := domain.PullRequest{Number: 9, Title: "Fresh", PATID: testPATID, Repository: domain.Repo{FullName: "Proj/api"}}
+	refreshed := domain.PullRequest{Number: 9, Title: "Fresh", AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/api"}}
 
 	updated, _ := m.Update(PRsLoadedMsg{prs: []domain.PullRequest{refreshed}, background: true})
 	m = updated.(Model)
@@ -47,12 +47,12 @@ func TestBackgroundPRsLoaded_UpdatesTheListWithoutLeavingTheView(t *testing.T) {
 	}
 }
 
-func TestBackgroundPRsLoaded_KeepsTheListWhenAPATFailed(t *testing.T) {
+func TestBackgroundPRsLoaded_KeepsTheListWhenAnAccountFailed(t *testing.T) {
 	m := newPRTestModel(t, &mockProvider{})
-	kept := domain.PullRequest{Number: 4, Title: "Kept", PATID: testPATID, Repository: domain.Repo{FullName: "Proj/api"}}
+	kept := domain.PullRequest{Number: 4, Title: "Kept", AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/api"}}
 	m.prListView.SetPRs([]domain.PullRequest{kept})
 
-	updated, _ := m.Update(PRsLoadedMsg{background: true, failedPATCount: 1})
+	updated, _ := m.Update(PRsLoadedMsg{background: true, failedAccountCount: 1})
 	m = updated.(Model)
 
 	if prs := m.prListView.AllPRs(); len(prs) != 1 || prs[0].Title != "Kept" {

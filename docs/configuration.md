@@ -1,6 +1,6 @@
 # Configuration
 
-PATs are stored in `~/.lgtmfaster/pats.yaml` with `0600` permissions, apart from the config so the config can live in dotfiles; older versions kept them in `config.json` and move them over once on startup.
+PATs are stored in `~/.lgtmfaster/pats.yaml` with `0600` permissions, apart from the config so the config can live in dotfiles; older versions kept them in `config.json` and move them over once on startup. OAuth accounts keep their metadata in `config.json` (`oauth_accounts`) and their credentials encrypted in `credentials/`; see [Authentication](authentication.md).
 
 Everything else is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): linked repositories, pipeline favorites and these settings (edit them with `:config`). When you last opened each pull request, pipeline and run (for News and the unseen markers) is kept apart in `seen.json` in the same directory; older configs have those times moved there on the next start.
 
@@ -13,6 +13,8 @@ Everything else is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG
 | `auto_refresh_seconds` | `15` | How often |
 | `recent_branch_minutes` | `60` | How far back `:pr` looks for pushed branches |
 | `colors` | blue, red, yellow, green, purple, orange | Presets PRs are coloured with, picked with `C` then `1`–`6` in this order (only the first six are reachable). PRs store the `name`, so changing a preset's `color` recolours its PRs |
+| `azure_tenant` | `organizations` | Microsoft Entra tenant new Azure DevOps browser sign-ins use (any work or school account by default) |
+| `github_client_id` / `azure_client_id` | built in | OAuth applications browser sign-ins use; see [Authentication](authentication.md#configuration) |
 
 Configs written before the keys were snake_case (`TopBarHidden`, `PipelineAutoRefreshEnabled`, …) are rewritten with the new keys on the next start.
 

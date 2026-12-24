@@ -15,10 +15,10 @@ import (
 
 // legacyPATConfig is how config.json held the PATs before they moved to pats.yaml.
 type legacyPATConfig struct {
-	PATs         []domain.PAT `json:"pats"`
-	ActivePAT    string       `json:"active_pat"`
-	SelectedPATs []string     `json:"selected_pats"`
-	PrimaryPAT   string       `json:"primary_pat"`
+	PATs         []domain.Account `json:"pats"`
+	ActivePAT    string           `json:"active_pat"`
+	SelectedPATs []string         `json:"selected_pats"`
+	PrimaryPAT   string           `json:"primary_pat"`
 }
 
 var legacyPATKeys = []string{"pats", "active_pat", "selected_pats", "primary_pat"}
@@ -87,7 +87,7 @@ func migrateLegacyPATs(configPath string, store *pat.Store) error {
 func mergeLegacyPATs(store *pat.Store, legacy legacyPATConfig) {
 	for _, p := range legacy.PATs {
 		if _, exists := store.Entry(p.ID); !exists {
-			store.Upsert(entryFromPAT(p))
+			store.Upsert(entryFromAccount(p))
 		}
 	}
 	if store.Active == "" {
@@ -108,7 +108,7 @@ func mergeLegacyPATs(store *pat.Store, legacy legacyPATConfig) {
 	}
 }
 
-func verifyMigratedPATs(path string, legacy []domain.PAT) error {
+func verifyMigratedPATs(path string, legacy []domain.Account) error {
 	written, err := loadPATs(path)
 	if err != nil {
 		return fmt.Errorf("reading back migrated PATs: %w", err)

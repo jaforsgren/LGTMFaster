@@ -43,7 +43,7 @@ func dashboardTestModel(t *testing.T) (Model, domain.PullRequest) {
 	t.Helper()
 	mine := domain.PullRequest{
 		Number: 4, Title: "Broken build", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen,
-		ApprovalStatus: domain.ApprovalStatusApproved, MergeConflicts: domain.MergeConflictNone, PATID: testPATID,
+		ApprovalStatus: domain.ApprovalStatusApproved, MergeConflicts: domain.MergeConflictNone, AccountID: testAccountID,
 		Repository: domain.Repo{FullName: "Proj/api"},
 	}
 	provider := &mockProvider{
@@ -166,7 +166,7 @@ func TestDashboard_RefreshReadsTheActivityAgain(t *testing.T) {
 	m, _ = m.handleDashboardActivityLoaded(findMsg[DashboardActivityLoadedMsg](t, cmd))
 	m, _ = m.refreshDashboard()
 
-	updated, cmd := m.Update(PRLoadingStartedMsg{TotalPATs: 1})
+	updated, cmd := m.Update(PRLoadingStartedMsg{TotalAccounts: 1})
 	m = updated.(Model)
 	m, _ = m.handleDashboardActivityLoaded(findMsg[DashboardActivityLoadedMsg](t, cmd))
 
@@ -213,9 +213,9 @@ func activeRunsTestModel(t *testing.T) (Model, *mockPipelineProvider) {
 	running.SourceBranch = "feature/login"
 	provider := &mockPipelineProvider{activeRuns: []domain.PipelineRun{running}, run: &running}
 	m := newTestModel(t)
-	m.providers = map[string]domain.Provider{testPATID: provider}
-	m.primaryPATID = testPATID
-	m.prListView.SetPRs([]domain.PullRequest{{Number: 1, Title: "Mine", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, PATID: testPATID}})
+	m.providers = map[string]domain.Provider{testAccountID: provider}
+	m.primaryAccountID = testAccountID
+	m.prListView.SetPRs([]domain.PullRequest{{Number: 1, Title: "Mine", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, AccountID: testAccountID}})
 	return m, provider
 }
 
@@ -226,7 +226,7 @@ func TestOpenDashboard_ShowsTheUsersActivePipelineRuns(t *testing.T) {
 	m, _ = m.handleDashboardRunsLoaded(findMsg[DashboardRunsLoadedMsg](t, cmd))
 
 	runs := m.dashboardView.ActiveRuns()
-	if len(runs) != 1 || runs[0].PATID != testPATID || runs[0].ProviderType != domain.ProviderAzureDevOps {
+	if len(runs) != 1 || runs[0].AccountID != testAccountID || runs[0].ProviderType != domain.ProviderAzureDevOps {
 		t.Fatalf("expected the active run tagged with its PAT, got %+v", runs)
 	}
 	view := m.View()
@@ -255,14 +255,14 @@ func TestDashboard_FailedActiveRunsAreReported(t *testing.T) {
 	m, cmd := m.openDashboard()
 	m, _ = m.handleDashboardRunsLoaded(findMsg[DashboardRunsLoadedMsg](t, cmd))
 
-	if !strings.Contains(m.View(), "Failed to load pipeline runs for 1 PAT(s)") {
+	if !strings.Contains(m.View(), "Failed to load pipeline runs for 1 account(s)") {
 		t.Error("expected the failure in the status bar")
 	}
 }
 
 func TestDashboard_OpeningARunReturnsToTheDashboard(t *testing.T) {
 	m, _ := activeRunsTestModel(t)
-	m.pipelineRunsView.SetPipeline(domain.Pipeline{ID: 99, Name: "other", Project: "Proj", PATID: testPATID})
+	m.pipelineRunsView.SetPipeline(domain.Pipeline{ID: 99, Name: "other", Project: "Proj", AccountID: testAccountID})
 	m, cmd := m.openDashboard()
 	m, _ = m.handleDashboardRunsLoaded(findMsg[DashboardRunsLoadedMsg](t, cmd))
 	for m.dashboardView.GetSelectedRun() == nil {

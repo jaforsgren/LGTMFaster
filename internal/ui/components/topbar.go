@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	ViewNamePATs          = "PATs"
+	ViewNameAccounts      = "Accounts"
+	ViewNameLogin         = "Login"
 	ViewNamePRList        = "PR List"
 	ViewNamePRDescription = "PR Description"
 	ViewNamePRDiff        = "PR Diff"
@@ -60,6 +61,7 @@ var (
 	descGrayStyle        = lipgloss.NewStyle().Foreground(theme.ColorHelp)
 	topBarHeadingStyle   = lipgloss.NewStyle().Foreground(theme.ColorDim).Bold(true)
 	topBarSeparatorStyle = lipgloss.NewStyle().Foreground(theme.ColorBorder)
+	accountProblemStyle  = lipgloss.NewStyle().Foreground(theme.ColorAlert)
 
 	topBarLayout = kit.TopBar{
 		Title:           topBarTitle,
@@ -76,35 +78,36 @@ var (
 	}
 )
 
-// Account is a PAT as the top bar lists it.
+// Account is an account, PAT or OAuth, as the top bar lists it. Selected accounts are the active
+// ones; Healthy is false when the account has to sign in again or could not connect.
 type Account struct {
 	Name     string
 	Provider string
 	Selected bool
 	Primary  bool
+	Status   string
+	Healthy  bool
 }
 
 type TopBarModel struct {
-	width          int
-	totalPRs       int
-	authoredPRs    int
-	assignedPRs    int
-	otherPRs       int
-	repoCount      int
-	currentRepo    string
-	currentPR      string
-	prStatus       string
-	prConflicts    domain.MergeConflictStatus
-	prApproval     string
-	activePAT      string
-	patProvider    string
-	selectedCount  int
-	totalPATCount  int
-	accounts       []Account
-	currentView    string
-	shortcuts      []kit.Shortcut
-	linkedRepoPath string
-	linkedBranch   string
+	width             int
+	totalPRs          int
+	authoredPRs       int
+	assignedPRs       int
+	otherPRs          int
+	repoCount         int
+	currentRepo       string
+	currentPR         string
+	prStatus          string
+	prConflicts       domain.MergeConflictStatus
+	prApproval        string
+	selectedCount     int
+	totalAccountCount int
+	accounts          []Account
+	currentView       string
+	shortcuts         []kit.Shortcut
+	linkedRepoPath    string
+	linkedBranch      string
 	// linkedCheckedOut is set when the inspected pull request's branch is the clone's.
 	linkedCheckedOut bool
 	pipelineRepo     string
@@ -155,18 +158,9 @@ func (m *TopBarModel) SetPRApproval(approval string) {
 	m.prApproval = approval
 }
 
-func (m *TopBarModel) SetActivePAT(pat, provider string) {
-	m.activePAT = pat
-	m.patProvider = provider
-}
-
-func (m *TopBarModel) SetSelectedPATCount(count int) {
-	m.selectedCount = count
-}
-
-func (m *TopBarModel) SetPATCounts(selected, total int) {
+func (m *TopBarModel) SetAccountCounts(selected, total int) {
 	m.selectedCount = selected
-	m.totalPATCount = total
+	m.totalAccountCount = total
 }
 
 func (m *TopBarModel) SetAccounts(accounts []Account) {
@@ -286,7 +280,7 @@ func (m *TopBarModel) isPipelineView() bool {
 func (m *TopBarModel) buildContextInfo() []string {
 	viewName := m.currentView
 	if viewName == "" {
-		viewName = ViewNamePATs
+		viewName = ViewNameAccounts
 	}
 	lines := []string{contextLine("📍", "Mode", viewName)}
 
@@ -295,7 +289,7 @@ func (m *TopBarModel) buildContextInfo() []string {
 		lines = append(lines, m.buildPipelineContextInfo()...)
 	case m.isPRView() && m.currentRepo != "":
 		lines = append(lines, m.buildPRContextInfo()...)
-	case m.currentView != ViewNamePATs:
+	case m.currentView != ViewNameAccounts && m.currentView != ViewNameLogin:
 		lines = append(lines,
 			contextLine("❤️", "Yours", fmt.Sprintf("%d", m.authoredPRs)),
 			contextLine("👀", "Assigned", fmt.Sprintf("%d", m.assignedPRs)),
@@ -451,13 +445,13 @@ func (m *TopBarModel) autoRefreshLine() string {
 }
 
 func (m *TopBarModel) accountsHeading() string {
-	if m.totalPATCount == 0 {
+	if m.totalAccountCount == 0 {
 		return "ACCOUNTS"
 	}
-	return fmt.Sprintf("ACCOUNTS %d/%d", m.selectedCount, m.totalPATCount)
+	return fmt.Sprintf("ACCOUNTS %d/%d", m.selectedCount, m.totalAccountCount)
 }
 
-// buildAccountsSection lists every PAT on its own row, marking the selected ones, with a
+// buildAccountsSection lists every account on its own row, marking the selected ones, with a
 // "+N more" row when they don't all fit.
 func (m *TopBarModel) buildAccountsSection() []string {
 	if len(m.accounts) == 0 {
@@ -489,6 +483,9 @@ func renderAccount(account Account) string {
 	}
 	if account.Primary {
 		line += dimStyle.Render(" (primary)")
+	}
+	if !account.Healthy {
+		line += accountProblemStyle.Render(" " + account.Status)
 	}
 	return line
 }

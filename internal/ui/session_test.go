@@ -6,10 +6,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/signin/signintest"
 )
 
 func sessionTestPR() domain.PullRequest {
-	return domain.PullRequest{Number: 42, PATID: testPATID, Repository: domain.Repo{FullName: "owner/repo"}}
+	return domain.PullRequest{Number: 42, AccountID: testAccountID, Repository: domain.Repo{FullName: "owner/repo"}}
 }
 
 // sessionAt is a session saved in view with the given selections; "" leaves one unselected.
@@ -45,7 +46,7 @@ func quitsWith(cmd tea.Cmd) bool {
 
 func TestCtrlC_QuitsFromEveryViewAndSavesTheSession(t *testing.T) {
 	for _, state := range allViewStates {
-		repository := &mockRepository{pats: map[string]*domain.PAT{}}
+		repository := &mockRepository{accounts: map[string]*domain.Account{}}
 		m := newTestModel(t)
 		m.repository = repository
 		m.state = state
@@ -81,11 +82,11 @@ func TestCaptureSession_RecordsInspectedPRAndOpenPanes(t *testing.T) {
 
 func TestLoadSession_ReopensPanesAndKeepsTheSessionForResume(t *testing.T) {
 	repository := &mockRepository{
-		pats:    map[string]*domain.PAT{},
-		session: withPanes(sessionAt(domain.SessionViewPRList, "key", "", ""), false, false, true),
+		accounts: map[string]*domain.Account{},
+		session:  withPanes(sessionAt(domain.SessionViewPRList, "key", "", ""), false, false, true),
 	}
 
-	m := NewModel(repository)
+	m := NewModel(repository, signintest.NewAuthenticator())
 
 	if !m.pipelineRunsView.IsPreviewOpen() || m.prListView.IsPreviewOpen() {
 		t.Error("expected only the saved runs pane to be reopened")
@@ -99,10 +100,12 @@ func TestLoadSession_ReopensPanesAndKeepsTheSessionForResume(t *testing.T) {
 }
 
 func TestStartup_OpensTheDashboard(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}, session: sessionAt(domain.SessionViewPipelines, "", "", "")}
-	m := NewModel(repository)
+	repository := &mockRepository{accounts: map[string]*domain.Account{}, session: sessionAt(domain.SessionViewPipelines, "", "", "")}
+	m := NewModel(repository, signintest.NewAuthenticator())
 
-	updated, cmd := m.Update(PATsLoadedMsg{pats: []domain.PAT{{ID: testPATID, Name: "ado", Provider: domain.ProviderGitHub, IsSelected: true, IsPrimary: true}}})
+	updated, _ := m.Update(AccountsLoadedMsg{accounts: []domain.Account{{ID: testAccountID, Name: "ado", Auth: domain.AuthMethodPAT, Provider: domain.ProviderGitHub, IsSelected: true, IsPrimary: true}}})
+	m = updated.(Model)
+	updated, cmd := m.Update(AccountConnectedMsg{account: m.accounts[0], provider: &mockProvider{}})
 	m = updated.(Model)
 
 	if m.state != ViewDashboard || cmd == nil {
@@ -147,8 +150,8 @@ func TestSessionCommand_WithoutASession(t *testing.T) {
 	}
 }
 
-func TestLoadSession_PATsViewHasNothingToResume(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, session: sessionAt(domain.SessionViewPATs, "", "", "")})
+func TestLoadSession_AccountsViewHasNothingToResume(t *testing.T) {
+	m := NewModel(&mockRepository{accounts: map[string]*domain.Account{}, session: sessionAt(domain.SessionViewAccounts, "", "", "")}, signintest.NewAuthenticator())
 
 	if m.resume != nil {
 		t.Errorf("expected nothing to resume, got %+v", m.resume)
@@ -207,7 +210,7 @@ func TestResumePipelines_ReopensTheRunThroughItsPipeline(t *testing.T) {
 		t.Fatalf("expected the runs of the saved pipeline, got %v", m.state)
 	}
 
-	m, _ = m.handlePipelineRunsLoaded(PipelineRunsLoadedMsg{pipeline: pipeline.Identifier(), patID: pipeline.PATID, runs: []domain.PipelineRun{run}})
+	m, _ = m.handlePipelineRunsLoaded(PipelineRunsLoadedMsg{pipeline: pipeline.Identifier(), accountID: pipeline.AccountID, runs: []domain.PipelineRun{run}})
 
 	if m.state != ViewPipelineRun || m.pipelineRunView.GetRun().ID != run.ID {
 		t.Errorf("expected the saved run to be reopened, got %v", m.state)
@@ -218,7 +221,7 @@ func TestResumePipelines_ReopensTheRunThroughItsPipeline(t *testing.T) {
 }
 
 func TestSaveSessionIfChanged_ThrottlesSavingASelectionChange(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}}
+	repository := &mockRepository{accounts: map[string]*domain.Account{}}
 	m := newTestModel(t, withState(ViewPRList))
 	m.repository = repository
 	first, second := sessionTestPR(), sessionTestPR()
@@ -242,7 +245,7 @@ func TestSaveSessionIfChanged_ThrottlesSavingASelectionChange(t *testing.T) {
 }
 
 func TestToggleTopBar_SavesItInTheSession(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}}
+	repository := &mockRepository{accounts: map[string]*domain.Account{}}
 	m := newTestModel(t)
 	m.repository = repository
 

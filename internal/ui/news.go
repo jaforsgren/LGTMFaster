@@ -12,15 +12,15 @@ import (
 
 // RecentRunsLoadedMsg carries the user's runs within the news window, which the news picks from.
 type RecentRunsLoadedMsg struct {
-	runs           []domain.PipelineRun
-	failedPATCount int
+	runs               []domain.PipelineRun
+	failedAccountCount int
 }
 
 // openNews lists the news the dashboard's News pane shows, loading the pull requests first if
 // needed, and keeps it fresh with the auto-refresh.
 func (m Model) openNews() (Model, tea.Cmd) {
-	if len(m.providers) == 0 && m.provider == nil {
-		m.statusBar.SetMessage("No active PAT. Please select a PAT first.", true)
+	if len(m.providers) == 0 {
+		m.statusBar.SetMessage(noActiveAccountMessage, true)
 		return m, nil
 	}
 	m.state = ViewNews
@@ -36,28 +36,28 @@ func (m Model) openNews() (Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// loadRecentRuns fetches the runs of every PAT that supports pipelines within the news window;
+// loadRecentRuns fetches the runs of every account that supports pipelines within the news window;
 // without any the news holds only pull requests.
 func (m Model) loadRecentRuns() tea.Cmd {
 	providers := m.pipelineProviders()
 	ctx, since := m.ctx, m.dashboardView.NewsSince()
 	return func() tea.Msg {
-		runs, failedPATCount := collectFromPipelineProviders(providers, "LOAD_RECENT_PIPELINE_RUNS",
-			func(patID string, provider domain.Provider) ([]domain.PipelineRun, error) {
+		runs, failedAccountCount := collectFromPipelineProviders(providers, "LOAD_RECENT_PIPELINE_RUNS",
+			func(accountID string, provider domain.Provider) ([]domain.PipelineRun, error) {
 				runs, err := provider.(domain.PipelineProvider).ListRecentPipelineRuns(ctx, since)
 				for i := range runs {
-					tagPipelineRun(&runs[i], patID, provider.GetType())
+					tagPipelineRun(&runs[i], accountID, provider.GetType())
 				}
 				return runs, err
 			})
-		return RecentRunsLoadedMsg{runs: runs, failedPATCount: failedPATCount}
+		return RecentRunsLoadedMsg{runs: runs, failedAccountCount: failedAccountCount}
 	}
 }
 
 func (m Model) handleRecentRunsLoaded(msg RecentRunsLoadedMsg) (Model, tea.Cmd) {
 	m.dashboardView.SetRecentRuns(msg.runs)
-	if msg.failedPATCount > 0 {
-		m.statusBar.SetMessage(fmt.Sprintf("Failed to load recent pipeline runs for %d PAT(s)", msg.failedPATCount), true)
+	if msg.failedAccountCount > 0 {
+		m.statusBar.SetMessage(fmt.Sprintf("Failed to load recent pipeline runs for %d account(s)", msg.failedAccountCount), true)
 	}
 	return m, nil
 }

@@ -21,7 +21,7 @@ var commandsDocViews = []struct {
 	{ViewPipelineRuns, components.ViewNamePipelineRuns},
 	{ViewPipelineRun, components.ViewNamePipelineRun},
 	{ViewPipelineLog, components.ViewNamePipelineLog},
-	{ViewPATs, components.ViewNamePATs},
+	{ViewAccounts, components.ViewNameAccounts},
 }
 
 const commandsDocHeader = `# Commands and keys

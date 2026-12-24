@@ -15,14 +15,14 @@ func closedPRsTestModel(t *testing.T) (Model, *mockProvider) {
 			Repository: domain.Repo{FullName: "Proj/api"}},
 	}}
 	m := newPRTestModel(t, provider)
-	m.repository = &mockRepository{pats: map[string]*domain.PAT{
-		testPATID: {ID: testPATID, Name: "ado", Provider: domain.ProviderAzureDevOps, IsSelected: true},
+	m.repository = &mockRepository{accounts: map[string]*domain.Account{
+		testAccountID: {ID: testAccountID, Name: "ado", Provider: domain.ProviderAzureDevOps, IsSelected: true},
 	}}
-	m.prListView.SetPRs([]domain.PullRequest{{Number: 1, Title: "Open work", Status: domain.PRStatusOpen, PATID: testPATID}})
+	m.prListView.SetPRs([]domain.PullRequest{{Number: 1, Title: "Open work", Status: domain.PRStatusOpen, AccountID: testAccountID}})
 	return m, provider
 }
 
-func TestToggleClosedPRsKey_LoadsAndListsClosedPRsTaggedWithTheirPAT(t *testing.T) {
+func TestToggleClosedPRsKey_LoadsAndListsClosedPRsTaggedWithTheirAccount(t *testing.T) {
 	m, _ := closedPRsTestModel(t)
 
 	m, cmd := handleToggleClosedPRsKey(m)
@@ -32,7 +32,7 @@ func TestToggleClosedPRsKey_LoadsAndListsClosedPRsTaggedWithTheirPAT(t *testing.
 	if !m.prListView.IsShowingClosed() || selected == nil || selected.Number != 7 {
 		t.Fatalf("expected the closed PR to be listed, got %+v", selected)
 	}
-	if selected.PATID != testPATID || selected.ProviderType != domain.ProviderAzureDevOps {
+	if selected.AccountID != testAccountID || selected.ProviderType != domain.ProviderAzureDevOps {
 		t.Errorf("expected the closed PR to carry its PAT, got %+v", selected)
 	}
 	if view := m.View(); !strings.Contains(view, "Squashed feature") || strings.Contains(view, "Open work") {

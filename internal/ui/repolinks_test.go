@@ -28,8 +28,8 @@ func linkTestModel(t *testing.T) Model {
 	m = m.reloadRepositoryLinks()
 	m.state = ViewPRList
 	m.prListView.SetPRs([]domain.PullRequest{
-		{Number: 1, Title: "Linked", SourceBranch: "feature/a", PATID: testPATID, Repository: domain.Repo{FullName: linkedTestRepository}},
-		{Number: 2, Title: "Unlinked", SourceBranch: "feature/b", PATID: testPATID, Repository: domain.Repo{FullName: "Proj/web"}},
+		{Number: 1, Title: "Linked", SourceBranch: "feature/a", AccountID: testAccountID, Repository: domain.Repo{FullName: linkedTestRepository}},
+		{Number: 2, Title: "Unlinked", SourceBranch: "feature/b", AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/web"}},
 	})
 	return m
 }

@@ -60,9 +60,9 @@ func TestHandleQuitKey_InDescriptionMode_NavigatesBack(t *testing.T) {
 	}
 }
 
-func TestHandleQuitKey_InPATsView_Quits(t *testing.T) {
+func TestHandleQuitKey_InAccountsView_Quits(t *testing.T) {
 	m := newTestModel(t, withState(ViewPRInspect))
-	m.state = ViewPATs
+	m.state = ViewAccounts
 
 	_, cmd := handleQuitKey(m)
 
@@ -329,15 +329,15 @@ func TestNavigateBack_FromDescriptionMode_GoesToPRList(t *testing.T) {
 	}
 }
 
-func TestNavigateBack_FromPRList_GoesToPATs(t *testing.T) {
+func TestNavigateBack_FromPRList_GoesToAccounts(t *testing.T) {
 	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 
 	newModel, _ := m.navigateBack()
 	resultModel := newModel.(Model)
 
-	if resultModel.state != ViewPATs {
-		t.Errorf("expected to navigate to ViewPATs, got %v", resultModel.state)
+	if resultModel.state != ViewAccounts {
+		t.Errorf("expected to navigate to ViewAccounts, got %v", resultModel.state)
 	}
 }
 

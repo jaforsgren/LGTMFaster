@@ -68,7 +68,7 @@ func (m Model) submitPipelineRetry() tea.Cmd {
 	run := m.pipelineRetryView.GetRun()
 	m.pipelineRetryView.Deactivate()
 
-	provider, err := m.getPipelineProvider(run.PATID)
+	provider, err := m.getPipelineProvider(run.AccountID)
 	if err != nil {
 		return func() tea.Msg {
 			return ErrorMsg{err: err}
@@ -83,7 +83,7 @@ func (m Model) submitPipelineRetry() tea.Cmd {
 		if err != nil {
 			return ErrorMsg{err: fmt.Errorf("failed to retry run %s: %w", run.Number, err)}
 		}
-		tagPipelineRun(retried, run.PATID, run.ProviderType)
+		tagPipelineRun(retried, run.AccountID, run.ProviderType)
 		return PipelineRetriedMsg{run: *retried, scope: retry.Scope, stage: retry.Stage}
 	}
 }
@@ -130,7 +130,7 @@ func (m Model) beginPipelineTrigger() (Model, tea.Cmd) {
 		m.statusBar.SetMessage("No pipeline selected to run", true)
 		return m, nil
 	}
-	provider, err := m.getPipelineProvider(pipeline.PATID)
+	provider, err := m.getPipelineProvider(pipeline.AccountID)
 	if err != nil {
 		m.statusBar.SetMessage(err.Error(), true)
 		return m, nil
@@ -173,7 +173,7 @@ func (m Model) submitPipelineTrigger() (Model, tea.Cmd) {
 		return m, nil
 	}
 	pipeline := m.pipelineTriggerView.GetPipeline()
-	provider, err := m.getPipelineProvider(pipeline.PATID)
+	provider, err := m.getPipelineProvider(pipeline.AccountID)
 	if err != nil {
 		m.statusBar.SetMessage(err.Error(), true)
 		return m, nil
@@ -187,7 +187,7 @@ func (m Model) submitPipelineTrigger() (Model, tea.Cmd) {
 		if err != nil {
 			return ErrorMsg{err: fmt.Errorf("failed to start %s: %w", pipeline.Name, err)}
 		}
-		tagPipelineRun(run, pipeline.PATID, pipeline.ProviderType)
+		tagPipelineRun(run, pipeline.AccountID, pipeline.ProviderType)
 		return PipelineTriggeredMsg{run: *run, branch: trigger.Branch}
 	}
 }

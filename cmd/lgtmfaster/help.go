@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 
+	"github.com/jaforsgren/LGTMFaster/internal/cli"
 	"github.com/jaforsgren/LGTMFaster/internal/headless"
 	"github.com/jaforsgren/LGTMFaster/internal/listing"
 	"github.com/jaforsgren/LGTMFaster/internal/usage"
@@ -30,11 +31,13 @@ func helpPage() usage.Page {
 			programName + " -prs | -pl",
 			programName + " -pr [pull request options]",
 			programName + " " + linkCommand + " [folder]",
+			programName + " -login github|azure [-clientId <id>] [-tenant <tenant>]",
 		},
 		Sections: []usage.Section{
 			{Title: "Options:", Options: []usage.Option{optionLog, optionVersion, optionHelp}},
 			{Title: "Listing options (print and exit):", Options: listing.Options()},
 			{Title: "Pull request options (from the branch checked out here, pushed to origin):", Options: headless.Options()},
+			{Title: "Sign-in options (or add an account in the TUI with :accounts, then a):", Options: cli.Options()},
 		},
 		Examples: []usage.Example{
 			{Command: programName, Help: "open the dashboard"},
@@ -45,6 +48,7 @@ func helpPage() usage.Page {
 			{Command: programName + " -pr -de", Help: "write the description in $EDITOR first"},
 			{Command: programName + ` -pr -i -a "1234,5678"`, Help: "open the TUI's new PR form, prefilled"},
 			{Command: programName + " " + linkCommand, Help: "link this clone to its origin repository, for checking out its PRs (g)"},
+			{Command: programName + " -login azure", Help: "sign in to Azure DevOps with the browser and pick the organizations"},
 		},
 	}
 }

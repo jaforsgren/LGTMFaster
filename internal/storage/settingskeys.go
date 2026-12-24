@@ -8,8 +8,9 @@ import (
 const settingsKey = "settings"
 
 // legacySettingsKeys maps the settings keys config.json used before they were snake_case (the Go
-// field names, with auto-refresh still named after the pipelines), or before the colour presets
-// took the name every app uses, to today's keys.
+// field names, with auto-refresh still named after the pipelines, and the OAuth settings as the
+// OAuth branch wrote them), or before the colour presets took the name every app uses, to today's
+// keys.
 var legacySettingsKeys = map[string]string{
 	"HideOldOtherPRs":            "hide_old_other_prs",
 	"HideOldOtherPRsDays":        "hide_old_other_prs_days",
@@ -23,6 +24,9 @@ var legacySettingsKeys = map[string]string{
 	"DiffExclusions":             "diff_exclusions",
 	"PRColors":                   "colors",
 	"pr_colors":                  "colors",
+	"GitHubClientID":             "github_client_id",
+	"AzureClientID":              "azure_client_id",
+	"AzureTenant":                "azure_tenant",
 }
 
 // migrateSettingsKeys renames legacy settings keys in a config file's JSON and reports whether

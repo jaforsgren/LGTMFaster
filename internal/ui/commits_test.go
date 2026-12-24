@@ -22,8 +22,8 @@ func TestCommitNavigation_OpensACommitAndStepsBackToThePullRequest(t *testing.T)
 		},
 	}
 	m := newTestModel(t, withState(ViewPRInspect))
-	m.providers = map[string]domain.Provider{testPATID: provider}
-	pr := domain.PullRequest{Number: 9, Repository: domain.Repo{FullName: "Proj/api"}, PATID: testPATID}
+	m.providers = map[string]domain.Provider{testAccountID: provider}
+	pr := domain.PullRequest{Number: 9, Repository: domain.Repo{FullName: "Proj/api"}, AccountID: testAccountID}
 	m.prInspect.SetSize(120, 40)
 	m.prInspect.SetPR(&pr)
 	m.prInspect.SetDiff(diffWithLine("pr.go", "+whole pull request"))
@@ -69,8 +69,8 @@ func TestCommitNavigation_OpensACommitAndStepsBackToThePullRequest(t *testing.T)
 
 func TestCommitsKey_FetchesCommitsOnce(t *testing.T) {
 	m := newTestModel(t, withState(ViewPRInspect))
-	m.providers = map[string]domain.Provider{testPATID: &mockProvider{commits: []domain.Commit{{ID: "a"}}}}
-	pr := domain.PullRequest{Number: 9, PATID: testPATID}
+	m.providers = map[string]domain.Provider{testAccountID: &mockProvider{commits: []domain.Commit{{ID: "a"}}}}
+	pr := domain.PullRequest{Number: 9, AccountID: testAccountID}
 	m.prInspect.SetPR(&pr)
 
 	m, cmd := handleCommitsKey(m)

@@ -12,7 +12,8 @@ import (
 )
 
 type mockRepository struct {
-	pats               map[string]*domain.PAT
+	accounts           map[string]*domain.Account
+	accountOrder       []string
 	pipelineFavorites  []string
 	prFavorites        []string
 	prColors           map[string]string
@@ -24,73 +25,115 @@ type mockRepository struct {
 	repositoryLinks    []domain.RepositoryLink
 }
 
-func (m *mockRepository) ListPATs() ([]domain.PAT, error) {
-	pats := make([]domain.PAT, 0, len(m.pats))
-	for _, pat := range m.pats {
-		pats = append(pats, *pat)
-	}
-	return pats, nil
-}
-
-func (m *mockRepository) GetPAT(id string) (*domain.PAT, error) {
-	pat, ok := m.pats[id]
-	if !ok {
-		return nil, fmt.Errorf("PAT not found")
-	}
-	return pat, nil
-}
-
-func (m *mockRepository) SavePAT(pat domain.PAT) error {
-	m.pats[pat.ID] = &pat
-	return nil
-}
-
-func (m *mockRepository) UpdatePAT(pat domain.PAT) error {
-	m.pats[pat.ID] = &pat
-	return nil
-}
-
-func (m *mockRepository) DeletePAT(id string) error {
-	delete(m.pats, id)
-	return nil
-}
-
-func (m *mockRepository) GetSelectedPATs() ([]domain.PAT, error) {
-	var selected []domain.PAT
-	for _, pat := range m.pats {
-		if pat.IsSelected {
-			selected = append(selected, *pat)
+// ordered lists the accounts in the order they were saved, then any set up directly in the map,
+// by ID, so tests see them in a stable order.
+func (m *mockRepository) ordered() []*domain.Account {
+	accounts := make([]*domain.Account, 0, len(m.accounts))
+	seen := map[string]bool{}
+	for _, id := range m.accountOrder {
+		if account, ok := m.accounts[id]; ok && !seen[id] {
+			accounts = append(accounts, account)
+			seen[id] = true
 		}
+	}
+	var rest []string
+	for id := range m.accounts {
+		if !seen[id] {
+			rest = append(rest, id)
+		}
+	}
+	slices.Sort(rest)
+	for _, id := range rest {
+		accounts = append(accounts, m.accounts[id])
+	}
+	return accounts
+}
+
+func (m *mockRepository) selected() []*domain.Account {
+	var selected []*domain.Account
+	for _, account := range m.ordered() {
+		if account.IsSelected {
+			selected = append(selected, account)
+		}
+	}
+	return selected
+}
+
+func (m *mockRepository) ListAccounts() ([]domain.Account, error) {
+	accounts := make([]domain.Account, 0, len(m.accounts))
+	for _, account := range m.ordered() {
+		accounts = append(accounts, *account)
+	}
+	return accounts, nil
+}
+
+func (m *mockRepository) GetAccount(id string) (*domain.Account, error) {
+	account, ok := m.accounts[id]
+	if !ok {
+		return nil, fmt.Errorf("account %s not found", id)
+	}
+	return account, nil
+}
+
+func (m *mockRepository) SaveAccount(account domain.Account) error {
+	if m.accounts == nil {
+		m.accounts = map[string]*domain.Account{}
+	}
+	if existing, ok := m.accounts[account.ID]; ok {
+		account.IsSelected, account.IsPrimary = existing.IsSelected, existing.IsPrimary
+		m.accounts[account.ID] = &account
+		return nil
+	}
+	account.IsSelected = true
+	account.IsPrimary = len(m.selected()) == 0
+	m.accounts[account.ID] = &account
+	m.accountOrder = append(m.accountOrder, account.ID)
+	return nil
+}
+
+func (m *mockRepository) DeleteAccount(id string) error {
+	account, ok := m.accounts[id]
+	if !ok {
+		return fmt.Errorf("account %s not found", id)
+	}
+	delete(m.accounts, id)
+	if selected := m.selected(); account.IsPrimary && len(selected) > 0 {
+		selected[0].IsPrimary = true
+	}
+	return nil
+}
+
+func (m *mockRepository) GetSelectedAccounts() ([]domain.Account, error) {
+	var selected []domain.Account
+	for _, account := range m.selected() {
+		selected = append(selected, *account)
 	}
 	return selected, nil
 }
 
-func (m *mockRepository) SetSelectedPATs(ids []string, primaryID string) error {
-	return nil
-}
-
-func (m *mockRepository) TogglePATSelection(id string) error {
-	return nil
-}
-
-func (m *mockRepository) GetPrimaryPAT() (*domain.PAT, error) {
-	return nil, nil
-}
-
-func (m *mockRepository) SetPrimaryPAT(id string) error {
-	return nil
-}
-
-func (m *mockRepository) GetActivePAT() (*domain.PAT, error) {
-	for _, pat := range m.pats {
-		if pat.IsActive {
-			return pat, nil
-		}
+func (m *mockRepository) ToggleAccountSelection(id string) error {
+	account, ok := m.accounts[id]
+	if !ok {
+		return fmt.Errorf("account %s not found", id)
 	}
-	return nil, fmt.Errorf("no active PAT")
+	if account.IsSelected && len(m.selected()) == 1 {
+		return fmt.Errorf("cannot deactivate the last active account")
+	}
+	account.IsSelected = !account.IsSelected
+	if !account.IsSelected && account.IsPrimary {
+		account.IsPrimary = false
+		m.selected()[0].IsPrimary = true
+	}
+	return nil
 }
 
-func (m *mockRepository) SetActivePAT(id string) error {
+func (m *mockRepository) SetPrimaryAccount(id string) error {
+	if _, ok := m.accounts[id]; !ok {
+		return fmt.Errorf("account %s not found", id)
+	}
+	for _, account := range m.accounts {
+		account.IsPrimary = account.ID == id
+	}
 	return nil
 }
 
@@ -350,7 +393,7 @@ func (m *mockProvider) GetType() domain.ProviderType {
 
 func TestOwnPRValidation_ApproveConvertsToComment(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "testuser",
@@ -382,7 +425,7 @@ func TestOwnPRValidation_ApproveConvertsToComment(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -416,7 +459,7 @@ func TestOwnPRValidation_ApproveConvertsToComment(t *testing.T) {
 
 func TestOwnPRValidation_RequestChangesConvertsToComment(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "testuser",
@@ -448,7 +491,7 @@ func TestOwnPRValidation_RequestChangesConvertsToComment(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -478,7 +521,7 @@ func TestOwnPRValidation_RequestChangesConvertsToComment(t *testing.T) {
 
 func TestOwnPRValidation_CommentRemainsComment(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "testuser",
@@ -510,7 +553,7 @@ func TestOwnPRValidation_CommentRemainsComment(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -540,7 +583,7 @@ func TestOwnPRValidation_CommentRemainsComment(t *testing.T) {
 
 func TestOwnPRValidation_OtherUserPRNotConverted(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "testuser",
@@ -572,7 +615,7 @@ func TestOwnPRValidation_OtherUserPRNotConverted(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -600,9 +643,9 @@ func TestOwnPRValidation_OtherUserPRNotConverted(t *testing.T) {
 	}
 }
 
-func TestOwnPRValidation_NoPATIDNoConversion(t *testing.T) {
+func TestOwnPRValidation_NoAccountIDNoConversion(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{},
+		accounts: map[string]*domain.Account{},
 	}
 
 	provider := &mockProvider{}
@@ -618,7 +661,6 @@ func TestOwnPRValidation_NoPATIDNoConversion(t *testing.T) {
 		providers: map[string]domain.Provider{
 			"": provider,
 		},
-		provider: provider,
 	}
 
 	pr := &domain.PullRequest{
@@ -629,7 +671,7 @@ func TestOwnPRValidation_NoPATIDNoConversion(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "",
+		AccountID:    "",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -655,7 +697,7 @@ func TestOwnPRValidation_NoPATIDNoConversion(t *testing.T) {
 
 func TestSubmitReview_ApproveOtherUserPR_SubmitsApproval(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "reviewer",
@@ -687,7 +729,7 @@ func TestSubmitReview_ApproveOtherUserPR_SubmitsApproval(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -717,7 +759,7 @@ func TestSubmitReview_ApproveOtherUserPR_SubmitsApproval(t *testing.T) {
 
 func TestSubmitReview_RequestChanges_SubmitsCorrectAction(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "reviewer",
@@ -749,7 +791,7 @@ func TestSubmitReview_RequestChanges_SubmitsCorrectAction(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -771,7 +813,7 @@ func TestSubmitReview_RequestChanges_SubmitsCorrectAction(t *testing.T) {
 
 func TestSubmitReview_WithInlineComments_IncludesComments(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:       "pat-1",
 				Username: "reviewer",
@@ -820,7 +862,7 @@ func TestSubmitReview_WithInlineComments_IncludesComments(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "owner/repo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderGitHub,
 	}
 
@@ -851,7 +893,7 @@ func TestSubmitReview_WithInlineComments_IncludesComments(t *testing.T) {
 
 func TestSubmitReview_AzureDevOps_SubmitsCorrectly(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{
+		accounts: map[string]*domain.Account{
 			"pat-1": {
 				ID:           "pat-1",
 				Username:     "reviewer",
@@ -884,7 +926,7 @@ func TestSubmitReview_AzureDevOps_SubmitsCorrectly(t *testing.T) {
 		Repository: domain.Repo{
 			FullName: "MyProject/MyRepo",
 		},
-		PATID:        "pat-1",
+		AccountID:    "pat-1",
 		ProviderType: domain.ProviderAzureDevOps,
 	}
 
@@ -910,7 +952,7 @@ func TestSubmitReview_AzureDevOps_SubmitsCorrectly(t *testing.T) {
 
 func TestSubmitReview_NoPRSelected_ReturnsError(t *testing.T) {
 	repo := &mockRepository{
-		pats: map[string]*domain.PAT{},
+		accounts: map[string]*domain.Account{},
 	}
 
 	provider := &mockProvider{}
@@ -926,7 +968,6 @@ func TestSubmitReview_NoPRSelected_ReturnsError(t *testing.T) {
 		providers: map[string]domain.Provider{
 			"": provider,
 		},
-		provider: provider,
 	}
 
 	m.reviewView.Activate(views.ReviewModeApprove)

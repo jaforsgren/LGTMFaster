@@ -5,9 +5,16 @@ MAIN_PACKAGE := ./cmd/$(BINARY_NAME)
 VERSION ?= dev
 GIT_COMMIT := $(shell git rev-parse --short HEAD 2>/dev/null || echo "none")
 BUILD_DATE := $(shell date -u +"%Y-%m-%dT%H:%M:%SZ")
+# Public OAuth client IDs built into the binary, from .env when it exists (it is git-ignored);
+# empty leaves them to config.json or the environment.
+-include .env
+LGTMFASTER_GITHUB_CLIENT_ID ?=
+LGTMFASTER_AZURE_CLIENT_ID ?=
 LDFLAGS := -ldflags "-X $(MODULE)/internal/version.Version=$(VERSION) \
 	-X $(MODULE)/internal/version.GitCommit=$(GIT_COMMIT) \
-	-X $(MODULE)/internal/version.BuildDate=$(BUILD_DATE)"
+	-X $(MODULE)/internal/version.BuildDate=$(BUILD_DATE) \
+	-X $(MODULE)/internal/auth.DefaultGitHubClientID=$(LGTMFASTER_GITHUB_CLIENT_ID) \
+	-X $(MODULE)/internal/auth.DefaultAzureClientID=$(LGTMFASTER_AZURE_CLIENT_ID)"
 
 KIT_CANONICAL := ../LGTMFaster/internal/ui/kit
 KIT_DIR := internal/ui/kit

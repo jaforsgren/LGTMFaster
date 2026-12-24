@@ -65,7 +65,7 @@ func (m Model) mainWindowContentSize() (int, int) {
 func (m Model) resizeViews() {
 	innerWidth, innerHeight := m.mainWindowContentSize()
 	framed := []sizedView{
-		m.patsView, m.prListView, m.prInspect, m.commentDetailView,
+		m.accountsView, m.loginView, m.prListView, m.prInspect, m.commentDetailView,
 		m.pipelineListView, m.pipelineRunsView, m.pipelineRunView, m.pipelineLogView, m.dashboardView, m.newsView,
 	}
 	for _, view := range framed {
@@ -109,8 +109,10 @@ func (m Model) renderContent() string {
 		return m.newsView.View()
 	case ViewPRInspect:
 		return m.prInspect.View()
+	case ViewLogin:
+		return views.RenderMainWindow(m.loginView.View(), innerWidth, innerHeight)
 	default:
-		return views.RenderMainWindow(m.patsView.View(), innerWidth, innerHeight)
+		return views.RenderMainWindow(m.accountsView.View(), innerWidth, innerHeight)
 	}
 }
 

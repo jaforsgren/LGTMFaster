@@ -29,18 +29,18 @@ func (p pipelineListingProvider) ListPipelines(context.Context) ([]domain.Pipeli
 	return p.pipelines, p.err
 }
 
-var errUnknownPAT = errors.New("unknown PAT")
+var errUnknownAccount = errors.New("unknown account")
 
-// factoryOf builds the provider registered for each PAT ID.
+// factoryOf builds the provider registered for each account ID.
 func factoryOf(providers map[string]domain.Provider) domain.ProviderFactory {
-	return func(pat domain.PAT) (domain.Provider, error) {
-		if provider, ok := providers[pat.ID]; ok {
+	return func(_ context.Context, account domain.Account) (domain.Provider, error) {
+		if provider, ok := providers[account.ID]; ok {
 			return provider, nil
 		}
-		return nil, errUnknownPAT
+		return nil, errUnknownAccount
 	}
 }
 
-func selectedPAT(id string) domain.PAT {
-	return domain.PAT{ID: id, Name: id, IsSelected: true}
+func selectedAccount(id string) domain.Account {
+	return domain.Account{ID: id, Name: id, IsSelected: true}
 }

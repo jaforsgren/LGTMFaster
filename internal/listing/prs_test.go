@@ -23,7 +23,7 @@ func TestPrintPRs_GroupsByCategoryNewestFirst(t *testing.T) {
 	}
 	var out bytes.Buffer
 
-	err := PrintPRs(context.Background(), []domain.PAT{selectedPAT("ado")}, factoryOf(map[string]domain.Provider{"ado": listingProvider{prs: prs}}), domain.Settings{}, &out)
+	err := PrintPRs(context.Background(), []domain.Account{selectedAccount("ado")}, factoryOf(map[string]domain.Provider{"ado": listingProvider{prs: prs}}), domain.Settings{}, &out)
 
 	if err != nil {
 		t.Fatal(err)
@@ -46,7 +46,7 @@ func TestPrintPRs_HidesOldPRsOfOthersWhenTheSettingsSaySo(t *testing.T) {
 	factory := factoryOf(map[string]domain.Provider{"ado": listingProvider{prs: prs}})
 	var out bytes.Buffer
 
-	if err := PrintPRs(context.Background(), []domain.PAT{selectedPAT("ado")}, factory, domain.Settings{HideOldOtherPRs: true, HideOldOtherPRsDays: 30}, &out); err != nil {
+	if err := PrintPRs(context.Background(), []domain.Account{selectedAccount("ado")}, factory, domain.Settings{HideOldOtherPRs: true, HideOldOtherPRsDays: 30}, &out); err != nil {
 		t.Fatal(err)
 	}
 
@@ -55,17 +55,17 @@ func TestPrintPRs_HidesOldPRsOfOthersWhenTheSettingsSaySo(t *testing.T) {
 	}
 }
 
-func TestPrintPRs_OnlyAsksTheSelectedPATs(t *testing.T) {
-	pats := []domain.PAT{selectedPAT("ado"), {ID: "gh", Name: "gh"}}
+func TestPrintPRs_OnlyAsksTheSelectedAccounts(t *testing.T) {
+	accounts := []domain.Account{selectedAccount("ado"), {ID: "gh", Name: "gh"}}
 	factory := factoryOf(map[string]domain.Provider{"ado": listingProvider{}})
 	var out bytes.Buffer
 
-	if err := PrintPRs(context.Background(), pats, factory, domain.Settings{}, &out); err != nil {
-		t.Errorf("expected only the selected PAT asked, got %v", err)
+	if err := PrintPRs(context.Background(), accounts, factory, domain.Settings{}, &out); err != nil {
+		t.Errorf("expected only the selected account asked, got %v", err)
 	}
 }
 
-func TestPrintPRs_PrintsTheOthersWhenOnePATFails(t *testing.T) {
+func TestPrintPRs_PrintsTheOthersWhenOneAccountFails(t *testing.T) {
 	now := time.Now()
 	factory := factoryOf(map[string]domain.Provider{
 		"ado":    listingProvider{prs: []domain.PullRequest{{Number: 5, Title: "kept", Category: domain.PRCategoryAuthored, CreatedAt: now, UpdatedAt: now}}},
@@ -73,20 +73,20 @@ func TestPrintPRs_PrintsTheOthersWhenOnePATFails(t *testing.T) {
 	})
 	var out bytes.Buffer
 
-	err := PrintPRs(context.Background(), []domain.PAT{selectedPAT("ado"), selectedPAT("broken")}, factory, domain.Settings{}, &out)
+	err := PrintPRs(context.Background(), []domain.Account{selectedAccount("ado"), selectedAccount("broken")}, factory, domain.Settings{}, &out)
 
 	if !errors.Is(err, errListFailed) || !strings.Contains(err.Error(), "broken:") {
-		t.Errorf("expected the failing PAT named, got %v", err)
+		t.Errorf("expected the failing account named, got %v", err)
 	}
 	if !strings.Contains(out.String(), "kept") {
-		t.Errorf("expected the other PAT's PRs printed, got:\n%s", out.String())
+		t.Errorf("expected the other account's PRs printed, got:\n%s", out.String())
 	}
 }
 
-func TestPrintPRs_NeedsASelectedPAT(t *testing.T) {
-	err := PrintPRs(context.Background(), []domain.PAT{{ID: "gh"}}, factoryOf(nil), domain.Settings{}, &bytes.Buffer{})
+func TestPrintPRs_NeedsASelectedAccount(t *testing.T) {
+	err := PrintPRs(context.Background(), []domain.Account{{ID: "gh"}}, factoryOf(nil), domain.Settings{}, &bytes.Buffer{})
 
-	if !errors.Is(err, errNoSelectedPATs) {
-		t.Errorf("expected no selected PATs refused, got %v", err)
+	if !errors.Is(err, errNoSelectedAccounts) {
+		t.Errorf("expected no selected accounts refused, got %v", err)
 	}
 }

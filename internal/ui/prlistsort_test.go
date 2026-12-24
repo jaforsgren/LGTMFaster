@@ -17,9 +17,9 @@ func sortTestModel(t *testing.T) (Model, *mockRepository) {
 	m.repository = repository
 	now := time.Now()
 	m.prListView.SetPRs([]domain.PullRequest{
-		{Number: 1, Title: "Older", CreatedAt: now.Add(-2 * time.Hour), PATID: testPATID, Repository: domain.Repo{FullName: "Proj/api"}},
-		{Number: 2, Title: "Newer", CreatedAt: now.Add(-time.Hour), PATID: testPATID, Repository: domain.Repo{FullName: "Proj/web"}},
-		{Number: 3, Title: "No ticket", CreatedAt: now, PATID: testPATID, Repository: domain.Repo{FullName: "Proj/api"}},
+		{Number: 1, Title: "Older", CreatedAt: now.Add(-2 * time.Hour), AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/api"}},
+		{Number: 2, Title: "Newer", CreatedAt: now.Add(-time.Hour), AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/web"}},
+		{Number: 3, Title: "No ticket", CreatedAt: now, AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/api"}},
 	})
 	return m, repository
 }

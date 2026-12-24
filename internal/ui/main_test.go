@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/signin/signintest"
 	"github.com/jaforsgren/LGTMFaster/internal/storage"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
@@ -74,15 +75,27 @@ func newTestModel(t *testing.T, opts ...testModelOption) Model {
 	config := testModelConfig{
 		width:      layoutTestWidth,
 		height:     layoutTestHeight,
-		repository: &mockRepository{pats: map[string]*domain.PAT{}},
+		repository: &mockRepository{accounts: map[string]*domain.Account{}},
 	}
 	for _, opt := range opts {
 		opt(&config)
 	}
-	updated, _ := NewModel(config.repository).Update(tea.WindowSizeMsg{Width: config.width, Height: config.height})
+	updated, _ := NewModel(config.repository, signintest.NewAuthenticator()).Update(tea.WindowSizeMsg{Width: config.width, Height: config.height})
 	m := updated.(Model)
 	if config.state != nil {
 		m.state = *config.state
+	}
+	return m
+}
+
+// connectTestAccounts loads the accounts and connects each selected one to a mock provider, as if
+// their credentials restored.
+func connectTestAccounts(m Model, accounts ...domain.Account) Model {
+	updated, _ := m.Update(AccountsLoadedMsg{accounts: accounts})
+	m = updated.(Model)
+	for _, account := range domain.SelectedAccounts(accounts) {
+		updated, _ = m.Update(AccountConnectedMsg{account: account, provider: &mockProvider{}})
+		m = updated.(Model)
 	}
 	return m
 }

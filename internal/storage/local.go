@@ -87,6 +87,10 @@ func NewLocalRepository() (*LocalRepository, error) {
 		}
 		repo.config.Settings = repo.config.Settings.WithDefaults()
 	}
+	if err := repo.selectActivePAT(); err != nil {
+		logger.LogError("SELECT_ACTIVE_PAT", repo.pats.Path(), err)
+		return nil, err
+	}
 
 	return repo, nil
 }

@@ -19,7 +19,7 @@ func (r PipelineRun) ChangedAt() time.Time {
 }
 
 func (r PipelineRun) pipelineKey() string {
-	return fmt.Sprintf("%s:%s:%d", r.PATID, r.Project, r.PipelineID)
+	return fmt.Sprintf("%s:%s:%d", r.AccountID, r.Project, r.PipelineID)
 }
 
 // RunNews picks the user's runs worth telling about, newest change first: those that changed after

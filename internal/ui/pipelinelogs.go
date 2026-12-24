@@ -24,10 +24,10 @@ type PipelineLogsLoadedMsg struct {
 }
 
 type PipelineLogLinesLoadedMsg struct {
-	run     domain.PipelineRunIdentifier
-	patID   string
-	request views.LogLinesRequest
-	lines   []string
+	run       domain.PipelineRunIdentifier
+	accountID string
+	request   views.LogLinesRequest
+	lines     []string
 }
 
 type PipelineLogLinesFailedMsg struct {
@@ -79,7 +79,7 @@ func (m Model) leavePipelineLogs() (Model, tea.Cmd) {
 
 func (m Model) loadPipelineLogs(run domain.PipelineRun) tea.Cmd {
 	ctx := m.ctx
-	provider, providerErr := m.getPipelineProvider(run.PATID)
+	provider, providerErr := m.getPipelineProvider(run.AccountID)
 	return func() tea.Msg {
 		if providerErr != nil {
 			return ErrorMsg{err: providerErr}
@@ -93,7 +93,7 @@ func (m Model) loadPipelineLogs(run domain.PipelineRun) tea.Cmd {
 		if err != nil {
 			return ErrorMsg{err: fmt.Errorf("failed to load logs of run %s: %w", run.Number, err)}
 		}
-		tagPipelineRun(refreshed, run.PATID, run.ProviderType)
+		tagPipelineRun(refreshed, run.AccountID, run.ProviderType)
 		return PipelineLogsLoadedMsg{run: *refreshed, logs: logs}
 	}
 }
@@ -110,8 +110,8 @@ func (m Model) loadPendingLogLines() tea.Cmd {
 	}
 
 	ctx := m.ctx
-	identifier, patID := run.Identifier(), run.PATID
-	provider, providerErr := m.getPipelineProvider(patID)
+	identifier, accountID := run.Identifier(), run.AccountID
+	provider, providerErr := m.getPipelineProvider(accountID)
 	return func() tea.Msg {
 		if providerErr != nil {
 			return PipelineLogLinesFailedMsg{run: identifier, logID: request.Log.ID, err: providerErr}
@@ -121,17 +121,17 @@ func (m Model) loadPendingLogLines() tea.Cmd {
 			return PipelineLogLinesFailedMsg{run: identifier, logID: request.Log.ID,
 				err: fmt.Errorf("failed to read the log of %s: %w", request.Log.Path(), err)}
 		}
-		return PipelineLogLinesLoadedMsg{run: identifier, patID: patID, request: request, lines: lines}
+		return PipelineLogLinesLoadedMsg{run: identifier, accountID: accountID, request: request, lines: lines}
 	}
 }
 
-func (m Model) isShownPipelineLog(identifier domain.PipelineRunIdentifier, patID string) bool {
+func (m Model) isShownPipelineLog(identifier domain.PipelineRunIdentifier, accountID string) bool {
 	run := m.pipelineLogView.GetRun()
-	return run != nil && run.Identifier() == identifier && run.PATID == patID
+	return run != nil && run.Identifier() == identifier && run.AccountID == accountID
 }
 
 func (m Model) handlePipelineLogsLoaded(msg PipelineLogsLoadedMsg) (Model, tea.Cmd) {
-	if !m.isShownPipelineLog(msg.run.Identifier(), msg.run.PATID) {
+	if !m.isShownPipelineLog(msg.run.Identifier(), msg.run.AccountID) {
 		return m, nil
 	}
 	m.pipelineLogView.SetRun(msg.run)
@@ -145,7 +145,7 @@ func (m Model) handlePipelineLogsLoaded(msg PipelineLogsLoadedMsg) (Model, tea.C
 }
 
 func (m Model) handlePipelineLogLinesLoaded(msg PipelineLogLinesLoadedMsg) (Model, tea.Cmd) {
-	if !m.isShownPipelineLog(msg.run, msg.patID) {
+	if !m.isShownPipelineLog(msg.run, msg.accountID) {
 		return m, nil
 	}
 	m.pipelineLogView.AppendLines(msg.request, msg.lines)
@@ -257,7 +257,7 @@ func (m Model) yankRunLogs() (Model, tea.Cmd) {
 
 	ctx := m.ctx
 	identifier := run.Identifier()
-	provider, providerErr := m.getPipelineProvider(run.PATID)
+	provider, providerErr := m.getPipelineProvider(run.AccountID)
 	m.statusBar.SetMessage(fmt.Sprintf("Reading the logs of %d steps...", len(logs)), false)
 	return m, func() tea.Msg {
 		if providerErr != nil {

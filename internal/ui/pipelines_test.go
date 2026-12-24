@@ -12,7 +12,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
-const testPATID = "ado-pat"
+const testAccountID = "ado-pat"
 
 var _ domain.PipelineProvider = (*mockPipelineProvider)(nil)
 
@@ -116,11 +116,11 @@ func (m *mockPipelineProvider) TriggerPipeline(ctx context.Context, trigger doma
 }
 
 func testPipeline() domain.Pipeline {
-	return domain.Pipeline{ID: 7, Name: "deploy", Project: "Proj", Repository: "api", URL: "https://pipeline", PATID: testPATID}
+	return domain.Pipeline{ID: 7, Name: "deploy", Project: "Proj", Repository: "api", URL: "https://pipeline", AccountID: testAccountID}
 }
 
 func testRun(status domain.PipelineStatus) domain.PipelineRun {
-	return domain.PipelineRun{ID: 100, Number: "20260101.1", PipelineID: 7, Project: "Proj", Status: status, URL: "https://run", PATID: testPATID}
+	return domain.PipelineRun{ID: 100, Number: "20260101.1", PipelineID: 7, Project: "Proj", Status: status, URL: "https://run", AccountID: testAccountID}
 }
 
 func pendingApprovalStage() domain.PipelineStage {
@@ -132,8 +132,8 @@ func createPipelineTestModel(t *testing.T, provider domain.Provider) Model {
 	m := newTestModel(t, withState(ViewPRInspect))
 	m.ctx = context.Background()
 	m.state = ViewPRList
-	m.providers = map[string]domain.Provider{testPATID: provider}
-	m.repository = &mockRepository{pats: map[string]*domain.PAT{}}
+	m.providers = map[string]domain.Provider{testAccountID: provider}
+	m.repository = &mockRepository{accounts: map[string]*domain.Account{}}
 	return m
 }
 
@@ -165,14 +165,14 @@ func TestOpenPipelineList_LoadsAndTagsPipelines(t *testing.T) {
 	if !ok {
 		t.Fatal("expected PipelinesLoadedMsg")
 	}
-	if len(msg.pipelines) != 1 || msg.failedPATCount != 0 {
+	if len(msg.pipelines) != 1 || msg.failedAccountCount != 0 {
 		t.Fatalf("unexpected message: %+v", msg)
 	}
 	pipeline := msg.pipelines[0]
-	if pipeline.PATID != testPATID || pipeline.ProviderType != domain.ProviderAzureDevOps {
+	if pipeline.AccountID != testAccountID || pipeline.ProviderType != domain.ProviderAzureDevOps {
 		t.Errorf("expected pipeline tagged with PAT and provider, got %+v", pipeline)
 	}
-	if pipeline.LatestRun.PATID != testPATID {
+	if pipeline.LatestRun.AccountID != testAccountID {
 		t.Error("expected latest run tagged with PAT")
 	}
 }
@@ -188,13 +188,13 @@ func TestOpenPipelineList_UsesLoadedPipelinesWithoutReload(t *testing.T) {
 	}
 }
 
-func TestLoadPipelines_CountsFailedPATs(t *testing.T) {
+func TestLoadPipelines_CountsFailedAccounts(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{listErr: errors.New("boom")})
 
 	msg := m.loadPipelines()().(PipelinesLoadedMsg)
 
-	if msg.failedPATCount != 1 {
-		t.Errorf("expected 1 failed PAT, got %d", msg.failedPATCount)
+	if msg.failedAccountCount != 1 {
+		t.Errorf("expected 1 failed PAT, got %d", msg.failedAccountCount)
 	}
 }
 
@@ -242,9 +242,9 @@ func TestHandlePipelineRunsLoaded_IgnoresStalePipeline(t *testing.T) {
 	m.pipelineRunsView.SetPipeline(testPipeline())
 
 	m, _ = m.handlePipelineRunsLoaded(PipelineRunsLoadedMsg{
-		pipeline: domain.PipelineIdentifier{Project: "Proj", PipelineID: 999},
-		patID:    testPATID,
-		runs:     []domain.PipelineRun{testRun(domain.PipelineStatusRunning)},
+		pipeline:  domain.PipelineIdentifier{Project: "Proj", PipelineID: 999},
+		accountID: testAccountID,
+		runs:      []domain.PipelineRun{testRun(domain.PipelineStatusRunning)},
 	})
 
 	if m.pipelineRunsView.GetSelectedRun() != nil {
@@ -503,7 +503,7 @@ func TestFavoriteKey_TogglesSelectedNodeAndPersists(t *testing.T) {
 
 	m, _ = handleFavoriteKey(m)
 
-	projectKey := domain.ProjectFavoriteKey(testPATID, "Proj")
+	projectKey := domain.ProjectFavoriteKey(testAccountID, "Proj")
 	if len(repo.pipelineFavorites) != 1 || repo.pipelineFavorites[0] != projectKey {
 		t.Fatalf("expected project favorited, got %v", repo.pipelineFavorites)
 	}
@@ -734,7 +734,7 @@ func TestRunsFailure_StopsLoadingAndReportsTheError(t *testing.T) {
 
 func TestOpenPipelineList_StartsTheAutoRefreshWatchWhenEnabled(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
-	m.repository = &mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{AutoRefreshEnabled: true}}
+	m.repository = &mockRepository{accounts: map[string]*domain.Account{}, settings: domain.Settings{AutoRefreshEnabled: true}}
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	watchBefore := m.autoRefreshGeneration
 
@@ -746,7 +746,7 @@ func TestOpenPipelineList_StartsTheAutoRefreshWatchWhenEnabled(t *testing.T) {
 }
 
 func TestAutoRefreshKey_TogglesAndSavesTheSetting(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}}
+	repository := &mockRepository{accounts: map[string]*domain.Account{}}
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.repository = repository
 	m.state = ViewPipelineRuns
@@ -782,7 +782,7 @@ func TestAutoRefresh_IsOffByDefault(t *testing.T) {
 
 func TestAutoRefreshTick_RefreshesTheListAndSchedulesTheNext(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{pipelines: []domain.Pipeline{testPipeline()}})
-	m.repository = &mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{AutoRefreshEnabled: true}}
+	m.repository = &mockRepository{accounts: map[string]*domain.Account{}, settings: domain.Settings{AutoRefreshEnabled: true}}
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m, _ = m.openPipelineList()
 

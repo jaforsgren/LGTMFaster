@@ -7,13 +7,17 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"path/filepath"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/jaforsgren/LGTMFaster/internal/auth"
+	"github.com/jaforsgren/LGTMFaster/internal/cli"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/editor"
 	"github.com/jaforsgren/LGTMFaster/internal/headless"
 	"github.com/jaforsgren/LGTMFaster/internal/listing"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/azuredevops"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/factory"
 	"github.com/jaforsgren/LGTMFaster/internal/repolink"
 	"github.com/jaforsgren/LGTMFaster/internal/storage"
@@ -30,13 +34,14 @@ const linkCommand = "link"
 
 var (
 	errListingWithPR    = errors.New("-prs and -pl cannot be combined with -pr")
+	errLoginWithOptions = errors.New("-login cannot be combined with -pr, -prs, -pl or " + linkCommand)
 	errUnknownCommand   = errors.New("unknown command")
 	errLinkWithOptions  = errors.New(linkCommand + " cannot be combined with -pr, -prs or -pl")
 	errTooManyLinkPaths = errors.New(linkCommand + " takes at most one folder")
 )
 
 func main() {
-	appFlags, prFlags, listFlags := registerFlags(flag.CommandLine)
+	appFlags, prFlags, listFlags, loginFlags := registerFlags(flag.CommandLine)
 	flag.Usage = func() { usage.Write(flag.CommandLine.Output(), helpPage()) }
 	flag.Parse()
 	if *appFlags.version {
@@ -48,6 +53,13 @@ func main() {
 	}
 	if err := validateCommand(flag.Args(), prFlags, listFlags); err != nil {
 		exitWithError("Error: %v\n", err)
+	}
+	loginRequest, loginRequested, err := loginFlags.Request()
+	if err != nil {
+		exitWithError("Error: %v\n", err)
+	}
+	if loginRequested && (prFlags.PR || listFlags.Requested() || flag.NArg() > 0) {
+		exitWithError("Error: %v\n", errLoginWithOptions)
 	}
 
 	if err := logger.Init(*appFlags.logPath); err != nil {
@@ -62,20 +74,34 @@ func main() {
 	}
 	logger.Log("Storage initialized successfully")
 
+	settings, err := repo.GetSettings()
+	if err != nil {
+		logger.LogError("INIT", "settings", err)
+		exitWithError("Error reading settings: %v\n", err)
+	}
+	clientConfig := auth.ResolveClientConfig(settings)
+	configDir := filepath.Dir(repo.ConfigPath())
+
+	if loginRequested {
+		runLogin(repo, configDir, clientConfig, loginRequest)
+		return
+	}
+	authManager := auth.NewDefaultManager(configDir, clientConfig)
+
 	if flag.NArg() > 0 {
 		linkClone(repo, linkFolder(flag.Args()))
 		return
 	}
 
 	if listFlags.Requested() {
-		printListing(listFlags, repo)
+		printListing(listFlags, repo, factory.New(authManager))
 		return
 	}
 
-	model := ui.NewModel(repo)
+	model := ui.NewModel(repo, authManager)
 	if prFlags.PR {
 		var done bool
-		if model, done = openPullRequest(prFlags, repo, model); done {
+		if model, done = openPullRequest(prFlags, repo, factory.New(authManager), model); done {
 			return
 		}
 	}
@@ -88,12 +114,37 @@ type appFlags struct {
 	version *bool
 }
 
-func registerFlags(fs *flag.FlagSet) (appFlags, *headless.Flags, *listing.Flags) {
+func registerFlags(fs *flag.FlagSet) (appFlags, *headless.Flags, *listing.Flags, *cli.Flags) {
 	flags := appFlags{
 		logPath: fs.String(optionLog.Name, "", optionLog.Help),
 		version: fs.Bool(optionVersion.Name, false, optionVersion.Help),
 	}
-	return flags, headless.Register(fs), listing.Register(fs)
+	return flags, headless.Register(fs), listing.Register(fs), cli.Register(fs)
+}
+
+// runLogin signs in from the command line as request asks and exits; ctrl+c cancels it.
+func runLogin(repo *storage.LocalRepository, configDir string, clientConfig auth.ClientConfig, request cli.LoginRequest) {
+	if request.ClientID != "" {
+		clientConfig = clientConfig.WithClientID(request.Provider, request.ClientID)
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	defer stop()
+
+	login := cli.Login{
+		Authenticator: auth.NewDefaultManager(configDir, clientConfig),
+		Repository:    repo,
+		Organizations: azuredevops.NewOrganizationLister(),
+		In:            os.Stdin,
+		Out:           os.Stdout,
+	}
+	err := login.Run(ctx, request)
+	if errors.Is(err, context.Canceled) {
+		exitWithError("%v\n", errors.New("sign-in cancelled"))
+	}
+	if err != nil {
+		logger.LogError("CLI_LOGIN", string(request.Provider), err)
+		exitWithError("Sign-in failed: %v\n", err)
+	}
 }
 
 func validateFlags(prFlags *headless.Flags, listFlags *listing.Flags) error {
@@ -145,22 +196,22 @@ func linkClone(repo domain.Repository, folder string) {
 }
 
 // printListing prints the pull requests or pipelines the flags ask for; ctrl+c cancels the requests.
-func printListing(listFlags *listing.Flags, repo domain.Repository) {
+func printListing(listFlags *listing.Flags, repo domain.Repository, newProvider domain.ProviderFactory) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
-	pats, err := repo.ListPATs()
+	accounts, err := repo.ListAccounts()
 	if err != nil {
-		exitWithError("Error reading PATs: %v\n", err)
+		exitWithError("Error reading accounts: %v\n", err)
 	}
 
 	if listFlags.Pipelines {
-		err = listing.PrintPipelines(ctx, pats, factory.New, os.Stdout)
+		err = listing.PrintPipelines(ctx, accounts, newProvider, os.Stdout)
 	} else {
 		settings, settingsErr := repo.GetSettings()
 		if settingsErr != nil {
 			exitWithError("Error reading settings: %v\n", settingsErr)
 		}
-		err = listing.PrintPRs(ctx, pats, factory.New, settings, os.Stdout)
+		err = listing.PrintPRs(ctx, accounts, newProvider, settings, os.Stdout)
 	}
 	if err != nil {
 		logger.LogError("LISTING", "accounts", err)
@@ -170,25 +221,25 @@ func printListing(listFlags *listing.Flags, repo domain.Repository) {
 
 // openPullRequest creates the pull request the flags describe, or with -i returns the model that
 // opens the form for it; done means there is no TUI to run.
-func openPullRequest(prFlags *headless.Flags, repo domain.Repository, model ui.Model) (ui.Model, bool) {
+func openPullRequest(prFlags *headless.Flags, repo domain.Repository, newProvider domain.ProviderFactory, model ui.Model) (ui.Model, bool) {
 	draft, err := headless.Draft(currentRepository, prFlags, editor.Edit)
 	if err != nil {
 		exitWithError("Error: %v\n", err)
 	}
-	pats, err := repo.ListPATs()
+	accounts, err := repo.ListAccounts()
 	if err != nil {
-		exitWithError("Error reading PATs: %v\n", err)
+		exitWithError("Error reading accounts: %v\n", err)
 	}
 
 	if prFlags.Interactive {
-		pat, err := headless.SelectedPAT(pats, draft)
+		account, err := headless.SelectedAccount(accounts, draft)
 		if err != nil {
 			exitWithError("Error: %v\n", err)
 		}
-		return model.WithNewPullRequest(draft, pat.ID), false
+		return model.WithNewPullRequest(draft, account.ID), false
 	}
 
-	if err := headless.Create(context.Background(), pats, factory.New, draft, os.Stdout); err != nil {
+	if err := headless.Create(context.Background(), accounts, newProvider, draft, os.Stdout); err != nil {
 		logger.LogError("HEADLESS_PR", draft.SourceBranch, err)
 		exitWithError("Error: %v\n", err)
 	}

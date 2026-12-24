@@ -15,18 +15,18 @@ var errSameBranch = errors.New("the current branch is the target branch; check o
 // ErrNotAllLinked means the pull request was created but some work items could not be linked.
 var ErrNotAllLinked = errors.New("pull request created, but not every work item was linked")
 
-// Create opens the drafted pull request with the PAT that reaches its repository, links the work
+// Create opens the drafted pull request with the account that reaches its repository, links the work
 // items and reports the new pull request to out.
-func Create(ctx context.Context, pats []domain.PAT, newProvider domain.ProviderFactory, draft domain.NewPullRequestDraft, out io.Writer) error {
+func Create(ctx context.Context, accounts []domain.Account, newProvider domain.ProviderFactory, draft domain.NewPullRequestDraft, out io.Writer) error {
 	request := newPullRequest(draft)
 	if request.SourceBranch == request.TargetBranch {
 		return fmt.Errorf("%w (%s)", errSameBranch, request.TargetBranch)
 	}
-	pat, err := domain.MatchPAT(pats, draft.Remote)
+	account, err := domain.MatchAccount(accounts, draft.Remote)
 	if err != nil {
 		return err
 	}
-	provider, err := newProvider(pat)
+	provider, err := newProvider(ctx, account)
 	if err != nil {
 		return err
 	}
@@ -95,12 +95,12 @@ func newPullRequest(draft domain.NewPullRequestDraft) domain.NewPullRequest {
 	}
 }
 
-// SelectedPAT is the PAT the TUI opens the drafted pull request with: it only works with the
+// SelectedAccount is the account the TUI opens the drafted pull request with: it only works with the
 // selected ones.
-func SelectedPAT(pats []domain.PAT, draft domain.NewPullRequestDraft) (domain.PAT, error) {
-	pat, err := domain.MatchPAT(domain.SelectedPATs(pats), draft.Remote)
+func SelectedAccount(accounts []domain.Account, draft domain.NewPullRequestDraft) (domain.Account, error) {
+	account, err := domain.MatchAccount(domain.SelectedAccounts(accounts), draft.Remote)
 	if err != nil {
-		return domain.PAT{}, fmt.Errorf("%w among the selected PATs; select one with :pats first", err)
+		return domain.Account{}, fmt.Errorf("%w among the selected accounts; select one with :accounts first", err)
 	}
-	return pat, nil
+	return account, nil
 }

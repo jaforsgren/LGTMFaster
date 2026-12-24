@@ -32,58 +32,58 @@ func (r GitRemote) PullRequestURL(number int) string {
 		url.PathEscape(r.Organization), url.PathEscape(project), url.PathEscape(repository), number)
 }
 
-// MatchPAT picks the PAT that can reach the remote: of its provider and, on Azure DevOps, its
+// MatchAccount picks the account that can reach the remote: of its provider and, on Azure DevOps, its
 // organization; the primary one first, then a selected one.
-func MatchPAT(pats []PAT, remote GitRemote) (PAT, error) {
-	var match *PAT
-	for i, pat := range pats {
-		if !pat.canReach(remote) {
+func MatchAccount(accounts []Account, remote GitRemote) (Account, error) {
+	var match *Account
+	for i, account := range accounts {
+		if !account.canReach(remote) {
 			continue
 		}
-		if match == nil || pat.rank() > match.rank() {
-			match = &pats[i]
+		if match == nil || account.rank() > match.rank() {
+			match = &accounts[i]
 		}
 	}
 	if match == nil {
 		if remote.Provider == ProviderAzureDevOps {
-			return PAT{}, fmt.Errorf("no Azure DevOps PAT for organization %s", remote.Organization)
+			return Account{}, fmt.Errorf("no Azure DevOps account for organization %s", remote.Organization)
 		}
-		return PAT{}, fmt.Errorf("no %s PAT", remote.Provider)
+		return Account{}, fmt.Errorf("no %s account", remote.Provider)
 	}
 	return *match, nil
 }
 
-// SelectedPATs are the PATs the TUI works with.
-func SelectedPATs(pats []PAT) []PAT {
-	var selected []PAT
-	for _, pat := range pats {
-		if pat.IsSelected {
-			selected = append(selected, pat)
+// SelectedAccounts are the accounts the TUI works with.
+func SelectedAccounts(accounts []Account) []Account {
+	var selected []Account
+	for _, account := range accounts {
+		if account.IsSelected {
+			selected = append(selected, account)
 		}
 	}
 	return selected
 }
 
-func (p PAT) canReach(remote GitRemote) bool {
-	if p.Provider != remote.Provider {
+func (a Account) canReach(remote GitRemote) bool {
+	if a.Provider != remote.Provider {
 		return false
 	}
-	return remote.Provider != ProviderAzureDevOps || strings.EqualFold(p.Organization, remote.Organization)
+	return remote.Provider != ProviderAzureDevOps || strings.EqualFold(a.Organization, remote.Organization)
 }
 
-// PAT ranks for MatchPAT: a higher one is preferred.
+// Account ranks for MatchAccount: a higher one is preferred.
 const (
-	patRankOther = iota
-	patRankSelected
-	patRankPrimary
+	accountRankOther = iota
+	accountRankSelected
+	accountRankPrimary
 )
 
-func (p PAT) rank() int {
+func (a Account) rank() int {
 	switch {
-	case p.IsPrimary:
-		return patRankPrimary
-	case p.IsSelected:
-		return patRankSelected
+	case a.IsPrimary:
+		return accountRankPrimary
+	case a.IsSelected:
+		return accountRankSelected
 	}
-	return patRankOther
+	return accountRankOther
 }

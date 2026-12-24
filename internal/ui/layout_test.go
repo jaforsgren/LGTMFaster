@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/session"
+	"github.com/jaforsgren/LGTMFaster/internal/signin/signintest"
 )
 
 const (
@@ -144,7 +145,7 @@ func TestView_TopBarTogglesAndTheContentFillsItsRows(t *testing.T) {
 }
 
 func TestNewModel_StartsWithTheSavedTopBarSetting(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, session: domain.Session{Common: session.Common{TopBarHidden: true}}})
+	m := NewModel(&mockRepository{accounts: map[string]*domain.Account{}, session: domain.Session{Common: session.Common{TopBarHidden: true}}}, signintest.NewAuthenticator())
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: layoutTestWidth, Height: layoutTestHeight})
 
 	assertFillsTerminal(t, "saved hidden top bar", updated.(Model), layoutTestWidth, layoutTestHeight)

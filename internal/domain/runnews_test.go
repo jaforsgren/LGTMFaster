@@ -8,7 +8,7 @@ import (
 var runNewsNow = time.Date(2026, 12, 17, 12, 0, 0, 0, time.UTC)
 
 func newsRun(id, pipelineID int, status PipelineStatus, queuedAgo, finishedAgo time.Duration) PipelineRun {
-	run := PipelineRun{ID: id, PipelineID: pipelineID, Project: "proj", PATID: "pat", Status: status, QueuedAt: runNewsNow.Add(-queuedAgo)}
+	run := PipelineRun{ID: id, PipelineID: pipelineID, Project: "proj", AccountID: "pat", Status: status, QueuedAt: runNewsNow.Add(-queuedAgo)}
 	if finishedAgo > 0 {
 		run.StartedAt = run.QueuedAt
 		run.FinishedAt = runNewsNow.Add(-finishedAgo)

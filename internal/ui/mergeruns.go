@@ -33,7 +33,7 @@ func (m Model) loadPRListMergeRuns() tea.Cmd {
 	return m.loadMergeRuns(*pr)
 }
 
-// loadMergeRuns tags the runs with the PR's PAT, so opening one finds the provider that listed it.
+// loadMergeRuns tags the runs with the PR's account, so opening one finds the provider that listed it.
 func (m Model) loadMergeRuns(pr domain.PullRequest) tea.Cmd {
 	provider := m.getProviderForPR(pr)
 	merge, _ := pr.MergeCommit()
@@ -44,7 +44,7 @@ func (m Model) loadMergeRuns(pr domain.PullRequest) tea.Cmd {
 		}
 		runs, err := provider.ListMergeRuns(ctx, merge)
 		for i := range runs {
-			runs[i].PATID = pr.PATID
+			runs[i].AccountID = pr.AccountID
 			runs[i].ProviderType = provider.GetType()
 		}
 		return MergeRunsLoadedMsg{prKey: pr.Key(), runs: runs, err: err}
@@ -104,7 +104,7 @@ func (m Model) handleMergeRunsViewKey(msg tea.KeyMsg) (Model, tea.Cmd) {
 // openSelectedMergeRun opens the run in the run view, or in the browser for providers without one.
 func (m Model) openSelectedMergeRun() (Model, tea.Cmd) {
 	run := *m.mergeRunsView.Selected()
-	if _, ok := m.getProviderForPAT(run.PATID).(domain.PipelineProvider); !ok {
+	if _, ok := m.getProviderForAccount(run.AccountID).(domain.PipelineProvider); !ok {
 		return m.openMergeRunInBrowser(run)
 	}
 	m.mergeRunsView.Deactivate()

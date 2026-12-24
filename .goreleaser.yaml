@@ -26,6 +26,9 @@ builds:
       - -X github.com/jaforsgren/LGTMFaster/internal/version.Version={{ .Version }}
       - -X github.com/jaforsgren/LGTMFaster/internal/version.GitCommit={{ .ShortCommit }}
       - -X github.com/jaforsgren/LGTMFaster/internal/version.BuildDate={{ .Date }}
+      # Public OAuth client IDs, not secrets (see docs/authentication.md).
+      - -X github.com/jaforsgren/LGTMFaster/internal/auth.DefaultGitHubClientID={{ envOrDefault "LGTMFASTER_GITHUB_CLIENT_ID" "" }}
+      - -X github.com/jaforsgren/LGTMFaster/internal/auth.DefaultAzureClientID={{ envOrDefault "LGTMFASTER_AZURE_CLIENT_ID" "" }}
     # Reproducible builds: file times come from the commit, not the build machine.
     mod_timestamp: "{{ .CommitTimestamp }}"
 

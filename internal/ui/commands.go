@@ -60,7 +60,7 @@ func isOwnOpenPR(m Model) bool {
 	return pr != nil && pr.IsOwnOpen()
 }
 
-var allViewStates = []ViewState{ViewPATs, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews}
+var allViewStates = []ViewState{ViewAccounts, ViewLogin, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews}
 
 // splitViewStates are the lists with a details pane beside them.
 var splitViewStates = []ViewState{ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewNews}
@@ -90,11 +90,27 @@ func NewCommandRegistry() *CommandRegistry {
 func (cr *CommandRegistry) registerCommands() {
 	commands := []*Command{
 		{
-			Name:        "pats",
-			Aliases:     []string{"p", "pat"},
-			Description: "Switch to PAT management view",
-			ShortHelp:   ":p",
-			Handler:     handlePATsCommand,
+			Name:        "accounts",
+			Aliases:     []string{"account", "acc", "pats", "p", "pat"},
+			Description: "Manage accounts: OAuth sign-ins and personal access tokens",
+			ShortHelp:   ":accounts",
+			Handler:     handleAccountsCommand,
+			AvailableIn: allViewStates,
+		},
+		{
+			Name:        "login",
+			Aliases:     []string{"signin"},
+			Description: "Add an account: :login [github|azure] [tenant] signs in with the browser",
+			ShortHelp:   ":login",
+			Handler:     handleLoginCommand,
+			AvailableIn: allViewStates,
+		},
+		{
+			Name:        "logout",
+			Aliases:     []string{"signout"},
+			Description: "Disconnect the selected account",
+			ShortHelp:   ":logout",
+			Handler:     handleLogoutCommand,
 			AvailableIn: allViewStates,
 		},
 		{
@@ -226,15 +242,31 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "select",
 			ShortHelp:   keyEnter,
 			Handler:     handleEnterKey,
-			AvailableIn: []ViewState{ViewPATs, ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewDashboard, ViewNews},
+			AvailableIn: []ViewState{ViewAccounts, ViewLogin, ViewPRList, ViewPipelineList, ViewPipelineRuns, ViewDashboard, ViewNews},
 			Navigation:  true,
 		},
 		{
 			Keys:        []string{keySpace},
-			Description: "Toggle selection (multi-select)",
+			Description: "Toggle active",
 			ShortHelp:   "space",
 			Handler:     handleSpaceKey,
-			AvailableIn: []ViewState{ViewPATs},
+			AvailableIn: []ViewState{ViewAccounts},
+		},
+		{
+			Keys:        []string{keySpace},
+			Description: "toggle",
+			ShortHelp:   "space",
+			Handler:     handleSpaceKey,
+			AvailableIn: []ViewState{ViewLogin},
+			Navigation:  true,
+		},
+		{
+			Keys:        []string{keyFocusPaneOut, keyFocusPaneIn, keyToggleSidePane},
+			Description: "switch button",
+			ShortHelp:   "←/→",
+			Handler:     handleLoginButtonKey,
+			AvailableIn: []ViewState{ViewLogin},
+			Navigation:  true,
 		},
 		{
 			Keys:        []string{keyBackspace, keyBack},
@@ -366,31 +398,45 @@ func (cr *CommandRegistry) registerKeyBindings() {
 		},
 		{
 			Keys:        []string{pat.KeyAdd},
-			Description: "Add PAT",
+			Description: "Add account",
 			ShortHelp:   pat.KeyAdd,
 			Handler:     handleAddKey,
-			AvailableIn: []ViewState{ViewPATs},
+			AvailableIn: []ViewState{ViewAccounts},
 		},
 		{
-			Keys:        []string{pat.KeyDelete},
-			Description: "Delete PAT",
-			ShortHelp:   pat.KeyDelete,
+			Keys:        []string{keyDisconnect, pat.KeyDelete},
+			Description: "Disconnect / delete",
+			ShortHelp:   keyDisconnect,
 			Handler:     handleDeleteKey,
-			AvailableIn: []ViewState{ViewPATs},
+			AvailableIn: []ViewState{ViewAccounts},
+		},
+		{
+			Keys:        []string{keyReauthenticate},
+			Description: "Sign in again / replace token",
+			ShortHelp:   keyReauthenticate,
+			Handler:     handleReauthenticateKey,
+			AvailableIn: []ViewState{ViewAccounts},
+		},
+		{
+			Keys:        []string{pat.KeyEdit},
+			Description: "Edit PAT",
+			ShortHelp:   pat.KeyEdit,
+			Handler:     handleEditKey,
+			AvailableIn: []ViewState{ViewAccounts},
 		},
 		{
 			Keys:        []string{pat.KeyReveal},
 			Description: "Reveal / hide token",
 			ShortHelp:   pat.KeyReveal,
 			Handler:     handleRevealKey,
-			AvailableIn: []ViewState{ViewPATs},
+			AvailableIn: []ViewState{ViewAccounts},
 		},
 		{
-			Keys:        []string{keyEdit},
-			Description: "Edit PAT",
-			ShortHelp:   keyEdit,
-			Handler:     handleEditKey,
-			AvailableIn: []ViewState{ViewPATs},
+			Keys:        []string{keySetPrimary},
+			Description: "Make primary",
+			ShortHelp:   keySetPrimary,
+			Handler:     handleSetPrimaryKey,
+			AvailableIn: []ViewState{ViewAccounts},
 		},
 		{
 			Keys:        []string{keyToggleSidePane},
@@ -493,7 +539,7 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Description: "Open in browser",
 			ShortHelp:   keyOpenBrowser,
 			Handler:     handleOpenBrowserKey,
-			AvailableIn: []ViewState{ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews},
+			AvailableIn: []ViewState{ViewLogin, ViewPRList, ViewPRInspect, ViewPipelineList, ViewPipelineRuns, ViewPipelineRun, ViewPipelineLog, ViewDashboard, ViewNews},
 		},
 		{
 			Keys:        []string{keyNextFile},
@@ -1095,22 +1141,11 @@ func isInViews(state ViewState, states []ViewState) bool {
 	return false
 }
 
-func handlePATsCommand(m Model, args []string) (Model, tea.Cmd) {
-	m.state = ViewPATs
-	m.topBar.SetView(components.ViewNamePATs)
-	m.topBar.SetContext("", "")
-	m.topBar.SetStats(0, 0)
-	m.topBar.SetPRBreakdown(0, 0, 0)
-	m.updateShortcuts()
-	m.statusBar.SetMessage("Showing PATs", false)
-	return m, m.loadPATs()
-}
-
 // handlePRCommand lists the pull requests, or with a "<repository>:<branch>" argument opens the form
 // for a new one from that branch.
 func handlePRCommand(m Model, args []string) (Model, tea.Cmd) {
-	if len(m.providers) == 0 && m.provider == nil {
-		m.statusBar.SetMessage("No active PAT. Please select a PAT first.", true)
+	if len(m.providers) == 0 {
+		m.statusBar.SetMessage(noActiveAccountMessage, true)
 		return m, nil
 	}
 	if len(args) > 0 {
@@ -1155,8 +1190,14 @@ func handleQuitCommand(m Model, args []string) (Model, tea.Cmd) {
 }
 
 func handleQuitKey(m Model) (Model, tea.Cmd) {
-	if m.state == ViewPATs {
+	if m.state == ViewAccounts {
 		return m.quit()
+	}
+	if m.state == ViewLogin {
+		if m.loginView.IsWelcome() && m.loginView.Step() == views.LoginStepChooseProvider {
+			return m.quit()
+		}
+		return m.cancelLoginStep()
 	}
 
 	newModel, cmd := m.navigateBack()
@@ -1164,18 +1205,26 @@ func handleQuitKey(m Model) (Model, tea.Cmd) {
 }
 
 func handleSpaceKey(m Model) (Model, tea.Cmd) {
-	if m.state == ViewPATs {
-		newModel, cmd := m.handlePATSpaceToggle()
-		return newModel.(Model), cmd
+	switch m.state {
+	case ViewAccounts:
+		return m.handleAccountToggle()
+	case ViewLogin:
+		m.loginView.ToggleOrganization()
 	}
+	return m, nil
+}
+
+func handleLoginButtonKey(m Model) (Model, tea.Cmd) {
+	m.loginView.NextButton()
 	return m, nil
 }
 
 func handleEnterKey(m Model) (Model, tea.Cmd) {
 	switch m.state {
-	case ViewPATs:
-		newModel, cmd := m.handlePATEnter()
-		return newModel.(Model), cmd
+	case ViewAccounts:
+		return m.handleAccountsContinue()
+	case ViewLogin:
+		return m.handleLoginEnter()
 	case ViewPRList:
 		if pr := m.prListView.GetSelectedPR(); pr != nil {
 			return m.inspectPR(*pr)
@@ -1224,10 +1273,6 @@ func handleEnterKey(m Model) (Model, tea.Cmd) {
 }
 
 func handleBackKey(m Model) (Model, tea.Cmd) {
-	if m.patsView.Mode == views.PATModeAdd || m.patsView.Mode == views.PATModeEdit {
-		m.patsView.ExitEditMode()
-		return m, nil
-	}
 	newModel, cmd := m.navigateBack()
 	return newModel.(Model), cmd
 }
@@ -1238,8 +1283,10 @@ func handleUpKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 	switch m.state {
-	case ViewPATs:
-		cmd = m.patsView.Update(tea.KeyMsg{Type: tea.KeyUp})
+	case ViewAccounts:
+		m.accountsView.MoveUp()
+	case ViewLogin:
+		m.loginView.MoveUp()
 	case ViewPRList:
 		m.prListView.MoveUp()
 		cmd = m.loadPRListDetails()
@@ -1278,8 +1325,10 @@ func handleDownKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 	switch m.state {
-	case ViewPATs:
-		cmd = m.patsView.Update(tea.KeyMsg{Type: tea.KeyDown})
+	case ViewAccounts:
+		m.accountsView.MoveDown()
+	case ViewLogin:
+		m.loginView.MoveDown()
 	case ViewPRList:
 		m.prListView.MoveDown()
 		cmd = m.loadPRListDetails()
@@ -1338,37 +1387,27 @@ func handleHelpKey(m Model) (Model, tea.Cmd) {
 }
 
 func handleAddKey(m Model) (Model, tea.Cmd) {
-	if m.state == ViewPATs {
-		m.patsView.EnterAddMode()
-		return m, nil
-	}
-	return m, nil
+	return m.openLogin(false, "")
 }
 
 func handleEditKey(m Model) (Model, tea.Cmd) {
-	if m.state == ViewPATs {
-		selected := m.patsView.GetSelectedPAT()
-		if selected != nil {
-			m.patsView.EnterEditMode(*selected)
-			return m, nil
-		}
-		m.statusBar.SetMessage("No PAT selected to edit", true)
-		return m, nil
-	}
-	return m, nil
+	return m.handleEditAccount()
 }
 
 func handleRevealKey(m Model) (Model, tea.Cmd) {
-	m.patsView.ToggleReveal()
-	return m, nil
+	return m.handleRevealToken()
 }
 
 func handleDeleteKey(m Model) (Model, tea.Cmd) {
-	if m.state == ViewPATs {
-		newModel, cmd := m.handleDeletePAT()
-		return newModel.(Model), cmd
-	}
-	return m, nil
+	return m.handleBeginDisconnect()
+}
+
+func handleReauthenticateKey(m Model) (Model, tea.Cmd) {
+	return m.handleReauthenticate()
+}
+
+func handleSetPrimaryKey(m Model) (Model, tea.Cmd) {
+	return m.handleSetPrimaryAccount()
 }
 
 func handleRefreshKey(m Model) (Model, tea.Cmd) {
@@ -1529,9 +1568,8 @@ func handleEscKey(m Model) (Model, tea.Cmd) {
 	if m.isPaneFocused() {
 		return handleFocusPaneOutKey(m)
 	}
-	if m.state == ViewPATs && (m.patsView.Mode == views.PATModeAdd || m.patsView.Mode == views.PATModeEdit) {
-		m.patsView.ExitEditMode()
-		return m, nil
+	if m.state == ViewLogin {
+		return m.cancelLoginStep()
 	}
 	if m.reviewView.IsActive() {
 		m.reviewView.Deactivate()
@@ -1562,6 +1600,9 @@ func handleEscKey(m Model) (Model, tea.Cmd) {
 }
 
 func handleOpenBrowserKey(m Model) (Model, tea.Cmd) {
+	if m.state == ViewLogin {
+		return m.openLoginBrowser()
+	}
 	var url string
 	target := "PR"
 

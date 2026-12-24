@@ -20,8 +20,8 @@ func draftTestModel(t *testing.T, provider *mockProvider) Model {
 	m.repository = &mockRepository{}
 	m.state = ViewPRList
 	m.prListView.SetPRs([]domain.PullRequest{
-		{Number: 1, Title: "Mine", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, PATID: testPATID, Repository: domain.Repo{FullName: "Proj/api"}},
-		{Number: 2, Title: "Theirs", Category: domain.PRCategoryAssigned, Status: domain.PRStatusOpen, PATID: testPATID, Repository: domain.Repo{FullName: "Proj/web"}},
+		{Number: 1, Title: "Mine", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/api"}},
+		{Number: 2, Title: "Theirs", Category: domain.PRCategoryAssigned, Status: domain.PRStatusOpen, AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/web"}},
 	})
 	return m
 }

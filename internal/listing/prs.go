@@ -39,12 +39,12 @@ var approvalLabels = map[domain.ApprovalStatus]string{
 	domain.ApprovalStatusChangesRequested: "changes requested",
 }
 
-// PrintPRs prints the open pull requests of the selected PATs to out, grouped like the PR list
+// PrintPRs prints the open pull requests of the selected accounts to out, grouped like the PR list
 // and most recently updated first. Old pull requests of others are left out as the settings say.
-// What the other PATs listed is printed even when one fails.
-func PrintPRs(ctx context.Context, pats []domain.PAT, newProvider domain.ProviderFactory, settings domain.Settings, out io.Writer) error {
-	listings, err := listSelectedAccounts(ctx, pats, newProvider, func(ctx context.Context, pat domain.PAT, provider domain.Provider) ([]domain.PullRequest, error) {
-		return provider.ListPullRequests(ctx, pat.Username)
+// What the other accounts listed is printed even when one fails.
+func PrintPRs(ctx context.Context, accounts []domain.Account, newProvider domain.ProviderFactory, settings domain.Settings, out io.Writer) error {
+	listings, err := listSelectedAccounts(ctx, accounts, newProvider, func(ctx context.Context, account domain.Account, provider domain.Provider) ([]domain.PullRequest, error) {
+		return provider.ListPullRequests(ctx, account.Username)
 	})
 	if err != nil {
 		return err

@@ -23,14 +23,14 @@ const (
 
 var (
 	errPipelinesUnsupported = errors.New("the provider has no pipelines")
-	errNoPipelinePATs       = errors.New("none of the selected PATs has pipelines (only Azure DevOps does)")
+	errNoPipelineAccounts   = errors.New("none of the selected accounts has pipelines (only Azure DevOps does)")
 )
 
-// PrintPipelines prints the pipelines of the selected PATs whose providers have pipelines, with
-// their latest run, sorted by project, repository and name. What the other PATs listed is printed
+// PrintPipelines prints the pipelines of the selected accounts whose providers have pipelines, with
+// their latest run, sorted by project, repository and name. What the other accounts listed is printed
 // even when one fails.
-func PrintPipelines(ctx context.Context, pats []domain.PAT, newProvider domain.ProviderFactory, out io.Writer) error {
-	listings, err := listSelectedAccounts(ctx, pats, newProvider, func(ctx context.Context, _ domain.PAT, provider domain.Provider) ([]domain.Pipeline, error) {
+func PrintPipelines(ctx context.Context, accounts []domain.Account, newProvider domain.ProviderFactory, out io.Writer) error {
+	listings, err := listSelectedAccounts(ctx, accounts, newProvider, func(ctx context.Context, _ domain.Account, provider domain.Provider) ([]domain.Pipeline, error) {
 		pipelineProvider, ok := provider.(domain.PipelineProvider)
 		if !ok {
 			return nil, errPipelinesUnsupported
@@ -43,7 +43,7 @@ func PrintPipelines(ctx context.Context, pats []domain.PAT, newProvider domain.P
 	if !slices.ContainsFunc(listings, func(listing accountListing[domain.Pipeline]) bool {
 		return !errors.Is(listing.err, errPipelinesUnsupported)
 	}) {
-		return errNoPipelinePATs
+		return errNoPipelineAccounts
 	}
 
 	var pipelines []domain.Pipeline

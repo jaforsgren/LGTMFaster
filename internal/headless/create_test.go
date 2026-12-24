@@ -31,17 +31,17 @@ func (p *creatingProvider) LinkWorkItem(_ context.Context, _ domain.PRIdentifier
 
 var testRemote = domain.GitRemote{Provider: domain.ProviderAzureDevOps, Organization: "contoso", RepositoryFullName: "Proj/api"}
 
-func testPATs() []domain.PAT {
-	return []domain.PAT{
+func testAccounts() []domain.Account {
+	return []domain.Account{
 		{ID: "gh", Provider: domain.ProviderGitHub, IsSelected: true},
 		{ID: "contoso", Provider: domain.ProviderAzureDevOps, Organization: "contoso"},
 	}
 }
 
-func factoryFor(t *testing.T, provider domain.Provider, wantPATID string) domain.ProviderFactory {
-	return func(pat domain.PAT) (domain.Provider, error) {
-		if pat.ID != wantPATID {
-			t.Errorf("expected the %s PAT, got %s", wantPATID, pat.ID)
+func factoryFor(t *testing.T, provider domain.Provider, wantAccountID string) domain.ProviderFactory {
+	return func(_ context.Context, account domain.Account) (domain.Provider, error) {
+		if account.ID != wantAccountID {
+			t.Errorf("expected the %s account, got %s", wantAccountID, account.ID)
 		}
 		return provider, nil
 	}
@@ -52,7 +52,7 @@ func TestCreate_OpensThePullRequestIntoMainAndLinksTheWorkItems(t *testing.T) {
 	draft := domain.NewPullRequestDraft{Remote: testRemote, SourceBranch: "feature/add-login", Description: "Adds it", WorkItemIDs: []int{1234, 5678}}
 	var out bytes.Buffer
 
-	err := Create(context.Background(), testPATs(), factoryFor(t, provider, "contoso"), draft, &out)
+	err := Create(context.Background(), testAccounts(), factoryFor(t, provider, "contoso"), draft, &out)
 
 	if err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestCreate_MergesIntoTheGivenTarget(t *testing.T) {
 	provider := &creatingProvider{}
 	draft := domain.NewPullRequestDraft{Remote: testRemote, SourceBranch: "fix", TargetBranch: "develop"}
 
-	if err := Create(context.Background(), testPATs(), factoryFor(t, provider, "contoso"), draft, &bytes.Buffer{}); err != nil {
+	if err := Create(context.Background(), testAccounts(), factoryFor(t, provider, "contoso"), draft, &bytes.Buffer{}); err != nil {
 		t.Fatal(err)
 	}
 	if provider.created.TargetBranch != "develop" {
@@ -88,7 +88,7 @@ func TestCreate_ReportsWorkItemsThatCouldNotBeLinked(t *testing.T) {
 	draft := domain.NewPullRequestDraft{Remote: testRemote, SourceBranch: "fix", WorkItemIDs: []int{1234, 5678}}
 	var out bytes.Buffer
 
-	err := Create(context.Background(), testPATs(), factoryFor(t, provider, "contoso"), draft, &out)
+	err := Create(context.Background(), testAccounts(), factoryFor(t, provider, "contoso"), draft, &out)
 
 	if !errors.Is(err, ErrNotAllLinked) || !strings.Contains(err.Error(), "could not link #1234: does not exist") {
 		t.Errorf("expected the failed link reported, got %v", err)
@@ -98,28 +98,28 @@ func TestCreate_ReportsWorkItemsThatCouldNotBeLinked(t *testing.T) {
 	}
 }
 
-func TestCreate_NeedsAPATForTheRepository(t *testing.T) {
+func TestCreate_NeedsAnAccountForTheRepository(t *testing.T) {
 	draft := domain.NewPullRequestDraft{Remote: domain.GitRemote{Provider: domain.ProviderAzureDevOps, Organization: "fabrikam"}}
 
-	err := Create(context.Background(), testPATs(), factoryFor(t, nil, ""), draft, &bytes.Buffer{})
+	err := Create(context.Background(), testAccounts(), factoryFor(t, nil, ""), draft, &bytes.Buffer{})
 
 	if err == nil || !strings.Contains(err.Error(), "fabrikam") {
-		t.Errorf("expected the missing PAT reported, got %v", err)
+		t.Errorf("expected the missing account reported, got %v", err)
 	}
 }
 
-func TestSelectedPAT_OnlyUsesSelectedPATs(t *testing.T) {
+func TestSelectedAccount_OnlyUsesSelectedAccounts(t *testing.T) {
 	draft := domain.NewPullRequestDraft{Remote: testRemote}
 
-	if _, err := SelectedPAT(testPATs(), draft); err == nil || !strings.Contains(err.Error(), ":pats") {
-		t.Errorf("expected the unselected contoso PAT refused, got %v", err)
+	if _, err := SelectedAccount(testAccounts(), draft); err == nil || !strings.Contains(err.Error(), ":accounts") {
+		t.Errorf("expected the unselected contoso account refused, got %v", err)
 	}
 }
 
 func TestCreate_RefusesAPullRequestIntoItsOwnBranch(t *testing.T) {
 	draft := domain.NewPullRequestDraft{Remote: testRemote, SourceBranch: DefaultTargetBranch}
 
-	err := Create(context.Background(), testPATs(), factoryFor(t, nil, ""), draft, &bytes.Buffer{})
+	err := Create(context.Background(), testAccounts(), factoryFor(t, nil, ""), draft, &bytes.Buffer{})
 
 	if !errors.Is(err, errSameBranch) {
 		t.Errorf("expected main into main refused, got %v", err)
@@ -139,7 +139,7 @@ func TestCreate_PrintsALinkBuiltFromTheRemoteWhenTheProviderGivesNone(t *testing
 	var out bytes.Buffer
 	draft := domain.NewPullRequestDraft{Remote: testRemote, SourceBranch: "fix"}
 
-	if err := Create(context.Background(), testPATs(), factoryFor(t, &urlLessProvider{}, "contoso"), draft, &out); err != nil {
+	if err := Create(context.Background(), testAccounts(), factoryFor(t, &urlLessProvider{}, "contoso"), draft, &out); err != nil {
 		t.Fatal(err)
 	}
 	if want := "🔗 https://dev.azure.com/contoso/Proj/_git/api/pullrequest/7"; !strings.Contains(out.String(), want) {

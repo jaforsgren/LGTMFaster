@@ -9,17 +9,17 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 )
 
-const testSortPATID = "pat"
+const testSortAccountID = "pat"
 
 func sortTestPRs() []domain.PullRequest {
 	now := time.Now()
 	return []domain.PullRequest{
 		{Number: 1, Title: "beta", Category: domain.PRCategoryOther, Author: domain.User{Username: "zed"},
-			Repository: domain.Repo{FullName: "Proj/web"}, CreatedAt: now.Add(-3 * time.Hour), UpdatedAt: now, PATID: testSortPATID},
+			Repository: domain.Repo{FullName: "Proj/web"}, CreatedAt: now.Add(-3 * time.Hour), UpdatedAt: now, AccountID: testSortAccountID},
 		{Number: 2, Title: "Alpha", Category: domain.PRCategoryAuthored, Author: domain.User{Username: "amy"},
-			Repository: domain.Repo{FullName: "Proj/web"}, CreatedAt: now.Add(-1 * time.Hour), UpdatedAt: now.Add(-2 * time.Hour), PATID: testSortPATID},
+			Repository: domain.Repo{FullName: "Proj/web"}, CreatedAt: now.Add(-1 * time.Hour), UpdatedAt: now.Add(-2 * time.Hour), AccountID: testSortAccountID},
 		{Number: 3, Title: "gamma", Category: domain.PRCategoryAssigned, Author: domain.User{Username: "Bob"},
-			Repository: domain.Repo{FullName: "Proj/api"}, CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now.Add(-time.Hour), PATID: testSortPATID},
+			Repository: domain.Repo{FullName: "Proj/api"}, CreatedAt: now.Add(-2 * time.Hour), UpdatedAt: now.Add(-time.Hour), AccountID: testSortAccountID},
 	}
 }
 

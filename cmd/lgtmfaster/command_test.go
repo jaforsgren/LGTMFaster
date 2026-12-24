@@ -23,7 +23,7 @@ func TestValidateCommand(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			fs := flag.NewFlagSet(programName, flag.ContinueOnError)
-			_, prFlags, listFlags := registerFlags(fs)
+			_, prFlags, listFlags, _ := registerFlags(fs)
 			if err := fs.Parse(tt.args); err != nil {
 				t.Fatal(err)
 			}

@@ -10,7 +10,7 @@ import (
 type SessionView string
 
 const (
-	SessionViewPATs         SessionView = "pats"
+	SessionViewAccounts     SessionView = "accounts"
 	SessionViewPRList       SessionView = "pr_list"
 	SessionViewPRInspect    SessionView = "pr_inspect"
 	SessionViewPipelines    SessionView = "pipelines"
@@ -75,7 +75,7 @@ func (s Session) IsPipelineView() bool {
 	return view == SessionViewPipelines || view == SessionViewPipelineRuns || view == SessionViewPipelineRun
 }
 
-// Key identifies a pull request across PATs, which can see the same repository.
+// Key identifies a pull request across accounts, which can see the same repository.
 func (pr PullRequest) Key() string {
-	return fmt.Sprintf("%s/%s#%d", pr.PATID, pr.Repository.FullName, pr.Number)
+	return fmt.Sprintf("%s/%s#%d", pr.AccountID, pr.Repository.FullName, pr.Number)
 }

@@ -114,3 +114,24 @@ func TestNewLocalRepository_MovesPRColorsToColors(t *testing.T) {
 		t.Errorf("rewritten settings kept pr_colors:\n%s", data)
 	}
 }
+
+func TestNewLocalRepository_MigratesTheOAuthBranchSettingsKeys(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv(ConfigDirEnv, dir)
+	legacy := `{"settings":{"GitHubClientID":"Ov23test","AzureClientID":"azure-app","AzureTenant":"contoso.onmicrosoft.com"}}`
+	if err := os.WriteFile(filepath.Join(dir, configFile), []byte(legacy), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	repo, err := NewLocalRepository()
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings, err := repo.GetSettings()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if settings.GitHubClientID != "Ov23test" || settings.AzureClientID != "azure-app" || settings.AzureTenant != "contoso.onmicrosoft.com" {
+		t.Errorf("OAuth settings lost: %+v", settings)
+	}
+}

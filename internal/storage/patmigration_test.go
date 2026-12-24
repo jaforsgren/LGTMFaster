@@ -69,11 +69,11 @@ func TestMigration_MovesPATsOutOfConfigJSON(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	pats, _ := repo.ListPATs()
+	pats, _ := repo.ListAccounts()
 	if len(pats) != 2 || pats[0].Token != "ghp_test" || pats[1].Token != "azure_test" || pats[1].Organization != "org" {
 		t.Fatalf("PATs = %+v, want both tokens kept", pats)
 	}
-	if !pats[0].IsActive || !pats[0].IsSelected || !pats[0].IsPrimary || pats[1].IsSelected {
+	if pats[0].Auth != domain.AuthMethodPAT || !pats[0].IsSelected || !pats[0].IsPrimary || pats[1].IsSelected {
 		t.Errorf("PATs = %+v, want the active PAT of the old format selected and primary", pats)
 	}
 	assertNoLegacyPATKeys(t, dir)
@@ -96,10 +96,9 @@ func TestMigration_CarriesTheSelection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	selected, _ := repo.GetSelectedPATs()
-	primary, err := repo.GetPrimaryPAT()
-	if len(selected) != 2 || err != nil || primary.ID != "pat-2" {
-		t.Errorf("selected = %+v, primary = %+v (%v); want pat-1 and pat-2 with pat-2 primary", selected, primary, err)
+	selected, err := repo.GetSelectedAccounts()
+	if len(selected) != 2 || err != nil || selected[1].ID != "pat-2" || !selected[1].IsPrimary {
+		t.Errorf("selected = %+v (%v); want pat-1 and pat-2 with pat-2 primary", selected, err)
 	}
 }
 
@@ -117,7 +116,7 @@ func TestMigration_RunsOnce(t *testing.T) {
 	}
 
 	after, _ := os.ReadFile(patsPath)
-	pats, _ := repo.ListPATs()
+	pats, _ := repo.ListAccounts()
 	if string(before) != string(after) || len(pats) != 2 {
 		t.Errorf("second start changed pats.yaml or lost PATs: %d PATs", len(pats))
 	}
@@ -136,8 +135,8 @@ func TestMigration_FinishesAnInterruptedMoveKeepingPATsYAML(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	first, _ := repo.GetPAT("pat-1")
-	second, _ := repo.GetPAT("pat-2")
+	first, _ := repo.GetAccount("pat-1")
+	second, _ := repo.GetAccount("pat-2")
 	if first == nil || first.Token != "rotated" || second == nil || second.Token != "azure_test" {
 		t.Errorf("pat-1 = %+v, pat-2 = %+v; want pats.yaml's token kept and the missing PAT added", first, second)
 	}

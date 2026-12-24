@@ -3,8 +3,11 @@ package azuredevops
 import (
 	"context"
 	"fmt"
+	"net/http"
+	"net/url"
 	"strings"
 
+	"github.com/google/uuid"
 	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
@@ -21,7 +24,6 @@ import (
 // repositories, iterations and diffs, commits, pushes, refs, completion, work items, pipelines).
 type Client struct {
 	ado            *adoclient.Client
-	connection     *azuredevops.Connection
 	coreClient     core.Client
 	gitClient      GitClientInterface
 	buildClient    BuildClientInterface
@@ -32,57 +34,69 @@ type Client struct {
 	userID         string
 }
 
-func NewClient(token string, organization string, username string) (*Client, error) {
-	organizationURL := fmt.Sprintf("https://dev.azure.com/%s", organization)
-	connection := azuredevops.NewPatConnection(organizationURL, token)
-
-	coreClient, err := core.NewClient(context.Background(), connection)
+// NewClient talks to the organization with credentials of either kind: the SDK through
+// httpClient, which authenticates its requests, and adoclient through authorizer.
+func NewClient(ctx context.Context, httpClient *http.Client, authorizer adoclient.Authorizer, organization string, username string) (*Client, error) {
+	connection := azuredevops.NewAnonymousConnection(adoclient.DefaultHost + "/" + url.PathEscape(organization))
+	areas, err := newAreaClientFactory(ctx, connection, httpClient)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create core client: %w", err)
-	}
-
-	gitClient, err := git.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create git client: %w", err)
-	}
-
-	buildClient, err := build.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create build client: %w", err)
-	}
-
-	approvalClient, err := pipelinesapproval.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create pipelines approval client: %w", err)
-	}
-
-	workItemClient, err := workitemtracking.NewClient(context.Background(), connection)
-	if err != nil {
-		return nil, fmt.Errorf("failed to create work item tracking client: %w", err)
+		return nil, err
 	}
 
 	client := &Client{
-		ado:            adoclient.New(organization, adoclient.PAT(token)),
-		connection:     connection,
-		coreClient:     coreClient,
-		gitClient:      gitClient,
-		buildClient:    buildClient,
-		approvalClient: approvalClient,
-		workItemClient: workItemClient,
+		ado:            adoclient.New(organization, authorizer),
+		coreClient:     &core.ClientImpl{Client: areas.client(core.ResourceAreaId)},
+		gitClient:      &git.ClientImpl{Client: areas.client(git.ResourceAreaId)},
+		buildClient:    &build.ClientImpl{Client: areas.client(build.ResourceAreaId)},
+		approvalClient: &pipelinesapproval.ClientImpl{Client: areas.client(pipelinesapproval.ResourceAreaId)},
+		workItemClient: &workitemtracking.ClientImpl{Client: areas.client(workitemtracking.ResourceAreaId)},
 		organization:   organization,
 		username:       username,
 	}
 
-	userID, err := client.getAuthenticatedUserID(context.Background())
-	if err != nil {
-		logger.Log("AzureDevOps: Warning - Could not determine user ID during initialization: %v", err)
-		logger.Log("AzureDevOps: User ID will be resolved when needed for review submission")
-	} else {
-		client.userID = userID
-		logger.Log("AzureDevOps: Authenticated user ID: %s (username: %s)", userID, username)
+	if _, err := client.GetAuthenticatedUserID(ctx); err != nil {
+		logger.Log("AzureDevOps: Could not determine user ID during initialization, resolving it when needed: %v", err)
 	}
-
 	return client, nil
+}
+
+// areaClientFactory builds the SDK's per-area clients around the authenticating HTTP client. The
+// SDK's own constructors make their HTTP client internally and fix the Authorization header when
+// the client is created, which cannot follow an OAuth token that is renewed every hour.
+type areaClientFactory struct {
+	connection *azuredevops.Connection
+	httpClient *http.Client
+	locations  map[uuid.UUID]string
+}
+
+func newAreaClientFactory(ctx context.Context, connection *azuredevops.Connection, httpClient *http.Client) (*areaClientFactory, error) {
+	factory := &areaClientFactory{connection: connection, httpClient: httpClient, locations: map[uuid.UUID]string{}}
+	areas, err := factory.organizationClient().GetResourceAreas(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("failed to read Azure DevOps resource areas: %w", err)
+	}
+	if areas != nil {
+		for _, area := range *areas {
+			if area.Id != nil && area.LocationUrl != nil {
+				factory.locations[*area.Id] = *area.LocationUrl
+			}
+		}
+	}
+	return factory, nil
+}
+
+// client serves the area from its own location, or from the organization URL like the SDK does
+// for servers that do not list their areas.
+func (f *areaClientFactory) client(areaID uuid.UUID) azuredevops.Client {
+	locationURL, ok := f.locations[areaID]
+	if !ok {
+		locationURL = f.connection.BaseUrl
+	}
+	return *azuredevops.NewClientWithOptions(f.connection, locationURL, azuredevops.WithHTTPClient(f.httpClient))
+}
+
+func (f *areaClientFactory) organizationClient() *azuredevops.Client {
+	return azuredevops.NewClientWithOptions(f.connection, f.connection.BaseUrl, azuredevops.WithHTTPClient(f.httpClient))
 }
 
 func (c *Client) ValidateCredentials(ctx context.Context) error {

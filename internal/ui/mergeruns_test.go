@@ -15,7 +15,7 @@ const testMergeCommitID = "squash-sha"
 
 func mergedTestPR() domain.PullRequest {
 	return domain.PullRequest{
-		Number: 7, Title: "Squashed feature", Status: domain.PRStatusMerged, PATID: testPATID,
+		Number: 7, Title: "Squashed feature", Status: domain.PRStatusMerged, AccountID: testAccountID,
 		ClosedAt: time.Date(2026, 11, 10, 9, 0, 0, 0, time.UTC), MergeCommitID: testMergeCommitID,
 		TargetBranch: "main", Repository: domain.Repo{FullName: "Proj/api"},
 	}
@@ -58,7 +58,7 @@ func TestMergeRunsKey_ListsTheRunsOfTheMergeCommit(t *testing.T) {
 	if provider.lastMerge == nil || *provider.lastMerge != want {
 		t.Errorf("expected the runs of %+v, got %+v", want, provider.lastMerge)
 	}
-	if selected := m.mergeRunsView.Selected(); selected.PATID != testPATID || selected.ProviderType != domain.ProviderGitHub {
+	if selected := m.mergeRunsView.Selected(); selected.AccountID != testAccountID || selected.ProviderType != domain.ProviderGitHub {
 		t.Errorf("expected the run tagged with the PR's PAT, got %+v", selected)
 	}
 }

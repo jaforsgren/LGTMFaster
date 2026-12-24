@@ -27,7 +27,7 @@ var dashboardModes = []dashboardMode{
 	{name: "Pipelines", command: "pipelines"},
 	{name: "Link repo", keys: keyLinkRepo, command: "link", args: "[path]"},
 	{name: "Linked repos", command: "repos"},
-	{name: "Accounts", command: "pats"},
+	{name: "Accounts", command: "accounts"},
 	{name: "Resume session", command: "session"},
 	{name: "Logs", command: "logs"},
 	{name: "Settings", command: "settings"},

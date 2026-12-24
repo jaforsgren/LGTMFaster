@@ -2,40 +2,26 @@ package domain
 
 import "time"
 
-type PAT struct {
-	ID           string
-	Name         string
-	Token        string
-	Provider     ProviderType
-	Username     string
-	Organization string
-	IsActive     bool
-	IsSelected   bool
-	IsPrimary    bool
-}
-
 type Repository interface {
-	ListPATs() ([]PAT, error)
+	// ListAccounts lists the personal access token accounts (pats.yaml) and then the OAuth ones.
+	ListAccounts() ([]Account, error)
 
-	GetPAT(id string) (*PAT, error)
+	GetAccount(id string) (*Account, error)
 
-	SavePAT(pat PAT) error
+	// SaveAccount adds or updates an account; a PAT account keeps its token in pats.yaml. A new
+	// account is selected, and becomes the primary one when no account is primary.
+	SaveAccount(account Account) error
 
-	DeletePAT(id string) error
+	DeleteAccount(id string) error
 
-	SetActivePAT(id string) error
+	GetSelectedAccounts() ([]Account, error)
 
-	GetActivePAT() (*PAT, error)
+	// ToggleAccountSelection activates or deactivates an account; the last selected account
+	// cannot be deactivated, and a deactivated primary passes to the first remaining selected one.
+	ToggleAccountSelection(id string) error
 
-	GetSelectedPATs() ([]PAT, error)
-
-	SetSelectedPATs(ids []string, primaryID string) error
-
-	GetPrimaryPAT() (*PAT, error)
-
-	TogglePATSelection(id string) error
-
-	SetPrimaryPAT(id string) error
+	// SetPrimaryAccount makes a selected account the one primary account, whatever its kind.
+	SetPrimaryAccount(id string) error
 
 	ListRepositoryLinks() ([]RepositoryLink, error)
 

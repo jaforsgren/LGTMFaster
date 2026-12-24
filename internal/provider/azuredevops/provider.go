@@ -3,6 +3,7 @@ package azuredevops
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,8 +31,10 @@ type Provider struct {
 	commitMessages sync.Map
 }
 
-func NewProvider(token string, organization string, username string) (*Provider, error) {
-	client, err := NewClient(token, organization, username)
+// NewProvider talks to the organization with an account's credentials: httpClient and
+// authorizer authenticate the requests, whether with a PAT or an OAuth token.
+func NewProvider(ctx context.Context, httpClient *http.Client, authorizer adoclient.Authorizer, organization string, username string) (*Provider, error) {
+	client, err := NewClient(ctx, httpClient, authorizer, organization, username)
 	if err != nil {
 		return nil, err
 	}

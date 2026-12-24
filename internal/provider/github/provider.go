@@ -3,6 +3,7 @@ package github
 import (
 	"context"
 	"fmt"
+	"net/http"
 
 	"github.com/google/go-github/v57/github"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
@@ -15,9 +16,10 @@ type Provider struct {
 	username string
 }
 
-func NewProvider(token string, username string) *Provider {
+// NewProvider uses httpClient, which authenticates the requests, for every API call.
+func NewProvider(httpClient *http.Client, username string) *Provider {
 	return &Provider{
-		client:   NewClient(token, username),
+		client:   NewClient(httpClient, username),
 		username: username,
 	}
 }

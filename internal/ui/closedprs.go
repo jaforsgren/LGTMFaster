@@ -12,8 +12,8 @@ const (
 )
 
 type ClosedPRsLoadedMsg struct {
-	prs            []domain.PullRequest
-	failedPATCount int
+	prs                []domain.PullRequest
+	failedAccountCount int
 }
 
 func handleClosedPRsCommand(m Model, args []string) (Model, tea.Cmd) {
@@ -31,8 +31,8 @@ func handleToggleClosedPRsKey(m Model) (Model, tea.Cmd) {
 
 // showClosedPRs opens the PR list on the closed pull requests, loading them the first time.
 func (m Model) showClosedPRs() (Model, tea.Cmd) {
-	if len(m.providers) == 0 && m.provider == nil {
-		m.statusBar.SetMessage("No active PAT. Please select a PAT first.", true)
+	if len(m.providers) == 0 {
+		m.statusBar.SetMessage(noActiveAccountMessage, true)
 		return m, nil
 	}
 	m.prListView.ShowClosed(true)
@@ -50,19 +50,7 @@ func (m Model) reloadClosedPRs() (Model, tea.Cmd) {
 
 func (m Model) loadClosedPRs() tea.Cmd {
 	return func() tea.Msg {
-		if len(m.providers) == 0 {
-			pat, err := m.repository.GetActivePAT()
-			if err != nil {
-				return ErrorMsg{err: err}
-			}
-			prs, err := listClosedPullRequests(m.ctx, m.provider, *pat)
-			if err != nil {
-				return ErrorMsg{err: err}
-			}
-			return ClosedPRsLoadedMsg{prs: prs}
-		}
-
-		listed, failedPATCount, err := m.listForSelectedPATs(listClosedPullRequests)
+		listed, failedAccountCount, err := m.listForActiveAccounts(listClosedPullRequests)
 		if err != nil {
 			return ErrorMsg{err: err}
 		}
@@ -70,14 +58,14 @@ func (m Model) loadClosedPRs() tea.Cmd {
 		for _, result := range listed {
 			prs = append(prs, result.prs...)
 		}
-		return ClosedPRsLoadedMsg{prs: prs, failedPATCount: failedPATCount}
+		return ClosedPRsLoadedMsg{prs: prs, failedAccountCount: failedAccountCount}
 	}
 }
 
 func (m Model) handleClosedPRsLoaded(msg ClosedPRsLoadedMsg) (Model, tea.Cmd) {
 	m.prListView.SetClosedPRs(msg.prs)
-	if msg.failedPATCount > 0 {
-		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d closed PRs (%d PAT(s) failed)", len(msg.prs), msg.failedPATCount), true)
+	if msg.failedAccountCount > 0 {
+		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d closed PRs (%d account(s) failed)", len(msg.prs), msg.failedAccountCount), true)
 	} else {
 		m.statusBar.SetMessage(fmt.Sprintf("Loaded %d closed pull requests", len(msg.prs)), false)
 	}

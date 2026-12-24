@@ -6,13 +6,13 @@ import (
 )
 
 func TestMatchPAT_PicksTheAzureDevOpsPATOfTheOrganization(t *testing.T) {
-	pats := []PAT{
+	pats := []Account{
 		{ID: "gh", Provider: ProviderGitHub, IsPrimary: true},
 		{ID: "other", Provider: ProviderAzureDevOps, Organization: "other", IsPrimary: true},
 		{ID: "contoso", Provider: ProviderAzureDevOps, Organization: "Contoso"},
 	}
 
-	pat, err := MatchPAT(pats, GitRemote{Provider: ProviderAzureDevOps, Organization: "contoso"})
+	pat, err := MatchAccount(pats, GitRemote{Provider: ProviderAzureDevOps, Organization: "contoso"})
 
 	if err != nil || pat.ID != "contoso" {
 		t.Errorf("expected the contoso PAT, got %q, %v", pat.ID, err)
@@ -21,22 +21,22 @@ func TestMatchPAT_PicksTheAzureDevOpsPATOfTheOrganization(t *testing.T) {
 
 func TestMatchPAT_PrefersThePrimaryThenASelectedPAT(t *testing.T) {
 	remote := GitRemote{Provider: ProviderGitHub}
-	pats := []PAT{
+	pats := []Account{
 		{ID: "plain", Provider: ProviderGitHub},
 		{ID: "selected", Provider: ProviderGitHub, IsSelected: true},
 	}
-	if pat, _ := MatchPAT(pats, remote); pat.ID != "selected" {
+	if pat, _ := MatchAccount(pats, remote); pat.ID != "selected" {
 		t.Errorf("expected the selected PAT, got %q", pat.ID)
 	}
 
-	pats = append(pats, PAT{ID: "primary", Provider: ProviderGitHub, IsSelected: true, IsPrimary: true})
-	if pat, _ := MatchPAT(pats, remote); pat.ID != "primary" {
+	pats = append(pats, Account{ID: "primary", Provider: ProviderGitHub, IsSelected: true, IsPrimary: true})
+	if pat, _ := MatchAccount(pats, remote); pat.ID != "primary" {
 		t.Errorf("expected the primary PAT, got %q", pat.ID)
 	}
 }
 
 func TestMatchPAT_SaysWhichPATIsMissing(t *testing.T) {
-	_, err := MatchPAT([]PAT{{Provider: ProviderGitHub}}, GitRemote{Provider: ProviderAzureDevOps, Organization: "contoso"})
+	_, err := MatchAccount([]Account{{Provider: ProviderGitHub}}, GitRemote{Provider: ProviderAzureDevOps, Organization: "contoso"})
 
 	if err == nil || !strings.Contains(err.Error(), "organization contoso") {
 		t.Errorf("expected the missing organization named, got %v", err)

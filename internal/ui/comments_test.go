@@ -35,7 +35,7 @@ func TestCommentsLoaded_ShowsResolvedThreadsInTheTopBar(t *testing.T) {
 func TestPRListInfoPane_CountsCommentsOfTheSelectedPR(t *testing.T) {
 	provider := &mockProvider{}
 	m := newPRTestModel(t, provider)
-	pr := domain.PullRequest{Number: 3, Repository: domain.Repo{FullName: "Proj/api"}, PATID: testPATID}
+	pr := domain.PullRequest{Number: 3, Repository: domain.Repo{FullName: "Proj/api"}, AccountID: testAccountID}
 	m.prListView.SetPRs([]domain.PullRequest{pr})
 
 	m, cmd := handleTogglePreviewKey(m)

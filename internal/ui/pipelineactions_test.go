@@ -38,7 +38,7 @@ func sizedPipelineTestModel(t *testing.T, provider domain.Provider) Model {
 	t.Helper()
 	m := newTestModel(t)
 	m.ctx = context.Background()
-	m.providers = map[string]domain.Provider{testPATID: provider}
+	m.providers = map[string]domain.Provider{testAccountID: provider}
 	return m
 }
 
@@ -272,7 +272,7 @@ func TestRetry_RerunOpensTheNewRun(t *testing.T) {
 	if provider.lastRetry.Scope != domain.PipelineRetryRerun {
 		t.Errorf("expected a rerun to be the only choice for a succeeded run, got %s", provider.lastRetry.Scope)
 	}
-	if run := m.pipelineRunView.GetRun(); m.state != ViewPipelineRun || run.ID != 101 || run.PATID != testPATID {
+	if run := m.pipelineRunView.GetRun(); m.state != ViewPipelineRun || run.ID != 101 || run.AccountID != testAccountID {
 		t.Errorf("expected the new run to be opened and tagged, got %+v", run)
 	}
 }
@@ -341,7 +341,7 @@ func TestTrigger_StartsTheChosenBranchAndParametersAndOpensTheRun(t *testing.T) 
 	}
 
 	m, _ = m.handlePipelineTriggered(msg)
-	if m.pipelineTriggerView.IsActive() || m.state != ViewPipelineRun || m.pipelineRunView.GetRun().PATID != testPATID {
+	if m.pipelineTriggerView.IsActive() || m.state != ViewPipelineRun || m.pipelineRunView.GetRun().AccountID != testAccountID {
 		t.Errorf("expected the form closed and the tagged run opened, got %v", m.state)
 	}
 }

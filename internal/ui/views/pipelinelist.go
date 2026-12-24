@@ -577,13 +577,13 @@ func buildPipelineTree(pipelines []domain.Pipeline, levels []pipelineGroupLevel)
 // project is otherwise not visible.
 func groupIdentity(pipeline *domain.Pipeline, level pipelineGroupLevel, isRoot bool) (string, PipelineNodeKind, string) {
 	if level == groupByProject {
-		return domain.ProjectFavoriteKey(pipeline.PATID, pipeline.Project), PipelineNodeProject, pipeline.Project
+		return domain.ProjectFavoriteKey(pipeline.AccountID, pipeline.Project), PipelineNodeProject, pipeline.Project
 	}
 	name := pipeline.Repository
 	if isRoot {
 		name = pipeline.Project + "/" + pipeline.Repository
 	}
-	return domain.RepositoryFavoriteKey(pipeline.PATID, pipeline.Project, pipeline.Repository), PipelineNodeRepository, name
+	return domain.RepositoryFavoriteKey(pipeline.AccountID, pipeline.Project, pipeline.Repository), PipelineNodeRepository, name
 }
 
 // annotate fills the sortable/displayed values bottom-up: leaves from their latest run and view

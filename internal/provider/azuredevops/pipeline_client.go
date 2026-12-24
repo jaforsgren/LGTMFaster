@@ -163,7 +163,7 @@ func (c *Client) UpdateApproval(ctx context.Context, project string, approvalID 
 	return nil
 }
 
-// requestedForUser prefers the user's ID; when it cannot be resolved the PAT's username is used,
+// requestedForUser prefers the user's ID; when it cannot be resolved the account's username is used,
 // which the builds API also matches against the requester's unique name.
 func (c *Client) requestedForUser(ctx context.Context) string {
 	userID, err := c.GetAuthenticatedUserID(ctx)

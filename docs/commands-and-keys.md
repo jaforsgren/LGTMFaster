@@ -11,15 +11,17 @@ See [the guide](guide.md) for what each view shows.
 
 | Command | Aliases | |
 |---|---|---|
+| `:accounts` | `:account`, `:acc`, `:pats`, `:p`, `:pat` | Manage accounts: OAuth sign-ins and personal access tokens |
 | `:closed` | `:merged`, `:history` | List merged and abandoned pull requests |
 | `:config` | `:settings`, `:s` | Edit the config file |
 | `:dashboard` | `:dash`, `:d` | PRs waiting for your review, failing checks, ready to merge |
 | `:help` | `:h`, `:?` | Show help |
 | `:link` | `:l` | Link PR to local repository |
+| `:login` | `:signin` | Add an account: :login [github|azure] [tenant] signs in with the browser |
+| `:logout` | `:signout` | Disconnect the selected account |
 | `:logs` | `:log` | View session logs |
 | `:merge` | `:m` | Merge pull request |
 | `:news` | `:n` | What happened on your PRs and pipeline runs |
-| `:pats` | `:p`, `:pat` | Switch to PAT management view |
 | `:pipelines` | `:pl`, `:pipes` | List pipelines (Azure DevOps) |
 | `:pr` | `:prs`, `:pulls` | List pull requests, or :pr <repository>:<branch> to open one |
 | `:quit` | `:q`, `:exit` | Quit application |
@@ -253,15 +255,17 @@ See [the guide](guide.md) for what each view shows.
 | `:` | command |
 | `T` | Toggle top bar |
 
-### PATs
+### Accounts
 
 | Key | |
 |---|---|
-| `space` | Toggle selection (multi-select) |
-| `a` | Add PAT |
-| `x` | Delete PAT |
-| `v` | Reveal / hide token |
+| `space` | Toggle active |
+| `a` | Add account |
+| `d` | Disconnect / delete |
+| `r` | Sign in again / replace token |
 | `e` | Edit PAT |
+| `v` | Reveal / hide token |
+| `*` | Make primary |
 | `q` | back (quit at the top) |
 | `enter` | select |
 | `j/k` | navigate |

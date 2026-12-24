@@ -41,15 +41,15 @@ Run with `lgtmfaster`, or use `lgtmfaster --log /tmp/lgtm.log` to write logs to 
 
 ## Getting started
 
-1. Launch the app and press `a` to add a personal access token (PAT) for GitHub or Azure DevOps.
-2. Press `space` to select one or more accounts, then `enter` to load them.
+1. Launch the app and add an account for GitHub or Azure DevOps: sign in with the browser (OAuth) or paste a personal access token (PAT). See [Authentication](docs/authentication.md).
+2. In `:accounts`, press `a` to add more and `space` to choose which are active, then `enter` to load them.
 3. Start reviewing PRs or browsing pipelines.
 
 Selected accounts load automatically on subsequent launches. Use `:session` to restore your previous view.
 
 ## Listing from the command line
 
-Print what the selected PATs can see, then exit:
+Print what the active accounts can see, then exit:
 
 ```bash
 lgtmfaster -prs                         # open PRs: created by you, assigned to you, others
@@ -57,7 +57,7 @@ lgtmfaster -pl                          # pipelines with their latest run (Azure
 lgtmfaster -pl | grep failed            # pipelines whose latest run failed
 ```
 
-Old PRs of others are left out as in the PR list (`hide_old_other_prs` in the settings). A PAT that fails is reported after the rest are printed, and the exit code is non-zero.
+Old PRs of others are left out as in the PR list (`hide_old_other_prs` in the settings). An account that fails is reported after the rest are printed, and the exit code is non-zero.
 
 ## Pull requests from the command line
 

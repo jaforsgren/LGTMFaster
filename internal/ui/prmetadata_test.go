@@ -13,8 +13,8 @@ import (
 const favoriteMarkerText = "★ "
 
 var (
-	favoriteTestPR = domain.PullRequest{Number: 1, Title: "Starred", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, PATID: testPATID, Repository: domain.Repo{FullName: "Proj/api"}}
-	otherTestPR    = domain.PullRequest{Number: 2, Title: "Plain", Category: domain.PRCategoryAssigned, Status: domain.PRStatusOpen, PATID: testPATID, Repository: domain.Repo{FullName: "Proj/web"}}
+	favoriteTestPR = domain.PullRequest{Number: 1, Title: "Starred", Category: domain.PRCategoryAuthored, Status: domain.PRStatusOpen, AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/api"}}
+	otherTestPR    = domain.PullRequest{Number: 2, Title: "Plain", Category: domain.PRCategoryAssigned, Status: domain.PRStatusOpen, AccountID: testAccountID, Repository: domain.Repo{FullName: "Proj/web"}}
 )
 
 func prMetadataTestModel(t *testing.T) (Model, *mockRepository) {

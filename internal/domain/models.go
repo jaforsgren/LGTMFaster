@@ -95,7 +95,7 @@ type PullRequest struct {
 	// ReviewedByMe is set once the current user voted on or reviewed the pull request.
 	ReviewedByMe bool
 	ProviderType ProviderType
-	PATID        string
+	AccountID    string
 }
 
 // IsOwnOpen reports whether the user authored the pull request and it is still open.
@@ -113,6 +113,8 @@ const (
 	DefaultAutoRefreshSeconds  = 15
 	DefaultRecentBranchMinutes = 60
 	DefaultNewsWindowHours     = 24
+	// DefaultAzureTenant lets any Microsoft Entra work or school account sign in.
+	DefaultAzureTenant = "organizations"
 )
 
 // Settings are stored under "settings" in config.json; the keys were the Go field names until
@@ -137,6 +139,11 @@ type Settings struct {
 	DiffExclusions []string `json:"diff_exclusions"`
 	// PRColors are the presets C colours a pull request with, picked by their position.
 	PRColors PRColorPalette `json:"colors"`
+	// GitHubClientID and AzureClientID override the OAuth applications built into the binary;
+	// AzureTenant is the Microsoft Entra tenant new Azure DevOps sign-ins use.
+	GitHubClientID string `json:"github_client_id,omitempty"`
+	AzureClientID  string `json:"azure_client_id,omitempty"`
+	AzureTenant    string `json:"azure_tenant"`
 }
 
 // WithDefaults fills in the settings that are missing or out of range.
@@ -153,12 +160,27 @@ func (s Settings) WithDefaults() Settings {
 	if s.NewsWindowHours <= 0 {
 		s.NewsWindowHours = DefaultNewsWindowHours
 	}
+	if s.AzureTenant == "" {
+		s.AzureTenant = DefaultAzureTenant
+	}
 	if s.DiffExclusions == nil {
 		// An empty list rather than none, so the key is written to config.json, ready to fill in.
 		s.DiffExclusions = []string{}
 	}
 	if s.PRColors == nil {
 		s.PRColors = slices.Clone(DefaultPRColors)
+	}
+	return s
+}
+
+// WithClientID makes provider sign in with clientID; refresh tokens only work with the OAuth
+// application that issued them, so an account signed in with another one needs it saved.
+func (s Settings) WithClientID(provider ProviderType, clientID string) Settings {
+	switch provider {
+	case ProviderGitHub:
+		s.GitHubClientID = clientID
+	case ProviderAzureDevOps:
+		s.AzureClientID = clientID
 	}
 	return s
 }
@@ -246,12 +268,12 @@ func (pr PullRequest) Identifier() PRIdentifier {
 }
 
 type PRGroup struct {
-	PATName   string
-	PATID     string
-	Provider  ProviderType
-	Username  string
-	IsPrimary bool
-	PRs       []PullRequest
+	AccountName string
+	AccountID   string
+	Provider    ProviderType
+	Username    string
+	IsPrimary   bool
+	PRs         []PullRequest
 }
 
 type RepositoryLink struct {
