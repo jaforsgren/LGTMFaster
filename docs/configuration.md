@@ -1,6 +1,8 @@
 # Configuration
 
-Everything is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): PATs, linked repositories, pipeline favorites, the last session and these settings (edit them with `:config`):
+PATs are stored in `~/.lgtmfaster/pats.yaml` with `0600` permissions, apart from the config so the config can live in dotfiles; older versions kept them in `config.json` and move them over once on startup.
+
+Everything else is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): linked repositories, pipeline favorites, the last session and these settings (edit them with `:config`):
 
 | Setting | Default | |
 |---|---|---|
