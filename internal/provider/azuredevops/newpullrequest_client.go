@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
 )
@@ -75,14 +76,10 @@ func (c *Client) GetRepository(ctx context.Context, projectID, repoID string) (*
 	return repo, nil
 }
 
-func (c *Client) CreatePullRequest(ctx context.Context, projectID, repoID string, pr *git.GitPullRequest) (*git.GitPullRequest, error) {
-	created, err := c.gitClient.CreatePullRequest(ctx, git.CreatePullRequestArgs{
-		GitPullRequestToCreate: pr,
-		RepositoryId:           &repoID,
-		Project:                &projectID,
-	})
+func (c *Client) CreatePullRequest(ctx context.Context, projectID, repoID string, pr adoclient.NewPullRequest) (adoclient.PullRequest, error) {
+	created, err := c.ado.CreatePullRequest(ctx, projectID, repoID, pr)
 	if err != nil {
-		return nil, fmt.Errorf("failed to create pull request in repo '%s': %w", repoID, err)
+		return adoclient.PullRequest{}, fmt.Errorf("failed to create pull request in repo '%s': %w", repoID, err)
 	}
 	return created, nil
 }

@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
 )
 
 func validationBuild(definitionID int, name string, status build.BuildStatus, result *build.BuildResult) build.Build {
@@ -41,10 +41,9 @@ func TestGetChecks_UsesTheLatestBuildOfEachPipelineOnTheMergeRef(t *testing.T) {
 }
 
 func TestVotedBy_OnlyCountsTheUsersOwnVote(t *testing.T) {
-	voted, notVoted := 10, 0
-	pr := &git.GitPullRequest{Reviewers: &[]git.IdentityRefWithVote{
-		{DisplayName: strPtr("Anna"), Vote: &voted},
-		{DisplayName: strPtr("Johan"), Vote: &notVoted},
+	pr := adoclient.PullRequest{Reviewers: []adoclient.Reviewer{
+		{IdentityRef: adoclient.IdentityRef{DisplayName: "Anna"}, Vote: adoclient.VoteApproved},
+		{IdentityRef: adoclient.IdentityRef{DisplayName: "Johan"}, Vote: adoclient.VoteNone},
 	}}
 
 	if votedBy(pr, "Johan") {

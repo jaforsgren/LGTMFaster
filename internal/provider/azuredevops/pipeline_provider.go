@@ -176,7 +176,7 @@ func (p *Provider) convertPipelineRun(b *build.Build, projectName string) domain
 		Number:       common.GetString(b.BuildNumber),
 		Project:      projectName,
 		Status:       mapBuildStatus(b.Status, b.Result),
-		SourceBranch: extractBranchName(b.SourceBranch),
+		SourceBranch: extractBranchName(common.GetString(b.SourceBranch)),
 		// Only the trigger info is read here; convertPipelineRuns looks up the rest.
 		CommitMessage: triggerCommitMessage(b),
 		QueuedAt:      timeOrZero(b.QueueTime),
@@ -190,9 +190,9 @@ func (p *Provider) convertPipelineRun(b *build.Build, projectName string) domain
 	}
 
 	if b.RequestedFor != nil {
-		run.RequestedBy = convertIdentity(b.RequestedFor)
+		run.RequestedBy = convertIdentity(sdkIdentity(b.RequestedFor))
 	} else if b.RequestedBy != nil {
-		run.RequestedBy = convertIdentity(b.RequestedBy)
+		run.RequestedBy = convertIdentity(sdkIdentity(b.RequestedBy))
 	}
 
 	run.URL = p.buildPipelineRunURL(projectName, run.ID)

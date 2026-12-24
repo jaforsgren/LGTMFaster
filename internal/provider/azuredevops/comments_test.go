@@ -2,17 +2,39 @@ package azuredevops
 
 import (
 	"context"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
 )
 
-func testThreadComment(id int, content string, commentType git.CommentType) git.Comment {
-	now := &azuredevops.Time{Time: time.Now()}
-	return git.Comment{Id: &id, Content: &content, CommentType: &commentType, PublishedDate: now, LastUpdatedDate: now}
+func testThreadComment(id int, content string, commentType string) adoclient.Comment {
+	now := adoclient.Time{Time: time.Now()}
+	return adoclient.Comment{ID: id, Content: content, CommentType: commentType, PublishedDate: now, LastUpdatedDate: now}
+}
+
+// threadsTestProvider answers thread reads with threads and identity lookups with people.
+func threadsTestProvider(t *testing.T, threads []adoclient.Thread, people ...adoclient.IdentityRef) *Provider {
+	provider := newPullRequestTestProvider(&mockGitClient{})
+	provider.client.ado = adoTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/threads"):
+			writeJSON(t, w, valueList[adoclient.Thread]{Value: threads})
+		case strings.HasSuffix(r.URL.Path, "/_apis/identities"):
+			var found []map[string]string
+			for _, person := range people {
+				found = append(found, map[string]string{"id": person.ID, "providerDisplayName": person.DisplayName})
+			}
+			writeJSON(t, w, valueList[map[string]string]{Value: found})
+		default:
+			t.Errorf("unexpected request %s", r.URL)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+	return provider
 }
 
 func TestDescribeVote(t *testing.T) {
@@ -33,17 +55,15 @@ func TestDescribeVote(t *testing.T) {
 }
 
 func TestGetComments_CarriesTheThreadAndItsResolution(t *testing.T) {
-	activeID, fixedID := 1, 2
-	active, fixed := git.CommentThreadStatusValues.Active, git.CommentThreadStatusValues.Fixed
-	gitClient := &mockGitClient{threads: &[]git.GitPullRequestCommentThread{
-		{Id: &activeID, Status: &active, Comments: &[]git.Comment{
-			testThreadComment(1, "Question", git.CommentTypeValues.Text),
-			testThreadComment(2, "Reply", git.CommentTypeValues.Text),
+	threads := []adoclient.Thread{
+		{ID: 1, Status: adoclient.ThreadStatusActive, Comments: []adoclient.Comment{
+			testThreadComment(1, "Question", adoclient.CommentTypeText),
+			testThreadComment(2, "Reply", adoclient.CommentTypeText),
 		}},
-		{Id: &fixedID, Status: &fixed, Comments: &[]git.Comment{testThreadComment(3, "Done", git.CommentTypeValues.Text)}},
-	}}
+		{ID: 2, Status: adoclient.ThreadStatusFixed, Comments: []adoclient.Comment{testThreadComment(3, "Done", adoclient.CommentTypeText)}},
+	}
 
-	comments, err := newPullRequestTestProvider(gitClient).GetComments(context.Background(), domain.PRIdentifier{Repository: testRepository, Number: 1})
+	comments, err := threadsTestProvider(t, threads).GetComments(context.Background(), domain.PRIdentifier{Repository: testRepository, Number: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,19 +79,19 @@ func TestGetComments_CarriesTheThreadAndItsResolution(t *testing.T) {
 func TestGetComments_TranslatesVotesAndNormalisesPositions(t *testing.T) {
 	right, left := 12, 4
 	path := "/src/app.go"
-	gitClient := &mockGitClient{threads: &[]git.GitPullRequestCommentThread{
-		{Comments: &[]git.Comment{testThreadComment(1, "Johan voted 10", git.CommentTypeValues.System)}},
+	threads := []adoclient.Thread{
+		{Comments: []adoclient.Comment{testThreadComment(1, "Johan voted 10", adoclient.CommentTypeSystem)}},
 		{
-			ThreadContext: &git.CommentThreadContext{FilePath: &path, RightFileStart: &git.CommentPosition{Line: &right}},
-			Comments:      &[]git.Comment{testThreadComment(2, "Rename this", git.CommentTypeValues.Text)},
+			ThreadContext: &adoclient.ThreadContext{FilePath: path, RightFileStart: &adoclient.Position{Line: right}},
+			Comments:      []adoclient.Comment{testThreadComment(2, "Rename this", adoclient.CommentTypeText)},
 		},
 		{
-			ThreadContext: &git.CommentThreadContext{FilePath: &path, LeftFileStart: &git.CommentPosition{Line: &left}},
-			Comments:      &[]git.Comment{testThreadComment(3, "Why delete?", git.CommentTypeValues.Text)},
+			ThreadContext: &adoclient.ThreadContext{FilePath: path, LeftFileStart: &adoclient.Position{Line: left}},
+			Comments:      []adoclient.Comment{testThreadComment(3, "Why delete?", adoclient.CommentTypeText)},
 		},
-	}}
+	}
 
-	comments, err := newPullRequestTestProvider(gitClient).GetComments(context.Background(), domain.PRIdentifier{Repository: testRepository, Number: 1})
+	comments, err := threadsTestProvider(t, threads).GetComments(context.Background(), domain.PRIdentifier{Repository: testRepository, Number: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,5 +104,38 @@ func TestGetComments_TranslatesVotesAndNormalisesPositions(t *testing.T) {
 	}
 	if comments[2].Line != left || comments[2].Side != domain.CommentSideLeft || comments[2].IsSystem {
 		t.Errorf("expected a left-side comment on line 4, got %+v", comments[2])
+	}
+}
+
+func TestGetComments_ShowsMentionsByName(t *testing.T) {
+	threads := []adoclient.Thread{{Comments: []adoclient.Comment{
+		testThreadComment(1, "@<11111111-aaaa> can you check, @<99999999-zzzz>?", adoclient.CommentTypeText),
+	}}}
+	people := adoclient.IdentityRef{ID: "11111111-aaaa", DisplayName: "Anna"}
+
+	comments, err := threadsTestProvider(t, threads, people).GetComments(context.Background(), domain.PRIdentifier{Repository: testRepository, Number: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if comments[0].Body != "@Anna can you check, @<99999999-zzzz>?" {
+		t.Errorf("expected the known mention shown by name, got %q", comments[0].Body)
+	}
+}
+
+func TestGetComments_KeepsMentionsWhenIdentitiesCannotBeResolved(t *testing.T) {
+	provider := newPullRequestTestProvider(&mockGitClient{})
+	body := "@<11111111-aaaa> please look"
+	provider.client.ado = adoTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/threads") {
+			writeJSON(t, w, valueList[adoclient.Thread]{Value: []adoclient.Thread{{Comments: []adoclient.Comment{testThreadComment(1, body, adoclient.CommentTypeText)}}}})
+			return
+		}
+		w.WriteHeader(http.StatusForbidden)
+	})
+
+	comments, err := provider.GetComments(context.Background(), domain.PRIdentifier{Repository: testRepository, Number: 1})
+	if err != nil || comments[0].Body != body {
+		t.Fatalf("comments = %+v, err = %v; want the mention kept", comments, err)
 	}
 }

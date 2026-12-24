@@ -4,10 +4,10 @@ import (
 	"context"
 	"sort"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/webapi"
 )
 
 const (
@@ -43,17 +43,11 @@ func (p *Provider) ListActivity(ctx context.Context, identifier domain.PRIdentif
 	return activity, nil
 }
 
-func (p *Provider) threadActivity(threads *[]git.GitPullRequestCommentThread) []domain.Activity {
+func (p *Provider) threadActivity(threads []adoclient.Thread) []domain.Activity {
 	var activity []domain.Activity
-	if threads == nil {
-		return activity
-	}
-	for _, thread := range *threads {
-		if thread.Comments == nil {
-			continue
-		}
-		for _, comment := range *thread.Comments {
-			if common.GetBool(comment.IsDeleted) || comment.PublishedDate == nil {
+	for _, thread := range threads {
+		for _, comment := range thread.Comments {
+			if comment.IsDeleted || comment.PublishedDate.IsZero() {
 				continue
 			}
 			item, ok := commentActivity(comment)
@@ -61,9 +55,7 @@ func (p *Provider) threadActivity(threads *[]git.GitPullRequestCommentThread) []
 				continue
 			}
 			item.At = comment.PublishedDate.Time
-			if comment.Author != nil {
-				item.Author = convertIdentity(comment.Author)
-			}
+			item.Author = convertIdentity(comment.Author)
 			item.ByMe = p.isMe(comment.Author)
 			activity = append(activity, item)
 		}
@@ -71,12 +63,11 @@ func (p *Provider) threadActivity(threads *[]git.GitPullRequestCommentThread) []
 	return activity
 }
 
-func commentActivity(comment git.Comment) (domain.Activity, bool) {
-	content := common.GetString(comment.Content)
-	if comment.CommentType == nil || *comment.CommentType != git.CommentTypeValues.System {
-		return domain.Activity{Kind: domain.ActivityKindComment, Summary: commentedSummaryPrefix + common.CommitSummary(content)}, true
+func commentActivity(comment adoclient.Comment) (domain.Activity, bool) {
+	if !comment.IsSystem() {
+		return domain.Activity{Kind: domain.ActivityKindComment, Summary: commentedSummaryPrefix + common.CommitSummary(comment.Content)}, true
 	}
-	_, description, isVote := parseVote(content)
+	_, description, isVote := parseVote(comment.Content)
 	return domain.Activity{Kind: domain.ActivityKindReview, Summary: description}, isVote
 }
 
@@ -89,9 +80,9 @@ func (p *Provider) iterationActivity(iterations *[]git.GitPullRequestIteration) 
 		if iteration.CreatedDate == nil || isOpeningIteration(iteration) {
 			continue
 		}
-		pusher := iteration.Author
+		pusher := sdkIdentity(iteration.Author)
 		if iteration.Push != nil && iteration.Push.PushedBy != nil {
-			pusher = iteration.Push.PushedBy
+			pusher = sdkIdentity(iteration.Push.PushedBy)
 		}
 		item := domain.Activity{
 			Kind:    domain.ActivityKindPush,
@@ -99,9 +90,7 @@ func (p *Provider) iterationActivity(iterations *[]git.GitPullRequestIteration) 
 			Summary: iterationSummary(iteration.Reason),
 			ByMe:    p.isMe(pusher),
 		}
-		if pusher != nil {
-			item.Author = convertIdentity(pusher)
-		}
+		item.Author = convertIdentity(pusher)
 		activity = append(activity, item)
 	}
 	return activity
@@ -120,12 +109,9 @@ func iterationSummary(reason *git.IterationReason) string {
 	return updatedSourceBranchLabel
 }
 
-func (p *Provider) isMe(identity *webapi.IdentityRef) bool {
-	if identity == nil {
-		return false
-	}
-	if p.client.userID != "" && common.GetString(identity.Id) == p.client.userID {
+func (p *Provider) isMe(identity adoclient.IdentityRef) bool {
+	if p.client.userID != "" && identity.ID == p.client.userID {
 		return true
 	}
-	return p.client.matchesUsername(identity.DisplayName, identity.UniqueName)
+	return p.client.matchesUsername(identity)
 }

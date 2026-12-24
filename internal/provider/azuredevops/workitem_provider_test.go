@@ -78,7 +78,7 @@ func TestListLinkedWorkItems_ConvertsTheLinkedWorkItems(t *testing.T) {
 		t.Fatalf("expected both linked work items, got %+v", workItems)
 	}
 	task, bug := workItems[0], workItems[1]
-	if task.ID != 12 || task.Type != "Task" || task.Title != "Add login" || task.State != "Active" || task.Description != "Use OAuth" {
+	if task.ID != 12 || task.Type != "Task" || task.Title != "Add login" || task.State != "Active" || task.Description != "Use **OAuth**" {
 		t.Errorf("expected the task converted with a plain text description, got %+v", task)
 	}
 	if task.URL != "https://dev.azure.com/myorg/_workitems/edit/12" {

@@ -3,10 +3,11 @@ package azuredevops
 import (
 	"testing"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/webapi"
 )
+
+var testIdentity = adoclient.IdentityRef{DisplayName: testDisplayName, UniqueName: testUniqueName}
 
 const (
 	testDisplayName = "Johan Forsgren"
@@ -31,7 +32,7 @@ func TestIdentityMatchesUsername(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := identityMatchesUsername(strPtr(testDisplayName), strPtr(testUniqueName), tt.username)
+			got := identityMatchesUsername(testIdentity, tt.username)
 			if got != tt.want {
 				t.Errorf("identityMatchesUsername(%q) = %v, want %v", tt.username, got, tt.want)
 			}
@@ -40,15 +41,13 @@ func TestIdentityMatchesUsername(t *testing.T) {
 }
 
 func TestIdentityMatchesUsername_EmptyUsernameNeverMatchesEmptyIdentity(t *testing.T) {
-	if identityMatchesUsername(strPtr(""), strPtr(""), "") {
+	if identityMatchesUsername(adoclient.IdentityRef{}, "") {
 		t.Error("Expected empty username not to match an empty identity")
 	}
 }
 
 func TestDeterminePRCategory_AuthoredWithEmailUsername(t *testing.T) {
-	pr := &git.GitPullRequest{
-		CreatedBy: &webapi.IdentityRef{DisplayName: strPtr(testDisplayName), UniqueName: strPtr(testUniqueName)},
-	}
+	pr := adoclient.PullRequest{CreatedBy: testIdentity}
 
 	if got := determinePRCategory(pr, testUniqueName); got != domain.PRCategoryAuthored {
 		t.Errorf("determinePRCategory() = %q, want %q", got, domain.PRCategoryAuthored)
@@ -56,11 +55,9 @@ func TestDeterminePRCategory_AuthoredWithEmailUsername(t *testing.T) {
 }
 
 func TestDeterminePRCategory_AssignedWithEmailUsername(t *testing.T) {
-	pr := &git.GitPullRequest{
-		CreatedBy: &webapi.IdentityRef{DisplayName: strPtr("Someone Else"), UniqueName: strPtr("someone@weapp.se")},
-		Reviewers: &[]git.IdentityRefWithVote{
-			{DisplayName: strPtr(testDisplayName), UniqueName: strPtr(testUniqueName)},
-		},
+	pr := adoclient.PullRequest{
+		CreatedBy: adoclient.IdentityRef{DisplayName: "Someone Else", UniqueName: "someone@weapp.se"},
+		Reviewers: []adoclient.Reviewer{{IdentityRef: testIdentity}},
 	}
 
 	if got := determinePRCategory(pr, testUniqueName); got != domain.PRCategoryAssigned {
@@ -69,12 +66,7 @@ func TestDeterminePRCategory_AssignedWithEmailUsername(t *testing.T) {
 }
 
 func TestVotedBy_WithEmailUsername(t *testing.T) {
-	approved := 10
-	pr := &git.GitPullRequest{
-		Reviewers: &[]git.IdentityRefWithVote{
-			{DisplayName: strPtr(testDisplayName), UniqueName: strPtr(testUniqueName), Vote: &approved},
-		},
-	}
+	pr := adoclient.PullRequest{Reviewers: []adoclient.Reviewer{{IdentityRef: testIdentity, Vote: adoclient.VoteApproved}}}
 
 	if !votedBy(pr, testUniqueName) {
 		t.Error("Expected votedBy to match reviewer by full unique name")
