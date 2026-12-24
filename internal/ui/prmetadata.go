@@ -2,24 +2,17 @@ package ui
 
 import (
 	"fmt"
-	"strconv"
-	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
 // The colour chord: C, then a digit picks that preset from Settings.PRColors and 0 clears it.
-const (
-	clearPRColorKey    = "0"
-	prColorGlyph       = "◆"
-	firstPRColorNumber = 1
-)
-
-var colorShortHelp = fmt.Sprintf("%s %s-%d", keyColorPrefix, clearPRColorKey, domain.MaxPRColors)
+var colorShortHelp = kit.ColorChordShortHelp(keyColorPrefix)
 
 // applyPRMetadata hands the stored favorites and colours to the PR list and the dashboard.
 func (m Model) applyPRMetadata() {
@@ -94,33 +87,27 @@ func handleColorPrefixKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 	m.pendingPrefix = keyColorPrefix
-	m.statusBar.SetMessage(prColorPrompt(m.prColorPalette()), false)
+	m.statusBar.SetMessage(kit.ColorChordPrompt(colorPresets(m.prColorPalette()), theme.ColorText), false)
 	return m, nil
 }
 
-func prColorPrompt(palette domain.PRColorPalette) string {
-	parts := []string{clearPRColorKey + " clear"}
-	for i, preset := range palette.Selectable() {
-		glyph := lipgloss.NewStyle().Foreground(lipgloss.Color(preset.Color)).Render(prColorGlyph)
-		parts = append(parts, fmt.Sprintf("%d %s %s", firstPRColorNumber+i, glyph, preset.Name))
+func colorPresets(palette domain.PRColorPalette) []kit.ColorPreset {
+	presets := make([]kit.ColorPreset, len(palette))
+	for i, color := range palette {
+		presets[i] = kit.ColorPreset(color)
 	}
-	return "Color: " + strings.Join(parts, "  ")
+	return presets
 }
 
 // completeColor ends the colour chord, colouring the selected pull request with the preset key
 // picks, and reports whether key picked one; other keys then act as ordinary keys.
 func (m Model) completeColor(key string) (Model, tea.Cmd, bool) {
 	m.statusBar.ClearMessage()
-	if key == clearPRColorKey {
-		m, cmd := m.setPRColor(domain.NoPRColor)
-		return m, cmd, true
-	}
-	presets := m.prColorPalette().Selectable()
-	number, err := strconv.Atoi(key)
-	if err != nil || number < firstPRColorNumber || number > len(presets) {
+	name, picked := kit.ParseColorChord(key, colorPresets(m.prColorPalette()))
+	if !picked {
 		return m, nil, false
 	}
-	m, cmd := m.setPRColor(presets[number-firstPRColorNumber].Name)
+	m, cmd := m.setPRColor(name)
 	return m, cmd, true
 }
 
