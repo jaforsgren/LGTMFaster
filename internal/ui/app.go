@@ -102,10 +102,10 @@ type Model struct {
 	dashboardView       *views.DashboardViewModel
 	newsView            *views.NewsViewModel
 	// prInspectOrigin is the view a pull request was opened from, which going back returns to.
-	prInspectOrigin         ViewState
-	mergeConflicts          mergeConflictCheck
-	recentBranches          recentBranches
-	pipelineWatchGeneration int
+	prInspectOrigin       ViewState
+	mergeConflicts        mergeConflictCheck
+	recentBranches        recentBranches
+	autoRefreshGeneration int
 	// pipelineLogWatchGeneration is the generation of the loop following a run's log.
 	pipelineLogWatchGeneration int
 	// pipelineRunOrigin is the view the open run was entered from, which going back returns to.
@@ -880,7 +880,7 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.resizeViews()
 		m.statusBar.SetMessage("Settings reloaded", false)
 		if isPipelineView(m.state) {
-			return m, tea.Batch(m.startPipelineWatch(), m.clearStatusLater())
+			return m, tea.Batch(m.startAutoRefresh(), m.clearStatusLater())
 		}
 		return m, m.clearStatusLater()
 
@@ -932,8 +932,8 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case PipelineRunLoadedMsg:
 		return m.handlePipelineRunLoaded(msg)
 
-	case PipelineWatchTickMsg:
-		return m.handlePipelineWatchTick(msg)
+	case kit.AutoRefreshTickMsg:
+		return m.handleAutoRefreshTick(msg)
 
 	case StageApprovalSubmittedMsg:
 		return m.handleStageApprovalSubmitted(msg)

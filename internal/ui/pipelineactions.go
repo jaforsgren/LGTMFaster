@@ -103,7 +103,7 @@ func (m Model) handlePipelineRetried(msg PipelineRetriedMsg) (Model, tea.Cmd) {
 		m.pipelineLogView.Open(msg.run, "")
 		return m, tea.Batch(m.loadPipelineLogs(msg.run), m.startPipelineLogFollow(), status)
 	case ViewPipelineRun:
-		return m, tea.Batch(m.loadPipelineRun(msg.run), m.startPipelineWatch(), status)
+		return m, tea.Batch(m.loadPipelineRun(msg.run), m.startAutoRefresh(), status)
 	case ViewPipelineRuns:
 		if pipeline := m.pipelineRunsView.GetPipeline(); pipeline != nil {
 			return m, tea.Batch(m.loadPipelineRuns(*pipeline), status)

@@ -16,7 +16,7 @@ import (
 func TestMain(m *testing.M) {
 	kit.OpenURL = func(string) error { return nil }
 	kit.RevealPath = func(string) error { return nil }
-	writeClipboard = func(string) error { return nil }
+	kit.CopyToClipboard = func(string) error { return nil }
 	os.Exit(m.Run())
 }
 
@@ -33,16 +33,16 @@ func recordOpened(t *testing.T) *[]string {
 	return &opened
 }
 
-// recordClipboard makes writeClipboard collect what is copied, for the duration of the test.
+// recordClipboard makes kit.CopyToClipboard collect what is copied, for the duration of the test.
 func recordClipboard(t *testing.T) *[]string {
 	t.Helper()
 	var copied []string
-	previous := writeClipboard
-	writeClipboard = func(text string) error {
+	previous := kit.CopyToClipboard
+	kit.CopyToClipboard = func(text string) error {
 		copied = append(copied, text)
 		return nil
 	}
-	t.Cleanup(func() { writeClipboard = previous })
+	t.Cleanup(func() { kit.CopyToClipboard = previous })
 	return &copied
 }
 

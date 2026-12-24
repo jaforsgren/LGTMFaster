@@ -274,9 +274,9 @@ func TestPipelineWatchTick_IgnoresStaleWatch(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRuns
 	m.pipelineRunsView.SetPipeline(testPipeline())
-	m.pipelineWatchGeneration = 2
+	m.autoRefreshGeneration = 2
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: 1})
+	_, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: 1})
 
 	if cmd != nil {
 		t.Error("expected stale tick to be dropped")
@@ -287,9 +287,9 @@ func TestPipelineWatchTick_RefreshesActiveRun(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusWaitingForApproval))
-	m.pipelineWatchGeneration = 3
+	m.autoRefreshGeneration = 3
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: 3})
+	_, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: 3})
 
 	if cmd == nil {
 		t.Error("expected refresh and next tick for unfinished run")
@@ -300,9 +300,9 @@ func TestPipelineWatchTick_KeepsTickingForFinishedRun(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.state = ViewPipelineRun
 	m.pipelineRunView.SetRun(testRun(domain.PipelineStatusSucceeded))
-	m.pipelineWatchGeneration = 3
+	m.autoRefreshGeneration = 3
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: 3})
+	_, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: 3})
 
 	if cmd == nil {
 		t.Error("expected the watch to keep ticking for the views shown after the finished run")
@@ -311,11 +311,11 @@ func TestPipelineWatchTick_KeepsTickingForFinishedRun(t *testing.T) {
 
 func TestEnteringPipelineViewInvalidatesPreviousWatch(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
-	m.pipelineWatchGeneration = 5
+	m.autoRefreshGeneration = 5
 
 	m, _ = m.enterPipelineRuns(testPipeline())
 
-	if m.pipelineWatchGeneration == 5 {
+	if m.autoRefreshGeneration == 5 {
 		t.Error("expected new watch generation")
 	}
 }
@@ -736,11 +736,11 @@ func TestOpenPipelineList_StartsTheAutoRefreshWatchWhenEnabled(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.repository = &mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{AutoRefreshEnabled: true}}
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
-	watchBefore := m.pipelineWatchGeneration
+	watchBefore := m.autoRefreshGeneration
 
 	m, cmd := m.openPipelineList()
 
-	if cmd == nil || m.pipelineWatchGeneration == watchBefore {
+	if cmd == nil || m.autoRefreshGeneration == watchBefore {
 		t.Error("expected opening the list to start a new watch")
 	}
 }
@@ -750,7 +750,7 @@ func TestAutoRefreshKey_TogglesAndSavesTheSetting(t *testing.T) {
 	m := createPipelineTestModel(t, &mockPipelineProvider{})
 	m.repository = repository
 	m.state = ViewPipelineRuns
-	watchBefore := m.pipelineWatchGeneration
+	watchBefore := m.autoRefreshGeneration
 
 	m, _, handled := m.commandRegistry.HandleKey(m, keyAutoRefresh)
 	if !handled || !repository.settings.AutoRefreshEnabled {
@@ -760,11 +760,11 @@ func TestAutoRefreshKey_TogglesAndSavesTheSetting(t *testing.T) {
 	if repository.settings.AutoRefreshEnabled {
 		t.Fatal("expected R to turn auto-refresh off again")
 	}
-	if m.pipelineWatchGeneration == watchBefore {
+	if m.autoRefreshGeneration == watchBefore {
 		t.Error("expected turning auto-refresh off to stop the running watch")
 	}
-	staleTick := PipelineWatchTickMsg{generation: watchBefore}
-	if _, cmd := m.handlePipelineWatchTick(staleTick); cmd != nil {
+	staleTick := kit.AutoRefreshTickMsg{Generation: watchBefore}
+	if _, cmd := m.handleAutoRefreshTick(staleTick); cmd != nil {
 		t.Error("expected ticks of the stopped watch to be ignored")
 	}
 }
@@ -786,7 +786,7 @@ func TestAutoRefreshTick_RefreshesTheListAndSchedulesTheNext(t *testing.T) {
 	m.pipelineListView.SetPipelines([]domain.Pipeline{testPipeline()})
 	m, _ = m.openPipelineList()
 
-	m, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: m.pipelineWatchGeneration})
+	m, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: m.autoRefreshGeneration})
 
 	if cmd == nil || m.state != ViewPipelineList {
 		t.Error("expected a tick of the running watch to reload the list and schedule the next one")

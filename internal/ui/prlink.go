@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 const noPRURLMessage = "No PR URL available"
@@ -54,15 +55,15 @@ func (m Model) yankPRLink() Model {
 		m.statusBar.SetMessage(noPRURLMessage, true)
 		return m
 	}
-	return m.copyToClipboard(pr.URL, fmt.Sprintf("Copied link to #%d to clipboard", pr.Number))
+	return m.copyToClipboard(pr.URL, fmt.Sprintf("link to #%d", pr.Number))
 }
 
-// copyToClipboard reports done once the text is on the clipboard, or why it is not.
-func (m Model) copyToClipboard(text, done string) Model {
-	if err := writeClipboard(text); err != nil {
+// copyToClipboard reports "Copied <what>" once the text is on the clipboard, or why it is not.
+func (m Model) copyToClipboard(text, what string) Model {
+	if err := kit.CopyToClipboard(text); err != nil {
 		m.statusBar.SetMessage(fmt.Sprintf("Failed to copy: %v", err), true)
 		return m
 	}
-	m.statusBar.SetMessage(done, false)
+	m.statusBar.SetMessage(kit.CopiedMessage(what), false)
 	return m
 }

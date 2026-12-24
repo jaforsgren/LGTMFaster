@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/atotto/clipboard"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
@@ -1712,7 +1711,7 @@ func handleYankCurrentFileKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 
-	return m.copyToClipboard(diffText, "Copied current file diff to clipboard"), nil
+	return m.copyToClipboard(diffText, "current file diff"), nil
 }
 
 func handleYankAllFilesKey(m Model) (Model, tea.Cmd) {
@@ -1726,7 +1725,7 @@ func handleYankAllFilesKey(m Model) (Model, tea.Cmd) {
 		return m, nil
 	}
 
-	return m.copyToClipboard(diffText, fmt.Sprintf("Copied diff from %d files to clipboard", m.prInspect.ShownFileCount())), nil
+	return m.copyToClipboard(diffText, fmt.Sprintf("diff from %d files", m.prInspect.ShownFileCount())), nil
 }
 
 func handleEditDescriptionKey(m Model) (Model, tea.Cmd) {
@@ -1748,10 +1747,6 @@ func handleEditDescriptionKey(m Model) (Model, tea.Cmd) {
 	m.descriptionEditView.Activate(pr.Description)
 	return m, nil
 }
-
-// writeClipboard writes text to the system clipboard. It is a variable so the tests can replace
-// it; otherwise every test of a yank key overwrites the developer's clipboard.
-var writeClipboard = clipboard.WriteAll
 
 func handleLinkCommand(m Model, args []string) (Model, tea.Cmd) {
 	return m.openLinkDialog(strings.Join(args, " ")), nil

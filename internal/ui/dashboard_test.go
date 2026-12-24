@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 // runCmd runs a command and every command batched into it, returning the messages they produce.
@@ -286,7 +287,7 @@ func TestDashboard_WatchTickReloadsActiveRuns(t *testing.T) {
 	m, _ := activeRunsTestModel(t)
 	m, _ = m.openDashboard()
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: m.pipelineWatchGeneration})
+	_, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: m.autoRefreshGeneration})
 
 	if cmd == nil {
 		t.Error("expected the tick to reload the active runs")

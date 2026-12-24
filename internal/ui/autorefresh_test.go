@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 func TestAutoRefreshKey_AvailableInPRList(t *testing.T) {
@@ -21,9 +22,9 @@ func TestAutoRefreshKey_AvailableInPRList(t *testing.T) {
 func TestPipelineWatchTick_KeepsTickingOutsidePipelineViews(t *testing.T) {
 	m := newPRTestModel(t, &mockProvider{})
 	m.state = ViewPRInspect
-	m.pipelineWatchGeneration = 3
+	m.autoRefreshGeneration = 3
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: 3})
+	_, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: 3})
 
 	if cmd == nil {
 		t.Error("expected the watch to keep ticking so the PR list refreshes once it is back on screen")

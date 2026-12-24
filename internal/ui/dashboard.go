@@ -47,7 +47,7 @@ func (m Model) openDashboard() (Model, tea.Cmd) {
 // watchDashboardRuns loads the user's active pipeline runs and keeps them fresh with the pipeline
 // auto-refresh while the dashboard is open.
 func (m *Model) watchDashboardRuns() tea.Cmd {
-	return tea.Batch(m.loadDashboardRuns(), m.startPipelineWatch())
+	return tea.Batch(m.loadDashboardRuns(), m.startAutoRefresh())
 }
 
 // loadDashboardRuns fetches the active runs of every PAT that supports pipelines; without any the

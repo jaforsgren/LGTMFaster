@@ -27,7 +27,7 @@ func (m Model) openNews() (Model, tea.Cmd) {
 	m.topBar.SetView(components.ViewNameNews)
 	m.updateShortcuts()
 	m.dashboardView.SetPRs(m.prListView.AllPRs())
-	cmds := []tea.Cmd{m.loadRecentRuns(), m.startPipelineWatch()}
+	cmds := []tea.Cmd{m.loadRecentRuns(), m.startAutoRefresh()}
 	if len(m.prListView.AllPRs()) == 0 && !m.loadingState.IsLoading {
 		cmds = append(cmds, m.loadPRsWithCache())
 	} else {

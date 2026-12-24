@@ -9,6 +9,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
 )
 
@@ -38,12 +39,6 @@ type PipelineRunsFailedMsg struct {
 type PipelineRunLoadedMsg struct {
 	run    domain.PipelineRun
 	stages []domain.PipelineStage
-}
-
-// PipelineWatchTickMsg carries the watch generation it was scheduled for, so ticks from a
-// view the user already left are dropped instead of spawning parallel refresh loops.
-type PipelineWatchTickMsg struct {
-	generation int
 }
 
 type StageApprovalSubmittedMsg struct {
@@ -87,7 +82,7 @@ func (m Model) openPipelineList() (Model, tea.Cmd) {
 	}
 
 	m.state = ViewPipelineList
-	watch := m.startPipelineWatch()
+	watch := m.startAutoRefresh()
 	m.applyPipelineFavorites()
 	m.applyPipelinePreferences()
 	m.topBar.SetView(components.ViewNamePipelines)
@@ -211,17 +206,17 @@ func tagPipelineRun(run *domain.PipelineRun, patID string, providerType domain.P
 	run.ProviderType = providerType
 }
 
-// startPipelineWatch restarts the auto-refresh loop, which keeps ticking in every view and refreshes
+// startAutoRefresh restarts the auto-refresh loop, which keeps ticking in every view and refreshes
 // whichever one is on screen. Bumping the watch generation also stops the previous loop, which is
 // all that happens while auto-refresh is off.
-func (m *Model) startPipelineWatch() tea.Cmd {
-	m.pipelineWatchGeneration++
+func (m *Model) startAutoRefresh() tea.Cmd {
+	m.autoRefreshGeneration++
 	settings := m.currentSettings()
 	m.topBar.SetAutoRefresh(settings.AutoRefreshEnabled, settings.AutoRefreshInterval())
 	if !settings.AutoRefreshEnabled {
 		return nil
 	}
-	return schedulePipelineWatchTick(m.pipelineWatchGeneration, settings.AutoRefreshInterval())
+	return kit.AutoRefreshTick(m.autoRefreshGeneration, settings.AutoRefreshInterval())
 }
 
 func (m Model) currentSettings() domain.Settings {
@@ -241,7 +236,7 @@ func (m Model) toggleAutoRefresh() (Model, tea.Cmd) {
 		return m, m.setError("Failed to save auto-refresh", err)
 	}
 
-	watch := m.startPipelineWatch()
+	watch := m.startAutoRefresh()
 	if settings.AutoRefreshEnabled {
 		m.statusBar.SetMessage(fmt.Sprintf("Auto-refresh on, every %s", settings.AutoRefreshInterval()), false)
 	} else {
@@ -263,12 +258,6 @@ func (m Model) loadPipelinesInBackground() tea.Cmd {
 	}
 }
 
-func schedulePipelineWatchTick(generation int, interval time.Duration) tea.Cmd {
-	return tea.Tick(interval, func(time.Time) tea.Msg {
-		return PipelineWatchTickMsg{generation: generation}
-	})
-}
-
 func (m Model) enterPipelineRuns(pipeline domain.Pipeline) (Model, tea.Cmd) {
 	m.markPipelineViewed(pipeline)
 	m.pipelineRunsView.SetPipeline(pipeline)
@@ -277,7 +266,7 @@ func (m Model) enterPipelineRuns(pipeline domain.Pipeline) (Model, tea.Cmd) {
 
 func (m Model) showPipelineList() (Model, tea.Cmd) {
 	m.state = ViewPipelineList
-	watch := m.startPipelineWatch()
+	watch := m.startAutoRefresh()
 	m.topBar.SetPipelineContext("", "", "")
 	m.topBar.SetView(components.ViewNamePipelines)
 	m.updateShortcuts()
@@ -318,7 +307,7 @@ func (m Model) showPipelineRuns() (Model, tea.Cmd) {
 	m.topBar.SetPipelineContext(pipelineRepoLabel(*pipeline), pipeline.DisplayName(), "")
 	m.updateShortcuts()
 
-	watch := m.startPipelineWatch()
+	watch := m.startAutoRefresh()
 	return m, tea.Batch(m.loadPipelineRuns(*pipeline), watch)
 }
 
@@ -333,7 +322,7 @@ func (m Model) enterPipelineRun(run domain.PipelineRun) (Model, tea.Cmd) {
 	m.setPipelineRunContext(run)
 	m.updateShortcuts()
 
-	watch := m.startPipelineWatch()
+	watch := m.startAutoRefresh()
 	return m, tea.Batch(m.loadPipelineRun(run), watch)
 }
 
@@ -403,11 +392,11 @@ func (m Model) handlePipelineRunLoaded(msg PipelineRunLoadedMsg) (Model, tea.Cmd
 	return m, nil
 }
 
-func (m Model) handlePipelineWatchTick(msg PipelineWatchTickMsg) (Model, tea.Cmd) {
-	if msg.generation != m.pipelineWatchGeneration {
+func (m Model) handleAutoRefreshTick(msg kit.AutoRefreshTickMsg) (Model, tea.Cmd) {
+	if msg.Generation != m.autoRefreshGeneration {
 		return m, nil
 	}
-	nextTick := schedulePipelineWatchTick(msg.generation, m.currentSettings().AutoRefreshInterval())
+	nextTick := kit.AutoRefreshTick(msg.Generation, m.currentSettings().AutoRefreshInterval())
 
 	switch m.state {
 	case ViewPRList:

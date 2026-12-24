@@ -232,11 +232,11 @@ func (m Model) yankStepLog() Model {
 		m.statusBar.SetMessage(fmt.Sprintf("Nothing read of the log of %s yet", log.Path()), true)
 		return m
 	}
-	done := fmt.Sprintf("Copied %d lines of %s to clipboard", len(lines), log.Path())
+	what := fmt.Sprintf("%d lines of %s", len(lines), log.Path())
 	if !complete {
-		done += " (the step is still running)"
+		what += " (the step is still running)"
 	}
-	return m.copyToClipboard(strings.Join(lines, "\n"), done)
+	return m.copyToClipboard(strings.Join(lines, "\n"), what)
 }
 
 // yankRunLogs reads every step's log of the run, in run order, reusing the logs read completely,
@@ -283,5 +283,5 @@ func (m Model) handlePipelineRunLogsRead(msg PipelineRunLogsReadMsg) (Model, tea
 		m.statusBar.SetMessage(msg.err.Error(), true)
 		return m, nil
 	}
-	return m.copyToClipboard(msg.text, fmt.Sprintf("Copied the logs of %d steps to clipboard", msg.steps)), nil
+	return m.copyToClipboard(msg.text, fmt.Sprintf("the logs of %d steps", msg.steps)), nil
 }

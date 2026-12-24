@@ -7,6 +7,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 )
 
 // newsTestModel has a failed run and a succeeded one of the user's, both finished a little while ago.
@@ -95,7 +96,7 @@ func TestNews_RunsAlsoShowInTheDashboardsNewsPane(t *testing.T) {
 func TestNews_WatchTickReloadsRunsActivityAndPullRequests(t *testing.T) {
 	m, _ := openedNews(t)
 
-	_, cmd := m.handlePipelineWatchTick(PipelineWatchTickMsg{generation: m.pipelineWatchGeneration})
+	_, cmd := m.handleAutoRefreshTick(kit.AutoRefreshTickMsg{Generation: m.autoRefreshGeneration})
 
 	msgs := runCmd(cmd)
 	var runs, prs bool

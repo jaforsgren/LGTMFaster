@@ -438,10 +438,12 @@ func (m *TopBarModel) excludedFilesLine() string {
 }
 
 func (m *TopBarModel) autoRefreshLine() string {
+	label := kit.AutoRefreshIcon(m.autoRefresh) + " " + labelOrangeStyle.Render(kit.AutoRefreshLabel+": ")
+	state := kit.AutoRefreshState(m.autoRefresh, m.refreshEvery)
 	if !m.autoRefresh {
-		return "⏸️ " + labelOrangeStyle.Render("Auto-refresh: ") + autoRefreshOffStyle.Render("OFF")
+		return label + autoRefreshOffStyle.Render(state)
 	}
-	line := "🔄 " + labelOrangeStyle.Render("Auto-refresh: ") + activeStyle.Render(fmt.Sprintf("ON every %s", m.refreshEvery))
+	line := label + activeStyle.Render(state)
 	if !m.lastRefresh.IsZero() {
 		line += dimStyle.Render(" · refreshed " + m.lastRefresh.Format(lastRefreshTimeFormat))
 	}
