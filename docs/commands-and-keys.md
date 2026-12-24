@@ -259,7 +259,8 @@ See [the guide](guide.md) for what each view shows.
 |---|---|
 | `space` | Toggle selection (multi-select) |
 | `a` | Add PAT |
-| `d` | Delete PAT |
+| `x` | Delete PAT |
+| `v` | Reveal / hide token |
 | `e` | Edit PAT |
 | `q` | back (quit at the top) |
 | `enter` | select |

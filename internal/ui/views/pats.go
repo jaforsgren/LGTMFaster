@@ -1,7 +1,6 @@
 package views
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -9,24 +8,29 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/pat"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/theme"
 )
 
+// patRowSeparator separates the cells of a PAT manager row.
+const patRowSeparator = "  "
+
+// PATItem is one PAT manager row, the same row cmdban's PAT manager shows.
 type PATItem struct {
-	pat domain.PAT
+	pat      domain.PAT
+	revealed bool
 }
 
 func (i PATItem) FilterValue() string { return i.pat.Name }
 func (i PATItem) Title() string {
-	indicator := " "
-	if i.pat.IsPrimary {
-		indicator = "●"
-	} else if i.pat.IsSelected {
-		indicator = "✓"
-	}
-	return fmt.Sprintf("%s %s (%s)", indicator, i.pat.Name, i.pat.Provider)
+	row := pat.NewRow(patEntry(i.pat), i.pat.IsSelected, i.pat.IsPrimary, i.revealed)
+	return strings.Join([]string{row.Marker, row.Name, row.Detail, row.Token}, patRowSeparator)
 }
-func (i PATItem) Description() string { return i.pat.Username }
+func (i PATItem) Description() string { return "" }
+
+func patEntry(p domain.PAT) pat.Entry {
+	return pat.Entry{ID: p.ID, Name: p.Name, Token: p.Token, Provider: string(p.Provider), Organization: p.Organization, Username: p.Username}
+}
 
 type PATMode int
 
@@ -48,12 +52,17 @@ type PATsViewModel struct {
 	width             int
 	height            int
 	editingPAT        *domain.PAT
+	pats              []domain.PAT
+	revealedID        string
 }
 
 func NewPATsView() *PATsViewModel {
 	items := []list.Item{}
-	l := list.New(items, list.NewDefaultDelegate(), 0, 0)
-	l.Title = "Personal Access Tokens"
+	delegate := list.NewDefaultDelegate()
+	delegate.ShowDescription = false
+	delegate.SetSpacing(0)
+	l := list.New(items, delegate, 0, 0)
+	l.Title = pat.ManagerTitle
 	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(false)
 
@@ -97,9 +106,28 @@ func (m *PATsViewModel) SetSize(width, height int) {
 }
 
 func (m *PATsViewModel) SetPATs(pats []domain.PAT) {
-	items := make([]list.Item, len(pats))
-	for i, pat := range pats {
-		items[i] = PATItem{pat: pat}
+	m.pats = pats
+	m.refreshItems()
+}
+
+// ToggleReveal shows or hides the selected PAT's token.
+func (m *PATsViewModel) ToggleReveal() {
+	selected := m.GetSelectedPAT()
+	if selected == nil {
+		return
+	}
+	if m.revealedID == selected.ID {
+		m.revealedID = ""
+	} else {
+		m.revealedID = selected.ID
+	}
+	m.refreshItems()
+}
+
+func (m *PATsViewModel) refreshItems() {
+	items := make([]list.Item, len(m.pats))
+	for i, p := range m.pats {
+		items[i] = PATItem{pat: p, revealed: p.ID == m.revealedID}
 	}
 	m.list.SetItems(items)
 }
@@ -145,7 +173,12 @@ func (m *PATsViewModel) Update(msg tea.Msg) tea.Cmd {
 		return m.updateFormMode(msg)
 	}
 
+	previous := m.list.Index()
 	m.list, cmd = m.list.Update(msg)
+	if m.list.Index() != previous && m.revealedID != "" {
+		m.revealedID = ""
+		m.refreshItems()
+	}
 	return cmd
 }
 
@@ -254,6 +287,9 @@ func (m *PATsViewModel) View() string {
 }
 
 func (m *PATsViewModel) viewListMode() string {
+	if len(m.pats) == 0 {
+		return m.list.Styles.Title.Render(pat.ManagerTitle) + "\n\n" + lipgloss.NewStyle().Foreground(theme.ColorMuted).Italic(true).Render(pat.EmptyMessage)
+	}
 	return m.list.View()
 }
 

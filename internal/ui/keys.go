@@ -41,8 +41,6 @@ const (
 	keyMergeRuns       = "b"
 	keyFold            = "z"
 	keyFoldAll         = "Z"
-	keyAdd             = "a"
-	keyDelete          = "d"
 	keyEdit            = "e"
 	keyNextFile        = "n"
 	keyPrevFile        = "p"
