@@ -193,7 +193,7 @@ func TestDashboardKeys_MoveBetweenPanes(t *testing.T) {
 	m, _ := dashboardTestModel(t)
 	m, _ = m.openDashboard()
 
-	for _, key := range []string{keyTogglePane, keyFocusPaneIn, keyFocusPaneOut, keyPrevPane} {
+	for _, key := range []string{keyToggleSidePane, keyFocusPaneIn, keyFocusPaneOut, keyPrevPane} {
 		var handled bool
 		m, _, handled = m.commandRegistry.HandleKey(m, key)
 		if !handled {

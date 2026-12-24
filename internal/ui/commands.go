@@ -43,7 +43,10 @@ type KeyBinding struct {
 	Available func(Model) bool
 }
 
-const helpSeparator = " | "
+const (
+	helpSeparator = " | "
+	helpCommand   = "help"
+)
 
 // hasLinkedRepo is true while the selected pull request's repository is linked to a local clone.
 func hasLinkedRepo(m Model) bool {
@@ -183,15 +186,15 @@ func (cr *CommandRegistry) registerCommands() {
 			AvailableIn: allViewStates,
 		},
 		{
-			Name:        "settings",
-			Aliases:     []string{"s"},
-			Description: "Edit settings file",
-			ShortHelp:   ":s",
+			Name:        "config",
+			Aliases:     []string{"settings", "s"},
+			Description: "Edit the config file",
+			ShortHelp:   ":config",
 			Handler:     handleSettingsCommand,
 			AvailableIn: allViewStates,
 		},
 		{
-			Name:        "help",
+			Name:        helpCommand,
 			Aliases:     []string{"h", "?"},
 			Description: "Show help",
 			ShortHelp:   ":h",
@@ -282,9 +285,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Navigation:  true,
 		},
 		{
-			Keys:        []string{keyFilter},
+			Keys:        []string{keySearch},
 			Description: "search",
-			ShortHelp:   keyFilter,
+			ShortHelp:   keySearch,
 			Handler:     handleSearchKey,
 			AvailableIn: []ViewState{ViewPipelineLog, ViewPRInspect},
 			Navigation:  true,
@@ -322,6 +325,30 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Navigation:  true,
 		},
 		{
+			Keys:        []string{keyHalfPageUp},
+			Description: "half page",
+			ShortHelp:   keyHalfPageUp + "/" + keyHalfPageDown,
+			Handler:     handleHalfPageUpKey,
+			AvailableIn: allViewStates,
+			Navigation:  true,
+		},
+		{
+			Keys:        []string{keyHalfPageDown},
+			Description: "half page",
+			ShortHelp:   keyHalfPageUp + "/" + keyHalfPageDown,
+			Handler:     handleHalfPageDownKey,
+			AvailableIn: allViewStates,
+			Navigation:  true,
+		},
+		{
+			Keys:        []string{keyHelp},
+			Description: "help",
+			ShortHelp:   keyHelp,
+			Handler:     handleHelpKey,
+			AvailableIn: allViewStates,
+			Navigation:  true,
+		},
+		{
 			Keys:        []string{keyEsc},
 			Description: "cancel/back",
 			ShortHelp:   keyEsc,
@@ -330,9 +357,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Navigation:  true,
 		},
 		{
-			Keys:        []string{keyCommand},
+			Keys:        []string{keyCommandMode},
 			Description: "command",
-			ShortHelp:   keyCommand,
+			ShortHelp:   keyCommandMode,
 			Handler:     handleColonKey,
 			AvailableIn: allViewStates,
 			Navigation:  true,
@@ -359,9 +386,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			AvailableIn: []ViewState{ViewPATs},
 		},
 		{
-			Keys:        []string{keyTogglePane},
+			Keys:        []string{keyToggleSidePane},
 			Description: "next pane",
-			ShortHelp:   keyTogglePane,
+			ShortHelp:   keyToggleSidePane,
 			Handler:     handleDashboardNextPaneKey,
 			AvailableIn: []ViewState{ViewDashboard},
 			Navigation:  true,
@@ -419,9 +446,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			AvailableIn: []ViewState{ViewPRList},
 		},
 		{
-			Keys:        []string{keyTogglePane},
+			Keys:        []string{keyToggleSidePane},
 			Description: "Toggle details pane",
-			ShortHelp:   keyTogglePane,
+			ShortHelp:   keyToggleSidePane,
 			Handler:     handleTogglePreviewKey,
 			AvailableIn: paneViewStates,
 		},
@@ -434,9 +461,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Navigation:  true,
 		},
 		{
-			Keys:        []string{keyTogglePane},
+			Keys:        []string{keyToggleSidePane},
 			Description: "Work items pane",
-			ShortHelp:   keyTogglePane,
+			ShortHelp:   keyToggleSidePane,
 			Handler:     handleTogglePreviewKey,
 			AvailableIn: []ViewState{ViewPRInspect},
 		},
@@ -611,9 +638,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			AvailableIn: []ViewState{ViewPRInspect},
 		},
 		{
-			Keys:        []string{keyYankPrefix},
+			Keys:        []string{keyYank},
 			Description: "Copy PR link",
-			ShortHelp:   keyYankPrefix + keyYankPRLink,
+			ShortHelp:   keyYank + keyYankPRLink,
 			Handler:     handleYankPrefixKey,
 			AvailableIn: []ViewState{ViewPRList, ViewDashboard, ViewNews},
 		},
@@ -632,9 +659,9 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			AvailableIn: []ViewState{ViewPRList, ViewDashboard},
 		},
 		{
-			Keys:        []string{keyYankPrefix},
+			Keys:        []string{keyYank},
 			Description: "Copy step log / run logs",
-			ShortHelp:   keyYankPrefix + keyYankStepLog + "/" + keyYankPrefix + keyYankRunLogs,
+			ShortHelp:   keyYank + keyYankStepLog + "/" + keyYank + keyYankRunLogs,
 			Handler:     handleYankPrefixKey,
 			AvailableIn: []ViewState{ViewPipelineLog},
 		},
@@ -919,7 +946,7 @@ func (cr *CommandRegistry) ExecuteCommand(m Model, cmdName string, args []string
 		return m, nil
 	}
 
-	if cmdName == "help" || cmdName == "h" || cmdName == "?" {
+	if command, ok := cr.commands[cmdName]; ok && command.Name == helpCommand {
 		m.statusBar.SetMessage(cr.GenerateHelpText(), false)
 		return m, nil
 	}
@@ -1276,6 +1303,31 @@ func handleDownKey(m Model) (Model, tea.Cmd) {
 		cmd = m.loadPendingLogLines()
 	}
 	return m, cmd
+}
+
+func handleHalfPageUpKey(m Model) (Model, tea.Cmd) {
+	return m.moveHalfPage(handleUpKey)
+}
+
+func handleHalfPageDownKey(m Model) (Model, tea.Cmd) {
+	return m.moveHalfPage(handleDownKey)
+}
+
+// moveHalfPage repeats a one-row move over half the content area, like vim's ctrl+u/ctrl+d. Every
+// step's command is kept, since a step may mark details as requested that its command loads.
+func (m Model) moveHalfPage(move KeyHandler) (Model, tea.Cmd) {
+	steps := max(m.contentHeight()/2, 1)
+	cmds := make([]tea.Cmd, 0, steps)
+	for range steps {
+		var cmd tea.Cmd
+		m, cmd = move(m)
+		cmds = append(cmds, cmd)
+	}
+	return m, tea.Batch(cmds...)
+}
+
+func handleHelpKey(m Model) (Model, tea.Cmd) {
+	return m.commandRegistry.ExecuteCommand(m, helpCommand, nil)
 }
 
 func handleAddKey(m Model) (Model, tea.Cmd) {
@@ -1765,7 +1817,7 @@ func (m Model) handleCommentsMarkdownClosed(msg CommentsMarkdownClosedMsg) (Mode
 	return m, nil
 }
 
-const noDiffExclusionsMessage = "No diff exclusions: add patterns to DiffExclusions with :settings"
+const noDiffExclusionsMessage = "No diff exclusions: add patterns to DiffExclusions with :config"
 
 func handleWhitespaceKey(m Model) (Model, tea.Cmd) {
 	if m.prInspect.GetMode() != views.PRInspectModeDiff {

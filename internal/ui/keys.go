@@ -3,8 +3,14 @@ package ui
 // diffCountDigits are the digit keys 0-9, which count a vim motion in the diff.
 const diffCountDigits = 10
 
-// Keys shared by several views mean the same thing in each of them.
+// The same key means the same thing in every app (LGTMFaster, cmdban, postOffice): the shared
+// keys carry the same constant names in each app's keys.go, so a grep shows any divergence.
 const (
+	keyHelp         = "?"
+	keySearch       = "/"
+	keyHalfPageUp   = "ctrl+u"
+	keyHalfPageDown = "ctrl+d"
+
 	keyQuit            = "q"
 	keyInterrupt       = "ctrl+c"
 	keyEnter           = "enter"
@@ -17,13 +23,13 @@ const (
 	keyDownVim         = "j"
 	keyEsc             = "esc"
 	keyFilter          = "/"
-	keyCommand         = ":"
+	keyCommandMode     = ":"
 	keyRefresh         = "r"
 	keyAutoRefresh     = "R"
 	keyOpenBrowser     = "ctrl+o"
 	keyOpenEditor      = "ctrl+g"
 	keyOpenReadOnly    = "o"
-	keyTogglePane      = "tab"
+	keyToggleSidePane  = "tab"
 	keyPrevPane        = "shift+tab"
 	keyFocusPaneIn     = "right"
 	keyFocusPaneOut    = "left"
@@ -55,7 +61,7 @@ const (
 	keyExcludedFiles   = "X"
 	keyYankFile        = "y"
 	keyYankAll         = "Y"
-	keyYankPrefix      = "y"
+	keyYank            = "y"
 	keyYankPRLink      = "p"
 	keyYankStepLog     = "y"
 	keyYankRunLogs     = "Y"

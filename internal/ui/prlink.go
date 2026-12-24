@@ -28,7 +28,7 @@ func (m Model) selectedPR() *domain.PullRequest {
 // handleYankPrefixKey starts a yank motion; the next key picks what is copied (yp: the PR link;
 // in the pipeline logs yy: the step's log, yY: the run's logs).
 func handleYankPrefixKey(m Model) (Model, tea.Cmd) {
-	m.pendingPrefix = keyYankPrefix
+	m.pendingPrefix = keyYank
 	return m, nil
 }
 

@@ -8,7 +8,7 @@ func (m Model) completePrefix(key string) (Model, tea.Cmd, bool) {
 	prefix := m.pendingPrefix
 	m.pendingPrefix = ""
 	switch prefix {
-	case keyYankPrefix:
+	case keyYank:
 		return m.completeYank(key)
 	case keyNewPRPrefix:
 		return m.completeNewPR(key)

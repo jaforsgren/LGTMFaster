@@ -25,7 +25,7 @@ func pressKey(t *testing.T, m Model, key string) (Model, tea.Cmd) {
 	t.Helper()
 	msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(key)}
 	switch key {
-	case keyTogglePane:
+	case keyToggleSidePane:
 		msg = tea.KeyMsg{Type: tea.KeyTab}
 	case keyEnter:
 		msg = tea.KeyMsg{Type: tea.KeyEnter}
@@ -35,6 +35,10 @@ func pressKey(t *testing.T, m Model, key string) (Model, tea.Cmd) {
 		msg = tea.KeyMsg{Type: tea.KeyRight}
 	case keyDown:
 		msg = tea.KeyMsg{Type: tea.KeyDown}
+	case keyHalfPageDown:
+		msg = tea.KeyMsg{Type: tea.KeyCtrlD}
+	case keyHalfPageUp:
+		msg = tea.KeyMsg{Type: tea.KeyCtrlU}
 	}
 	updated, cmd := m.Update(msg)
 	return updated.(Model), cmd
@@ -55,7 +59,7 @@ func TestWorkItemsPane_TabShowsTheLinkedWorkItemsBesideTheDescription(t *testing
 	}}
 	m, _ := workItemTestModel(t, provider)
 
-	m, cmd := pressKey(t, m, keyTogglePane)
+	m, cmd := pressKey(t, m, keyToggleSidePane)
 	if !strings.Contains(m.View(), "Loading work items...") {
 		t.Error("expected the pane to show it is loading")
 	}
@@ -72,7 +76,7 @@ func TestWorkItemsPane_TabShowsTheLinkedWorkItemsBesideTheDescription(t *testing
 
 func TestWorkItemsPane_RightFocusesThePaneAndEscGoesBack(t *testing.T) {
 	m, _ := workItemTestModel(t, &mockProvider{})
-	m, cmd := pressKey(t, m, keyTogglePane)
+	m, cmd := pressKey(t, m, keyToggleSidePane)
 	m = runMsg(t, m, cmd)
 
 	m, _ = pressKey(t, m, keyFocusPaneIn)
@@ -93,7 +97,7 @@ func TestWorkItemsPane_IsNotShownBesideTheDiff(t *testing.T) {
 	m, _ := workItemTestModel(t, &mockProvider{})
 	m.prInspect.SwitchToDiff()
 
-	m, cmd := pressKey(t, m, keyTogglePane)
+	m, cmd := pressKey(t, m, keyToggleSidePane)
 
 	if cmd != nil || m.prInspect.IsPreviewOpen() {
 		t.Error("expected tab to do nothing in the diff")
@@ -111,7 +115,7 @@ func TestWorkItemPicker_LinksAFilteredWorkItemThatIsNotLinkedYet(t *testing.T) {
 		},
 	}
 	m, _ := workItemTestModel(t, provider)
-	m, cmd := pressKey(t, m, keyTogglePane)
+	m, cmd := pressKey(t, m, keyToggleSidePane)
 	m = runMsg(t, m, cmd)
 
 	m, cmd = pressKey(t, m, keyLinkWorkItem)
@@ -162,7 +166,7 @@ func TestWorkItemPicker_EscClosesWithoutLinking(t *testing.T) {
 
 func TestWorkItemsPane_IsClosedWhenAPullRequestIsOpened(t *testing.T) {
 	m, pr := workItemTestModel(t, &mockProvider{})
-	m, _ = pressKey(t, m, keyTogglePane)
+	m, _ = pressKey(t, m, keyToggleSidePane)
 
 	m, _ = m.inspectPR(pr)
 
@@ -233,7 +237,7 @@ func TestWorkItemPicker_TypedNumberThatIsLinkedIsNotOffered(t *testing.T) {
 	linked := domain.WorkItem{ID: 12, Type: "Task", Title: "Build the login form"}
 	provider := &mockProvider{linkedWorkItems: []domain.WorkItem{linked}}
 	m, _ := workItemTestModel(t, provider)
-	m, cmd := pressKey(t, m, keyTogglePane)
+	m, cmd := pressKey(t, m, keyToggleSidePane)
 	m = runMsg(t, m, cmd)
 	m, cmd = pressKey(t, m, keyLinkWorkItem)
 	m = runMsg(t, m, cmd)

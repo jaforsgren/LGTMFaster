@@ -28,7 +28,7 @@ func TestYankStepLog_CopiesTheShownStep(t *testing.T) {
 	copied := recordClipboard(t)
 	m, provider := yankLogsTestModel(t)
 
-	m, _ = pressKey(t, m, keyYankPrefix)
+	m, _ = pressKey(t, m, keyYank)
 	m, _ = pressKey(t, m, keyYankStepLog)
 
 	if want := strings.Join(provider.logLines[testDeployLogID], "\n"); len(*copied) != 1 || (*copied)[0] != want {
@@ -43,7 +43,7 @@ func TestYankRunLogs_ReadsAndCopiesEveryStepInRunOrder(t *testing.T) {
 	copied := recordClipboard(t)
 	m, provider := yankLogsTestModel(t)
 
-	m, _ = pressKey(t, m, keyYankPrefix)
+	m, _ = pressKey(t, m, keyYank)
 	m, cmd := pressKey(t, m, keyYankRunLogs)
 	m, _ = m.handlePipelineRunLogsRead(findMsg[PipelineRunLogsReadMsg](t, cmd))
 
@@ -59,7 +59,7 @@ func TestYankRunLogs_ReadsAndCopiesEveryStepInRunOrder(t *testing.T) {
 }
 
 func TestYankLogs_AreHintedInTheTopBar(t *testing.T) {
-	hint := kit.Shortcut{Key: fmt.Sprintf("%s%s/%s%s", keyYankPrefix, keyYankStepLog, keyYankPrefix, keyYankRunLogs), Description: "Copy step log / run logs"}
+	hint := kit.Shortcut{Key: fmt.Sprintf("%s%s/%s%s", keyYank, keyYankStepLog, keyYank, keyYankRunLogs), Description: "Copy step log / run logs"}
 
 	if !slices.Contains(shortcutsIn(t, ViewPipelineLog), hint) {
 		t.Errorf("expected %q among the log view's shortcuts", hint)
