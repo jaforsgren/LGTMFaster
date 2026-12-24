@@ -12,8 +12,6 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/seen"
 )
 
-const configFilePerms = 0o600
-
 // The kinds of item seen.json records a view time for.
 const (
 	seenKindPipeline = "pipeline"
@@ -89,7 +87,7 @@ func migrateLegacySeen(store *seen.Store, seenPath, configPath string) error {
 	if err != nil {
 		return fmt.Errorf("write config without view times: %w", err)
 	}
-	if err := fsutil.WriteFileAtomic(configPath, out, configFilePerms); err != nil {
+	if err := fsutil.WriteFilePrivate(configPath, out); err != nil {
 		logger.LogError("SAVE", configPath, err)
 		return err
 	}

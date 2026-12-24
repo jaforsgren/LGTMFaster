@@ -20,7 +20,7 @@ const legacyPATsConfig = `{
   "active_pat": "pat-1",
   %s
   "repository_links": [{"ID": "link-1", "RepoFullName": "owner/repo", "LocalPath": "/src/repo"}],
-  "settings": {"top_bar_hidden": true}
+  "settings": {"hide_old_other_prs": true}
 }`
 
 // legacyConfigDir writes config.json in a fresh config directory, with extra legacy choice keys.
@@ -83,7 +83,7 @@ func TestMigration_MovesPATsOutOfConfigJSON(t *testing.T) {
 	}
 	links, _ := repo.ListRepositoryLinks()
 	settings, _ := repo.GetSettings()
-	if len(links) != 1 || !settings.TopBarHidden {
+	if len(links) != 1 || !settings.HideOldOtherPRs {
 		t.Errorf("links = %+v, settings = %+v; want the rest of the config kept", links, settings)
 	}
 }
@@ -167,7 +167,7 @@ func TestMigration_KeepsConfigJSONWhenPATsYAMLCannotBeWritten(t *testing.T) {
 func TestMigration_LeavesAConfigWithoutPATsAlone(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(ConfigDirEnv, dir)
-	config := `{"settings": {"top_bar_hidden": true}}`
+	config := `{"settings": {"hide_old_other_prs": true}}`
 	if err := os.WriteFile(filepath.Join(dir, configFile), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}

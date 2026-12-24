@@ -23,8 +23,6 @@ type legacyPATConfig struct {
 
 var legacyPATKeys = []string{"pats", "active_pat", "selected_pats", "primary_pat"}
 
-const configFilePerms = 0o600
-
 // MissingMigratedPATError is a PAT that was not in pats.yaml when it was read back after the
 // migration wrote it; config.json then keeps its PATs.
 type MissingMigratedPATError struct {
@@ -76,7 +74,7 @@ func migrateLegacyPATs(configPath string, store *pat.Store) error {
 	if err != nil {
 		return fmt.Errorf("encoding %s without PATs: %w", configPath, err)
 	}
-	if err := fsutil.WriteFileAtomic(configPath, cleaned, configFilePerms); err != nil {
+	if err := fsutil.WriteFilePrivate(configPath, cleaned); err != nil {
 		return fmt.Errorf("removing PATs from %s: %w", configPath, err)
 	}
 	logger.Log("PAT migration completed: tokens now live in %s", store.Path())
