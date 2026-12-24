@@ -64,10 +64,6 @@ func withState(state ViewState) testModelOption {
 	return func(c *testModelConfig) { c.state = &state }
 }
 
-func withRepository(repository *mockRepository) testModelOption {
-	return func(c *testModelConfig) { c.repository = repository }
-}
-
 // newTestModel is a model sized to the layout test terminal on an empty mock repository, with HOME
 // and the config directory in a temp directory so nothing touches the developer's config.
 func newTestModel(t *testing.T, opts ...testModelOption) Model {
