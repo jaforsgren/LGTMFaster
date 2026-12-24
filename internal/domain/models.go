@@ -138,7 +138,7 @@ type Settings struct {
 	// files under a folder of that name, "*.test.*" files whose name matches, "src/*.props" a path.
 	DiffExclusions []string `json:"diff_exclusions"`
 	// PRColors are the presets C colours a pull request with, picked by their position.
-	PRColors PRColorPalette `json:"pr_colors"`
+	PRColors PRColorPalette `json:"colors"`
 }
 
 // WithDefaults fills in the settings that are missing or out of range.

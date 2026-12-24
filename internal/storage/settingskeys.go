@@ -8,7 +8,8 @@ import (
 const settingsKey = "settings"
 
 // legacySettingsKeys maps the settings keys config.json used before they were snake_case (the Go
-// field names, with auto-refresh still named after the pipelines) to today's keys.
+// field names, with auto-refresh still named after the pipelines), or before the colour presets
+// took the name every app uses, to today's keys.
 var legacySettingsKeys = map[string]string{
 	"HideOldOtherPRs":            "hide_old_other_prs",
 	"HideOldOtherPRsDays":        "hide_old_other_prs_days",
@@ -20,7 +21,8 @@ var legacySettingsKeys = map[string]string{
 	"NewsWindowHours":            "news_window_hours",
 	"TopBarHidden":               "top_bar_hidden",
 	"DiffExclusions":             "diff_exclusions",
-	"PRColors":                   "pr_colors",
+	"PRColors":                   "colors",
+	"pr_colors":                  "colors",
 }
 
 // migrateSettingsKeys renames legacy settings keys in a config file's JSON and reports whether
