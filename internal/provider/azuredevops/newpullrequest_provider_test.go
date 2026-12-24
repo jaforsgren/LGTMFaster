@@ -2,9 +2,11 @@ package azuredevops
 
 import (
 	"context"
+	"net/http"
 	"testing"
 	"time"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
@@ -96,14 +98,17 @@ func TestListBranches_ReturnsSortedBranchesOfEveryPageAndTheDefault(t *testing.T
 }
 
 func TestCreatePullRequest_SendsBranchRefsAndDraftFlag(t *testing.T) {
-	prID := 42
-	gitClient := &mockGitClient{createdPR: &git.GitPullRequest{
-		PullRequestId: &prID,
-		Title:         strPtr("Add login"),
-		CreationDate:  &azuredevops.Time{Time: time.Now()},
-	}}
+	var sent adoclient.NewPullRequest
+	provider := newPullRequestTestProvider(&mockGitClient{})
+	provider.client.ado = adoTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/myorg/proj-id/_apis/git/repositories/repo-id/pullrequests" {
+			t.Errorf("expected the PR created in the resolved project and repository, got %s %s", r.Method, r.URL.Path)
+		}
+		decodeJSON(t, r, &sent)
+		writeJSON(t, w, adoclient.PullRequest{PullRequestID: 42, Title: "Add login", CreationDate: adoclient.Time{Time: time.Now()}})
+	})
 
-	pr, err := newPullRequestTestProvider(gitClient).CreatePullRequest(context.Background(), domain.NewPullRequest{
+	pr, err := provider.CreatePullRequest(context.Background(), domain.NewPullRequest{
 		RepositoryFullName: testRepository,
 		SourceBranch:       "feature/login",
 		TargetBranch:       "main",
@@ -115,17 +120,17 @@ func TestCreatePullRequest_SendsBranchRefsAndDraftFlag(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sent := gitClient.lastCreateArgs.GitPullRequestToCreate
-	if *sent.SourceRefName != "refs/heads/feature/login" || *sent.TargetRefName != "refs/heads/main" {
-		t.Errorf("expected full branch refs, got %s -> %s", *sent.SourceRefName, *sent.TargetRefName)
+	want := adoclient.NewPullRequest{
+		SourceRefName: "refs/heads/feature/login",
+		TargetRefName: "refs/heads/main",
+		Title:         "Add login",
+		Description:   "Adds the login page",
+		IsDraft:       true,
 	}
-	if !*sent.IsDraft || *sent.Title != "Add login" || *sent.Description != "Adds the login page" {
-		t.Errorf("unexpected pull request sent %+v", sent)
+	if sent != want {
+		t.Errorf("sent %+v, want %+v", sent, want)
 	}
-	if *gitClient.lastCreateArgs.RepositoryId != "repo-id" || *gitClient.lastCreateArgs.Project != "proj-id" {
-		t.Error("expected the resolved project and repository IDs")
-	}
-	if pr.Number != prID || pr.URL == "" {
+	if pr.Number != 42 || pr.URL == "" {
 		t.Errorf("expected the created pull request with a URL, got %+v", pr)
 	}
 }

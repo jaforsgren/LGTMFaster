@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
@@ -96,7 +97,7 @@ func (p *Provider) toDomainWorkItem(workItem workitemtracking.WorkItem) domain.W
 		Type:        workItemField(fields, workItemFieldType),
 		Title:       workItemField(fields, workItemFieldTitle),
 		State:       workItemField(fields, workItemFieldState),
-		Description: common.HTMLToText(description),
+		Description: adoclient.HTMLToMarkdown(description),
 		URL:         fmt.Sprintf(workItemURLFormat, p.client.organization, id),
 	}
 }

@@ -5,9 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
 )
 
 func mustParseUUID(s string) uuid.UUID {
@@ -18,36 +17,17 @@ func mustParseUUID(s string) uuid.UUID {
 	return u
 }
 
-func createMockPR(prID int, title string, webURL *string) *git.GitPullRequest {
-	now := time.Now()
-	status := git.PullRequestStatusValues.Active
-	mergeStatus := git.PullRequestAsyncStatusValues.Succeeded
-	creationDate := azuredevops.Time{Time: now}
-	repoName := "TestRepo"
-	repoID := mustParseUUID("12345678-1234-1234-1234-123456789012")
-
-	pr := &git.GitPullRequest{
-		PullRequestId: &prID,
-		Title:         &title,
-		CreationDate:  &creationDate,
-		Status:        &status,
-		MergeStatus:   &mergeStatus,
+// createMockPR is an active pull request in TestRepo; an empty webURL leaves the repository
+// without one.
+func createMockPR(prID int, title string, webURL string) adoclient.PullRequest {
+	return adoclient.PullRequest{
+		PullRequestID: prID,
+		Title:         title,
+		CreationDate:  adoclient.Time{Time: time.Now()},
+		Status:        adoclient.PullRequestStatusActive,
+		MergeStatus:   adoclient.MergeStatusSucceeded,
+		Repository:    adoclient.Repository{ID: "12345678-1234-1234-1234-123456789012", Name: "TestRepo", WebURL: webURL},
 	}
-
-	if webURL != nil {
-		pr.Repository = &git.GitRepository{
-			WebUrl: webURL,
-			Id:     &repoID,
-			Name:   &repoName,
-		}
-	} else {
-		pr.Repository = &git.GitRepository{
-			Id:   &repoID,
-			Name: &repoName,
-		}
-	}
-
-	return pr
 }
 
 func TestBuildPRURL(t *testing.T) {
@@ -108,7 +88,7 @@ func TestConvertPullRequest_URLFromAPI(t *testing.T) {
 	webURL := "https://dev.azure.com/myorg/MyProject/_git/MyRepo"
 	expectedURL := "https://dev.azure.com/myorg/MyProject/_git/MyRepo/pullrequest/42"
 
-	adoPR := createMockPR(prID, title, &webURL)
+	adoPR := createMockPR(prID, title, webURL)
 
 	result := convertPullRequest(adoPR, "testuser")
 
@@ -121,8 +101,8 @@ func TestConvertPullRequest_EmptyURLWhenNoRepo(t *testing.T) {
 	prID := 42
 	title := "Test PR"
 
-	adoPR := createMockPR(prID, title, nil)
-	adoPR.Repository = nil
+	adoPR := createMockPR(prID, title, "")
+	adoPR.Repository = adoclient.Repository{}
 
 	result := convertPullRequest(adoPR, "testuser")
 
@@ -135,58 +115,12 @@ func TestConvertPullRequest_EmptyURLWhenNoWebURL(t *testing.T) {
 	prID := 42
 	title := "Test PR"
 
-	adoPR := createMockPR(prID, title, nil)
+	adoPR := createMockPR(prID, title, "")
 
 	result := convertPullRequest(adoPR, "testuser")
 
 	if result.URL != "" {
 		t.Errorf("convertPullRequest() URL = %q, want empty string", result.URL)
-	}
-}
-
-func TestBuildPRWebURL(t *testing.T) {
-	tests := []struct {
-		name     string
-		pr       *git.GitPullRequest
-		expected string
-	}{
-		{
-			name: "valid PR with repository URL",
-			pr: &git.GitPullRequest{
-				PullRequestId: intPtr(123),
-				Repository: &git.GitRepository{
-					WebUrl: strPtr("https://dev.azure.com/org/project/_git/repo"),
-				},
-			},
-			expected: "https://dev.azure.com/org/project/_git/repo/pullrequest/123",
-		},
-		{
-			name: "PR without repository",
-			pr: &git.GitPullRequest{
-				PullRequestId: intPtr(123),
-				Repository:    nil,
-			},
-			expected: "",
-		},
-		{
-			name: "PR without WebUrl",
-			pr: &git.GitPullRequest{
-				PullRequestId: intPtr(123),
-				Repository: &git.GitRepository{
-					WebUrl: nil,
-				},
-			},
-			expected: "",
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := buildPRWebURL(tt.pr)
-			if result != tt.expected {
-				t.Errorf("buildPRWebURL() = %q, want %q", result, tt.expected)
-			}
-		})
 	}
 }
 
@@ -245,25 +179,21 @@ func TestConvertReviewActionToVote(t *testing.T) {
 }
 
 func TestMergeConflictStatus(t *testing.T) {
-	statuses := git.PullRequestAsyncStatusValues
 	cases := []struct {
-		status git.PullRequestAsyncStatus
+		status string
 		want   domain.MergeConflictStatus
 	}{
-		{statuses.Succeeded, domain.MergeConflictNone},
-		{statuses.Conflicts, domain.MergeConflictFound},
-		{statuses.Queued, domain.MergeConflictChecking},
-		{statuses.NotSet, domain.MergeConflictUnknown},
-		{statuses.Failure, domain.MergeConflictUnknown},
-		{statuses.RejectedByPolicy, domain.MergeConflictUnknown},
+		{adoclient.MergeStatusSucceeded, domain.MergeConflictNone},
+		{adoclient.MergeStatusConflicts, domain.MergeConflictFound},
+		{adoclient.MergeStatusQueued, domain.MergeConflictChecking},
+		{"notSet", domain.MergeConflictUnknown},
+		{"failure", domain.MergeConflictUnknown},
+		{"rejectedByPolicy", domain.MergeConflictUnknown},
+		{"", domain.MergeConflictUnknown},
 	}
 	for _, tc := range cases {
-		status := tc.status
-		if got := mergeConflictStatus(&status); got != tc.want {
-			t.Errorf("%s: got %q, want %q", tc.status, got, tc.want)
+		if got := mergeConflictStatus(tc.status); got != tc.want {
+			t.Errorf("%q: got %q, want %q", tc.status, got, tc.want)
 		}
-	}
-	if got := mergeConflictStatus(nil); got != domain.MergeConflictUnknown {
-		t.Errorf("nil: got %q", got)
 	}
 }

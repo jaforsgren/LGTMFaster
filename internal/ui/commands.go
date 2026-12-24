@@ -8,6 +8,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/pat"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/views"
@@ -364,17 +365,24 @@ func (cr *CommandRegistry) registerKeyBindings() {
 			Navigation:  true,
 		},
 		{
-			Keys:        []string{keyAdd},
+			Keys:        []string{pat.KeyAdd},
 			Description: "Add PAT",
-			ShortHelp:   keyAdd,
+			ShortHelp:   pat.KeyAdd,
 			Handler:     handleAddKey,
 			AvailableIn: []ViewState{ViewPATs},
 		},
 		{
-			Keys:        []string{keyDelete},
+			Keys:        []string{pat.KeyDelete},
 			Description: "Delete PAT",
-			ShortHelp:   keyDelete,
+			ShortHelp:   pat.KeyDelete,
 			Handler:     handleDeleteKey,
+			AvailableIn: []ViewState{ViewPATs},
+		},
+		{
+			Keys:        []string{pat.KeyReveal},
+			Description: "Reveal / hide token",
+			ShortHelp:   pat.KeyReveal,
+			Handler:     handleRevealKey,
 			AvailableIn: []ViewState{ViewPATs},
 		},
 		{
@@ -1339,14 +1347,19 @@ func handleAddKey(m Model) (Model, tea.Cmd) {
 
 func handleEditKey(m Model) (Model, tea.Cmd) {
 	if m.state == ViewPATs {
-		pat := m.patsView.GetSelectedPAT()
-		if pat != nil {
-			m.patsView.EnterEditMode(*pat)
+		selected := m.patsView.GetSelectedPAT()
+		if selected != nil {
+			m.patsView.EnterEditMode(*selected)
 			return m, nil
 		}
 		m.statusBar.SetMessage("No PAT selected to edit", true)
 		return m, nil
 	}
+	return m, nil
+}
+
+func handleRevealKey(m Model) (Model, tea.Cmd) {
+	m.patsView.ToggleReveal()
 	return m, nil
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
@@ -15,7 +16,11 @@ import (
 	"github.com/sergi/go-diff/diffmatchpatch"
 )
 
+// Client reaches Azure DevOps through two clients: the shared adoclient for pull requests,
+// threads and identities, and Microsoft's SDK for everything adoclient doesn't cover (projects,
+// repositories, iterations and diffs, commits, pushes, refs, completion, work items, pipelines).
 type Client struct {
+	ado            *adoclient.Client
 	connection     *azuredevops.Connection
 	coreClient     core.Client
 	gitClient      GitClientInterface
@@ -57,6 +62,7 @@ func NewClient(token string, organization string, username string) (*Client, err
 	}
 
 	client := &Client{
+		ado:            adoclient.New(organization, adoclient.PAT(token)),
 		connection:     connection,
 		coreClient:     coreClient,
 		gitClient:      gitClient,
@@ -108,72 +114,13 @@ func (c *Client) GetAuthenticatedUserID(ctx context.Context) (string, error) {
 	return c.userID, nil
 }
 
+// getAuthenticatedUserID reads the token owner's identity ID from the connection data.
 func (c *Client) getAuthenticatedUserID(ctx context.Context) (string, error) {
-	projects, err := c.coreClient.GetProjects(ctx, core.GetProjectsArgs{
-		Top: intPtr(10),
-	})
+	user, err := c.ado.AuthenticatedUser(ctx)
 	if err != nil {
-		return "", fmt.Errorf("failed to get projects: %w", err)
+		return "", err
 	}
-
-	if projects == nil || len(projects.Value) == 0 {
-		return "", fmt.Errorf("no projects found to determine user identity")
-	}
-
-	statuses := []git.PullRequestStatus{
-		git.PullRequestStatusValues.Active,
-		git.PullRequestStatusValues.Completed,
-		git.PullRequestStatusValues.Abandoned,
-	}
-
-	for _, project := range projects.Value {
-		projectIDStr := project.Id.String()
-
-		repos, err := c.gitClient.GetRepositories(ctx, git.GetRepositoriesArgs{
-			Project: &projectIDStr,
-		})
-		if err != nil || repos == nil || len(*repos) == 0 {
-			continue
-		}
-
-		for _, repo := range *repos {
-			repoIDStr := repo.Id.String()
-
-			for _, status := range statuses {
-				prs, err := c.gitClient.GetPullRequests(ctx, git.GetPullRequestsArgs{
-					RepositoryId: &repoIDStr,
-					Project:      &projectIDStr,
-					SearchCriteria: &git.GitPullRequestSearchCriteria{
-						Status: &status,
-					},
-					Top: intPtr(100),
-				})
-				if err != nil || prs == nil {
-					continue
-				}
-
-				for _, pr := range *prs {
-					if pr.CreatedBy != nil && pr.CreatedBy.Id != nil {
-						if c.matchesUsername(pr.CreatedBy.DisplayName, pr.CreatedBy.UniqueName) {
-							logger.Log("AzureDevOps: Found user ID %s from PR creator in %s/%s", *pr.CreatedBy.Id, *project.Name, *repo.Name)
-							return *pr.CreatedBy.Id, nil
-						}
-					}
-
-					if pr.Reviewers != nil {
-						for _, reviewer := range *pr.Reviewers {
-							if reviewer.Id != nil && c.matchesUsername(reviewer.DisplayName, reviewer.UniqueName) {
-								logger.Log("AzureDevOps: Found user ID %s from PR reviewer in %s/%s", *reviewer.Id, *project.Name, *repo.Name)
-								return *reviewer.Id, nil
-							}
-						}
-					}
-				}
-			}
-		}
-	}
-
-	return "", fmt.Errorf("unable to determine user ID from Azure DevOps - searched all projects/repos but found no PRs created by or reviewed by user %s", c.username)
+	return user.ID, nil
 }
 
 func (c *Client) ListProjects(ctx context.Context) (*[]core.TeamProjectReference, error) {
@@ -197,31 +144,20 @@ func (c *Client) ListRepositories(ctx context.Context, projectID string) (*[]git
 	return repos, nil
 }
 
-// ListPullRequests returns the repository's pull requests in the given state, newest first; a nil top
-// returns them all.
-func (c *Client) ListPullRequests(ctx context.Context, projectID string, repoID string, status git.PullRequestStatus, top *int) (*[]git.GitPullRequest, error) {
-	prs, err := c.gitClient.GetPullRequests(ctx, git.GetPullRequestsArgs{
-		RepositoryId: &repoID,
-		Project:      &projectID,
-		SearchCriteria: &git.GitPullRequestSearchCriteria{
-			Status: &status,
-		},
-		Top: top,
-	})
+// ListPullRequests returns the repository's pull requests in the given state, newest first; a zero
+// top returns them all.
+func (c *Client) ListPullRequests(ctx context.Context, projectID string, repoID string, status string, top int) ([]adoclient.PullRequest, error) {
+	prs, err := c.ado.ListPullRequests(ctx, projectID, adoclient.PullRequestSearch{RepositoryID: repoID, Status: status, Top: top})
 	if err != nil {
 		return nil, fmt.Errorf("failed to list pull requests for repo '%s' in project '%s': %w", repoID, projectID, err)
 	}
 	return prs, nil
 }
 
-func (c *Client) GetPullRequest(ctx context.Context, projectID string, repoID string, pullRequestID int) (*git.GitPullRequest, error) {
-	pr, err := c.gitClient.GetPullRequest(ctx, git.GetPullRequestArgs{
-		RepositoryId:  &repoID,
-		PullRequestId: &pullRequestID,
-		Project:       &projectID,
-	})
+func (c *Client) GetPullRequest(ctx context.Context, projectID string, repoID string, pullRequestID int) (adoclient.PullRequest, error) {
+	pr, err := c.ado.GetPullRequest(ctx, projectID, repoID, pullRequestID)
 	if err != nil {
-		return nil, fmt.Errorf("failed to get pull request %d in repo '%s' project '%s': %w", pullRequestID, repoID, projectID, err)
+		return adoclient.PullRequest{}, fmt.Errorf("failed to get pull request %d in repo '%s' project '%s': %w", pullRequestID, repoID, projectID, err)
 	}
 	return pr, nil
 }
@@ -428,12 +364,8 @@ func boolPtr(b bool) *bool {
 	return &b
 }
 
-func (c *Client) GetPullRequestThreads(ctx context.Context, projectID string, repoID string, pullRequestID int) (*[]git.GitPullRequestCommentThread, error) {
-	threads, err := c.gitClient.GetThreads(ctx, git.GetThreadsArgs{
-		RepositoryId:  &repoID,
-		PullRequestId: &pullRequestID,
-		Project:       &projectID,
-	})
+func (c *Client) GetPullRequestThreads(ctx context.Context, projectID string, repoID string, pullRequestID int) ([]adoclient.Thread, error) {
+	threads, err := c.ado.ListThreads(ctx, projectID, repoID, pullRequestID)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get threads for PR %d: %w", pullRequestID, err)
 	}
@@ -443,79 +375,40 @@ func (c *Client) GetPullRequestThreads(ctx context.Context, projectID string, re
 // CreateCommentThread posts a comment, on a line of a file when filePath and line are given. side
 // picks the file version the line counts in: the old one for deleted lines.
 func (c *Client) CreateCommentThread(ctx context.Context, projectID string, repoID string, pullRequestID int, body string, filePath string, line int, side string) error {
-	thread := git.GitPullRequestCommentThread{
-		Comments: &[]git.Comment{
-			{
-				Content:     &body,
-				CommentType: &git.CommentTypeValues.Text,
-			},
-		},
-	}
-
-	if filePath != "" && line > 0 {
-		thread.ThreadContext = commentThreadContext(filePath, line, side)
-	}
-
-	_, err := c.gitClient.CreateThread(ctx, git.CreateThreadArgs{
-		CommentThread: &thread,
-		RepositoryId:  &repoID,
-		PullRequestId: &pullRequestID,
-		Project:       &projectID,
-	})
-	if err != nil {
+	anchor := adoclient.Anchor{FilePath: filePath, Line: line, Side: fileSide(side)}
+	if _, err := c.ado.CreateThread(ctx, projectID, repoID, pullRequestID, body, anchor); err != nil {
 		return fmt.Errorf("failed to create comment thread: %w", err)
 	}
 	return nil
 }
 
 func (c *Client) CreatePullRequestReview(ctx context.Context, projectID string, repoID string, pullRequestID int, reviewerID string, vote int) error {
-	reviewer := git.IdentityRefWithVote{
-		Vote: &vote,
-	}
-
-	_, err := c.gitClient.CreatePullRequestReviewer(ctx, git.CreatePullRequestReviewerArgs{
-		Reviewer:      &reviewer,
-		RepositoryId:  &repoID,
-		PullRequestId: &pullRequestID,
-		ReviewerId:    &reviewerID,
-		Project:       &projectID,
-	})
-	if err != nil {
+	if err := c.ado.SetReviewerVote(ctx, projectID, repoID, pullRequestID, reviewerID, vote); err != nil {
 		return fmt.Errorf("failed to create review: %w", err)
 	}
 	return nil
 }
 
 func (c *Client) UpdatePullRequestDescription(ctx context.Context, projectID string, repoID string, pullRequestID int, description string) error {
-	if err := c.updatePullRequest(ctx, projectID, repoID, pullRequestID, git.GitPullRequest{Description: &description}); err != nil {
+	if err := c.ado.UpdatePullRequest(ctx, projectID, repoID, pullRequestID, adoclient.PullRequestUpdate{Description: &description}); err != nil {
 		return fmt.Errorf("failed to update pull request description: %w", err)
 	}
 	return nil
 }
 
 func (c *Client) UpdatePullRequestDraft(ctx context.Context, projectID string, repoID string, pullRequestID int, isDraft bool) error {
-	if err := c.updatePullRequest(ctx, projectID, repoID, pullRequestID, git.GitPullRequest{IsDraft: &isDraft}); err != nil {
+	if err := c.ado.UpdatePullRequest(ctx, projectID, repoID, pullRequestID, adoclient.PullRequestUpdate{IsDraft: &isDraft}); err != nil {
 		return fmt.Errorf("failed to update pull request draft state: %w", err)
 	}
 	return nil
 }
 
-func (c *Client) updatePullRequest(ctx context.Context, projectID string, repoID string, pullRequestID int, update git.GitPullRequest) error {
-	_, err := c.gitClient.UpdatePullRequest(ctx, git.UpdatePullRequestArgs{
-		RepositoryId:           &repoID,
-		PullRequestId:          &pullRequestID,
-		Project:                &projectID,
-		GitPullRequestToUpdate: &update,
-	})
-	return err
-}
-
 // CompletePullRequest sends the pull request's current source commit along, which Azure DevOps
 // requires so it never completes a pull request that changed since it was last read.
 func (c *Client) CompletePullRequest(ctx context.Context, projectID string, repoID string, pullRequestID int, mergeMethod string, deleteBranch bool) error {
-	pr, err := c.GetPullRequest(ctx, projectID, repoID, pullRequestID)
+	pr, err := c.gitClient.GetPullRequest(ctx, git.GetPullRequestArgs{RepositoryId: &repoID, PullRequestId: &pullRequestID, Project: &projectID})
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to get pull request %d in repo '%s' project '%s': %w", pullRequestID, repoID, projectID, err)
 	}
 	if pr == nil || pr.LastMergeSourceCommit == nil || pr.LastMergeSourceCommit.CommitId == nil {
 		return fmt.Errorf("pull request %d has no source commit to complete", pullRequestID)
@@ -561,26 +454,20 @@ func intPtr(i int) *int {
 	return &i
 }
 
-func (c *Client) matchesUsername(displayName, uniqueName *string) bool {
-	return identityMatchesUsername(displayName, uniqueName, c.username)
+func (c *Client) matchesUsername(identity adoclient.IdentityRef) bool {
+	return identityMatchesUsername(identity, c.username)
 }
 
 // identityMatchesUsername reports whether an ADO identity belongs to username, which may be
 // the display name, the full unique name (usually an email) or the part of the email before the @.
-func identityMatchesUsername(displayName, uniqueName *string, username string) bool {
+func identityMatchesUsername(identity adoclient.IdentityRef, username string) bool {
 	if username == "" {
 		return false
 	}
-
-	if displayName != nil && strings.EqualFold(*displayName, username) {
+	if strings.EqualFold(identity.DisplayName, username) {
 		return true
 	}
-
-	if uniqueName != nil {
-		un := strings.ToLower(*uniqueName)
-		lowerUsername := strings.ToLower(username)
-		return un == lowerUsername || strings.HasPrefix(un, lowerUsername+"@")
-	}
-
-	return false
+	uniqueName := strings.ToLower(identity.UniqueName)
+	lowerUsername := strings.ToLower(username)
+	return uniqueName != "" && (uniqueName == lowerUsername || strings.HasPrefix(uniqueName, lowerUsername+"@"))
 }

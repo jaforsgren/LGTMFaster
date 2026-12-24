@@ -3,13 +3,15 @@ package azuredevops
 import (
 	"context"
 	"fmt"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/webapi"
 )
 
@@ -48,14 +50,17 @@ func (p *Provider) GetType() domain.ProviderType {
 // the closed list; the API has no closed-date filter, so this bounds how far back it reaches.
 const closedPullRequestsPerRepository = 20
 
+// allPullRequests as a page size reads every matching pull request.
+const allPullRequests = 0
+
 func (p *Provider) ListPullRequests(ctx context.Context, username string) ([]domain.PullRequest, error) {
-	return p.listPullRequests(ctx, username, git.PullRequestStatusValues.Active, nil)
+	return p.listPullRequests(ctx, username, adoclient.PullRequestStatusActive, allPullRequests)
 }
 
 // ListClosedPullRequests reads every state in one call per repository and drops the active ones,
 // rather than one call each for completed and abandoned.
 func (p *Provider) ListClosedPullRequests(ctx context.Context, username string) ([]domain.PullRequest, error) {
-	prs, err := p.listPullRequests(ctx, username, git.PullRequestStatusValues.All, intPtr(closedPullRequestsPerRepository))
+	prs, err := p.listPullRequests(ctx, username, adoclient.PullRequestStatusAll, closedPullRequestsPerRepository)
 	return closedPullRequests(prs), err
 }
 
@@ -69,7 +74,7 @@ func closedPullRequests(prs []domain.PullRequest) []domain.PullRequest {
 	return closed
 }
 
-func (p *Provider) listPullRequests(ctx context.Context, username string, status git.PullRequestStatus, top *int) ([]domain.PullRequest, error) {
+func (p *Provider) listPullRequests(ctx context.Context, username string, status string, top int) ([]domain.PullRequest, error) {
 	allPRs := []domain.PullRequest{}
 	var mu sync.Mutex
 
@@ -80,12 +85,8 @@ func (p *Provider) listPullRequests(ctx context.Context, username string, status
 			return
 		}
 
-		if prs == nil {
-			return
-		}
-
-		for _, pr := range *prs {
-			domainPR := p.toDomainPullRequest(&pr, projectName, repoName, username)
+		for _, pr := range prs {
+			domainPR := p.toDomainPullRequest(pr, projectName, repoName, username)
 			mu.Lock()
 			allPRs = append(allPRs, domainPR)
 			mu.Unlock()
@@ -177,8 +178,8 @@ func (p *Provider) GetDiff(ctx context.Context, identifier domain.PRIdentifier) 
 		return nil, err
 	}
 
-	if pr.LastMergeSourceCommit == nil || pr.LastMergeTargetCommit == nil {
-		logger.Log("AzureDevOps: PR #%d has no merge commits (LastMergeSourceCommit or LastMergeTargetCommit is nil), attempting to fetch diff anyway", identifier.Number)
+	if pr.LastMergeSourceCommit.CommitID == "" || pr.LastMergeTargetCommit.CommitID == "" {
+		logger.Log("AzureDevOps: PR #%d has no merge commits (LastMergeSourceCommit or LastMergeTargetCommit is empty), attempting to fetch diff anyway", identifier.Number)
 	}
 
 	logger.Log("AzureDevOps: Requesting PR iteration changes for PR #%d", identifier.Number)
@@ -212,48 +213,54 @@ func (p *Provider) GetComments(ctx context.Context, identifier domain.PRIdentifi
 		return nil, err
 	}
 
-	if threads == nil {
-		return []domain.Comment{}, nil
-	}
-
-	var comments []domain.Comment
-	for _, thread := range *threads {
-		if thread.Comments == nil {
-			continue
-		}
-		threadID := ""
-		if thread.Id != nil {
-			threadID = fmt.Sprintf("%d", *thread.Id)
-		}
-		threadState := threadStateOf(thread.Status)
-
-		for _, comment := range *thread.Comments {
-			isSystem := comment.CommentType != nil && *comment.CommentType == git.CommentTypeValues.System
-			body := common.GetString(comment.Content)
-			if isSystem {
+	comments := []domain.Comment{}
+	for _, thread := range threads {
+		threadID := strconv.Itoa(thread.ID)
+		threadState := threadStateOf(thread)
+		anchor := thread.Anchor()
+		for _, comment := range thread.Comments {
+			body := comment.Content
+			if comment.IsSystem() {
 				body = describeVote(body)
 			}
-			domainComment := domain.Comment{
-				ID:          fmt.Sprintf("%d", *comment.Id),
+			comments = append(comments, domain.Comment{
+				ID:          strconv.Itoa(comment.ID),
 				Body:        body,
+				Author:      convertIdentity(comment.Author),
 				CreatedAt:   comment.PublishedDate.Time,
 				UpdatedAt:   comment.LastUpdatedDate.Time,
-				IsSystem:    isSystem,
+				IsSystem:    comment.IsSystem(),
 				ThreadID:    threadID,
 				ThreadState: threadState,
-			}
-
-			if comment.Author != nil {
-				domainComment.Author = convertIdentity(comment.Author)
-			}
-
-			domainComment.FilePath, domainComment.Line, domainComment.Side = commentPosition(thread.ThreadContext)
-
-			comments = append(comments, domainComment)
+				FilePath:    anchor.FilePath,
+				Line:        anchor.Line,
+				Side:        commentSide(anchor.Side),
+			})
 		}
 	}
 
-	return comments, nil
+	return p.displayMentions(ctx, comments), nil
+}
+
+// displayMentions shows the @<identity id> mentions in comment bodies as @DisplayName, the way
+// Azure DevOps renders them. Mentions stay as written when their identities can't be resolved.
+func (p *Provider) displayMentions(ctx context.Context, comments []domain.Comment) []domain.Comment {
+	var ids []string
+	for _, comment := range comments {
+		ids = append(ids, adoclient.MentionedIDs(comment.Body)...)
+	}
+	if len(ids) == 0 {
+		return comments
+	}
+	people, err := p.client.ado.ResolveIdentities(ctx, ids)
+	if err != nil {
+		logger.LogError("AZDO_RESOLVE_MENTIONS", strings.Join(ids, ","), err)
+		return comments
+	}
+	for i := range comments {
+		comments[i].Body = adoclient.DisplayMentions(comments[i].Body, people)
+	}
+	return comments
 }
 
 func (p *Provider) AddComment(ctx context.Context, identifier domain.PRIdentifier, body string, filePath string, line int) error {
@@ -395,7 +402,7 @@ func (p *Provider) SetPullRequestDraft(ctx context.Context, identifier domain.PR
 
 // toDomainPullRequest converts a pull request, falling back to a built web URL when the API
 // response has no link to one.
-func (p *Provider) toDomainPullRequest(pr *git.GitPullRequest, projectName, repoName, currentUser string) domain.PullRequest {
+func (p *Provider) toDomainPullRequest(pr adoclient.PullRequest, projectName, repoName, currentUser string) domain.PullRequest {
 	domainPR := convertPullRequest(pr, currentUser)
 	if domainPR.URL == "" {
 		domainPR.URL = p.buildPRURL(projectName, repoName, domainPR.Number)
@@ -404,64 +411,54 @@ func (p *Provider) toDomainPullRequest(pr *git.GitPullRequest, projectName, repo
 }
 
 func (p *Provider) buildPRURL(projectName, repoName string, prNumber int) string {
-	return fmt.Sprintf("https://dev.azure.com/%s/%s/_git/%s/pullrequest/%d",
-		p.client.organization, projectName, repoName, prNumber)
+	return fmt.Sprintf("%s/%s/%s/_git/%s/pullrequest/%d",
+		adoclient.DefaultHost, p.client.organization, projectName, repoName, prNumber)
 }
 
-func convertPullRequest(adoPR *git.GitPullRequest, currentUser string) domain.PullRequest {
+func convertPullRequest(adoPR adoclient.PullRequest, currentUser string) domain.PullRequest {
 	pr := domain.PullRequest{
-		ID:             fmt.Sprintf("%d", *adoPR.PullRequestId),
-		Number:         *adoPR.PullRequestId,
-		Title:          common.GetString(adoPR.Title),
-		Description:    common.GetString(adoPR.Description),
+		ID:             strconv.Itoa(adoPR.PullRequestID),
+		Number:         adoPR.PullRequestID,
+		Title:          adoPR.Title,
+		Description:    adoPR.Description,
 		Status:         mapPRStatus(adoPR.Status, adoPR.MergeStatus),
 		Category:       determinePRCategory(adoPR, currentUser),
 		ApprovalStatus: calculateApprovalStatus(adoPR),
 		ReviewedByMe:   votedBy(adoPR, currentUser),
+		Author:         convertIdentity(adoPR.CreatedBy),
 		CreatedAt:      adoPR.CreationDate.Time,
 		UpdatedAt:      getUpdateTime(adoPR),
-		URL:            buildPRWebURL(adoPR),
-		IsDraft:        common.GetBool(adoPR.IsDraft),
+		ClosedAt:       adoPR.ClosedDate.Time,
+		URL:            adoPR.WebURL(),
+		IsDraft:        adoPR.IsDraft,
 		MergeConflicts: mergeConflictStatus(adoPR.MergeStatus),
 		SourceBranch:   extractBranchName(adoPR.SourceRefName),
 		TargetBranch:   extractBranchName(adoPR.TargetRefName),
 	}
 
-	if adoPR.CreatedBy != nil {
-		pr.Author = convertIdentity(adoPR.CreatedBy)
-	}
-
-	if adoPR.Repository != nil {
+	if adoPR.Repository.ID != "" {
 		pr.Repository = convertRepository(adoPR.Repository)
 	}
 
-	if adoPR.ClosedDate != nil {
-		pr.ClosedAt = adoPR.ClosedDate.Time
-	}
-
-	if pr.Status == domain.PRStatusMerged && adoPR.LastMergeCommit != nil {
-		pr.MergeCommitID = common.GetString(adoPR.LastMergeCommit.CommitId)
+	if pr.Status == domain.PRStatusMerged {
+		pr.MergeCommitID = adoPR.LastMergeCommit.CommitID
 	}
 
 	return pr
 }
 
-func calculateApprovalStatus(adoPR *git.GitPullRequest) domain.ApprovalStatus {
-	if adoPR.Reviewers == nil || len(*adoPR.Reviewers) == 0 {
+func calculateApprovalStatus(adoPR adoclient.PullRequest) domain.ApprovalStatus {
+	if len(adoPR.Reviewers) == 0 {
 		return domain.ApprovalStatusNone
 	}
 
 	hasApproval := false
 	hasRejection := false
 
-	for _, reviewer := range *adoPR.Reviewers {
-		if reviewer.Vote == nil {
-			continue
-		}
-		vote := *reviewer.Vote
-		if vote >= 10 {
+	for _, reviewer := range adoPR.Reviewers {
+		if reviewer.Vote >= adoclient.VoteApproved {
 			hasApproval = true
-		} else if vote <= -10 {
+		} else if reviewer.Vote <= adoclient.VoteRejected {
 			hasRejection = true
 		}
 	}
@@ -475,46 +472,46 @@ func calculateApprovalStatus(adoPR *git.GitPullRequest) domain.ApprovalStatus {
 	return domain.ApprovalStatusPending
 }
 
-func convertIdentity(identity *webapi.IdentityRef) domain.User {
+func convertIdentity(identity adoclient.IdentityRef) domain.User {
 	return domain.User{
-		ID:       common.GetString(identity.Id),
-		Username: common.GetString(identity.DisplayName),
-		Email:    common.GetString(identity.UniqueName),
-		Avatar:   common.GetString(identity.ImageUrl),
+		ID:       identity.ID,
+		Username: identity.DisplayName,
+		Email:    identity.UniqueName,
+		Avatar:   identity.ImageURL,
 	}
 }
 
-func convertRepository(repo *git.GitRepository) domain.Repo {
-	projectName := ""
-	if repo.Project != nil {
-		projectName = common.GetString(repo.Project.Name)
+// sdkIdentity reads an identity from the SDK, for the parts of the API adoclient doesn't cover.
+func sdkIdentity(identity *webapi.IdentityRef) adoclient.IdentityRef {
+	if identity == nil {
+		return adoclient.IdentityRef{}
 	}
+	return adoclient.IdentityRef{
+		ID:          common.GetString(identity.Id),
+		DisplayName: common.GetString(identity.DisplayName),
+		UniqueName:  common.GetString(identity.UniqueName),
+		ImageURL:    common.GetString(identity.ImageUrl),
+	}
+}
 
-	repoName := common.GetString(repo.Name)
-
+func convertRepository(repo adoclient.Repository) domain.Repo {
 	return domain.Repo{
-		ID:       repo.Id.String(),
-		Name:     repoName,
-		FullName: buildRepositoryIdentifier(projectName, repoName),
-		Owner:    projectName,
-		URL:      common.GetString(repo.WebUrl),
+		ID:       repo.ID,
+		Name:     repo.Name,
+		FullName: buildRepositoryIdentifier(repo.Project.Name, repo.Name),
+		Owner:    repo.Project.Name,
+		URL:      repo.WebURL,
 	}
 }
 
-func mapPRStatus(status *git.PullRequestStatus, mergeStatus *git.PullRequestAsyncStatus) domain.PRStatus {
-	if status == nil {
-		return domain.PRStatusOpen
-	}
-
-	switch *status {
-	case git.PullRequestStatusValues.Active:
-		return domain.PRStatusOpen
-	case git.PullRequestStatusValues.Completed:
-		if mergeStatus != nil && *mergeStatus == git.PullRequestAsyncStatusValues.Succeeded {
+func mapPRStatus(status, mergeStatus string) domain.PRStatus {
+	switch status {
+	case adoclient.PullRequestStatusCompleted:
+		if mergeStatus == adoclient.MergeStatusSucceeded {
 			return domain.PRStatusMerged
 		}
 		return domain.PRStatusClosed
-	case git.PullRequestStatusValues.Abandoned:
+	case adoclient.PullRequestStatusAbandoned:
 		return domain.PRStatusClosed
 	default:
 		return domain.PRStatusOpen
@@ -522,50 +519,32 @@ func mapPRStatus(status *git.PullRequestStatus, mergeStatus *git.PullRequestAsyn
 }
 
 // votedBy reports whether the user is a reviewer who has voted.
-func votedBy(pr *git.GitPullRequest, currentUser string) bool {
-	if pr.Reviewers == nil {
-		return false
-	}
-	for _, reviewer := range *pr.Reviewers {
-		identity := webapi.IdentityRef{Id: reviewer.Id, DisplayName: reviewer.DisplayName, UniqueName: reviewer.UniqueName}
-		if matchesUser(&identity, currentUser) && reviewer.Vote != nil && *reviewer.Vote != 0 {
+func votedBy(pr adoclient.PullRequest, currentUser string) bool {
+	for _, reviewer := range pr.Reviewers {
+		if identityMatchesUsername(reviewer.IdentityRef, currentUser) && reviewer.Vote != adoclient.VoteNone {
 			return true
 		}
 	}
 	return false
 }
 
-func determinePRCategory(pr *git.GitPullRequest, currentUser string) domain.PRCategory {
-	if pr.CreatedBy != nil && matchesUser(pr.CreatedBy, currentUser) {
+func determinePRCategory(pr adoclient.PullRequest, currentUser string) domain.PRCategory {
+	if identityMatchesUsername(pr.CreatedBy, currentUser) {
 		return domain.PRCategoryAuthored
 	}
-
-	if pr.Reviewers != nil {
-		for _, reviewer := range *pr.Reviewers {
-			identity := webapi.IdentityRef{
-				Id:          reviewer.Id,
-				DisplayName: reviewer.DisplayName,
-				UniqueName:  reviewer.UniqueName,
-				ImageUrl:    reviewer.ImageUrl,
-			}
-			if matchesUser(&identity, currentUser) {
-				return domain.PRCategoryAssigned
-			}
+	for _, reviewer := range pr.Reviewers {
+		if identityMatchesUsername(reviewer.IdentityRef, currentUser) {
+			return domain.PRCategoryAssigned
 		}
 	}
-
 	return domain.PRCategoryOther
 }
 
-func matchesUser(identity *webapi.IdentityRef, username string) bool {
-	return identity != nil && identityMatchesUsername(identity.DisplayName, identity.UniqueName, username)
-}
-
-func getUpdateTime(pr *git.GitPullRequest) time.Time {
-	if pr.ClosedDate != nil && !pr.ClosedDate.Time.IsZero() {
+func getUpdateTime(pr adoclient.PullRequest) time.Time {
+	if !pr.ClosedDate.IsZero() {
 		return pr.ClosedDate.Time
 	}
-	if pr.CreationDate != nil {
+	if !pr.CreationDate.IsZero() {
 		return pr.CreationDate.Time
 	}
 	return time.Now()
@@ -649,10 +628,10 @@ func (p *Provider) resolveProjectAndRepo(ctx context.Context, repository string)
 func convertReviewActionToVote(action domain.ReviewAction) int {
 	switch action {
 	case domain.ReviewActionApprove:
-		return 10
+		return adoclient.VoteApproved
 	case domain.ReviewActionRequestChanges:
-		return -10
+		return adoclient.VoteRejected
 	default:
-		return 0
+		return adoclient.VoteNone
 	}
 }

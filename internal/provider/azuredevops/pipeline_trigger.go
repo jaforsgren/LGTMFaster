@@ -8,6 +8,7 @@ import (
 
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
 	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/build"
 	"gopkg.in/yaml.v3"
 )
@@ -64,10 +65,10 @@ func (p *Provider) GetPipelineTriggerOptions(ctx context.Context, identifier dom
 	}
 	names := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		names = append(names, extractBranchName(ref.Name))
+		names = append(names, extractBranchName(common.GetString(ref.Name)))
 	}
 	sort.Strings(names)
-	defaultBranch := extractBranchName(definition.Repository.DefaultBranch)
+	defaultBranch := extractBranchName(common.GetString(definition.Repository.DefaultBranch))
 
 	options := &domain.PipelineTriggerOptions{
 		Branches: domain.RepositoryBranches{Default: defaultBranch, Names: names},

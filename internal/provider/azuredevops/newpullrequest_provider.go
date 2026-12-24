@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
@@ -93,10 +94,10 @@ func (p *Provider) ListBranches(ctx context.Context, repositoryFullName string) 
 
 	names := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		names = append(names, extractBranchName(ref.Name))
+		names = append(names, extractBranchName(common.GetString(ref.Name)))
 	}
 	sort.Strings(names)
-	return domain.RepositoryBranches{Default: extractBranchName(repo.DefaultBranch), Names: names}, nil
+	return domain.RepositoryBranches{Default: extractBranchName(common.GetString(repo.DefaultBranch)), Names: names}, nil
 }
 
 func (p *Provider) CreatePullRequest(ctx context.Context, pr domain.NewPullRequest) (*domain.PullRequest, error) {
@@ -109,14 +110,12 @@ func (p *Provider) CreatePullRequest(ctx context.Context, pr domain.NewPullReque
 		return nil, err
 	}
 
-	sourceRef := branchRefPrefix + pr.SourceBranch
-	targetRef := branchRefPrefix + pr.TargetBranch
-	created, err := p.client.CreatePullRequest(ctx, projectID, repoID, &git.GitPullRequest{
-		SourceRefName: &sourceRef,
-		TargetRefName: &targetRef,
-		Title:         &pr.Title,
-		Description:   &pr.Description,
-		IsDraft:       &pr.IsDraft,
+	created, err := p.client.CreatePullRequest(ctx, projectID, repoID, adoclient.NewPullRequest{
+		SourceRefName: branchRefPrefix + pr.SourceBranch,
+		TargetRefName: branchRefPrefix + pr.TargetBranch,
+		Title:         pr.Title,
+		Description:   pr.Description,
+		IsDraft:       pr.IsDraft,
 	})
 	if err != nil {
 		return nil, err

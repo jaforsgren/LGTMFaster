@@ -5,13 +5,12 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
-	"github.com/jaforsgren/LGTMFaster/internal/provider/common"
-	"github.com/microsoft/azure-devops-go-api/azuredevops/v7/git"
 )
 
-func extractBranchName(refName *string) string {
-	return strings.TrimPrefix(common.GetString(refName), "refs/heads/")
+func extractBranchName(refName string) string {
+	return strings.TrimPrefix(refName, "refs/heads/")
 }
 
 func parseRepositoryIdentifier(repository string) (project, repo string, err error) {
@@ -26,61 +25,40 @@ func buildRepositoryIdentifier(projectName, repoName string) string {
 	return fmt.Sprintf("%s/%s", projectName, repoName)
 }
 
-func buildPRWebURL(pr *git.GitPullRequest) string {
-	if pr.Repository == nil || pr.Repository.WebUrl == nil {
-		return ""
-	}
-	return fmt.Sprintf("%s/pullrequest/%d", *pr.Repository.WebUrl, *pr.PullRequestId)
-}
-
-func mergeConflictStatus(mergeStatus *git.PullRequestAsyncStatus) domain.MergeConflictStatus {
-	if mergeStatus == nil {
-		return domain.MergeConflictUnknown
-	}
-	switch *mergeStatus {
-	case git.PullRequestAsyncStatusValues.Succeeded:
+func mergeConflictStatus(mergeStatus string) domain.MergeConflictStatus {
+	switch mergeStatus {
+	case adoclient.MergeStatusSucceeded:
 		return domain.MergeConflictNone
-	case git.PullRequestAsyncStatusValues.Conflicts:
+	case adoclient.MergeStatusConflicts:
 		return domain.MergeConflictFound
-	case git.PullRequestAsyncStatusValues.Queued:
+	case adoclient.MergeStatusQueued:
 		return domain.MergeConflictChecking
 	default:
 		return domain.MergeConflictUnknown
 	}
 }
 
-const (
-	adoPathPrefix = "/"
-	// firstColumn is the offset of a whole-line comment; Azure DevOps counts columns from 1.
-	firstColumn = 1
-)
-
-// commentThreadContext anchors a thread to a line. Azure DevOps wants paths from the repository
-// root with a leading slash, and a deleted line positioned in the left (old) file.
-func commentThreadContext(filePath string, line int, side string) *git.CommentThreadContext {
-	path := adoPathPrefix + strings.TrimPrefix(filePath, adoPathPrefix)
-	start := &git.CommentPosition{Line: &line, Offset: intPtr(firstColumn)}
-	end := &git.CommentPosition{Line: &line, Offset: intPtr(firstColumn)}
-	if side == domain.CommentSideLeft {
-		return &git.CommentThreadContext{FilePath: &path, LeftFileStart: start, LeftFileEnd: end}
-	}
-	return &git.CommentThreadContext{FilePath: &path, RightFileStart: start, RightFileEnd: end}
+var fileSides = map[string]adoclient.FileSide{
+	domain.CommentSideRight: adoclient.FileSideRight,
+	domain.CommentSideLeft:  adoclient.FileSideLeft,
 }
 
-// commentPosition reads where a thread is anchored, as a path without the leading slash, the line
-// and the side it counts in.
-func commentPosition(context *git.CommentThreadContext) (string, int, string) {
-	if context == nil || context.FilePath == nil {
-		return "", 0, ""
+// fileSide maps a comment side to the file version Azure DevOps counts the line in; no side is
+// the new file, where most comments go.
+func fileSide(side string) adoclient.FileSide {
+	if fileSide, ok := fileSides[side]; ok {
+		return fileSide
 	}
-	path := strings.TrimPrefix(*context.FilePath, adoPathPrefix)
-	if context.RightFileStart != nil && context.RightFileStart.Line != nil {
-		return path, *context.RightFileStart.Line, domain.CommentSideRight
+	return adoclient.FileSideRight
+}
+
+func commentSide(side adoclient.FileSide) string {
+	for commentSide, fileSide := range fileSides {
+		if fileSide == side {
+			return commentSide
+		}
 	}
-	if context.LeftFileStart != nil && context.LeftFileStart.Line != nil {
-		return path, *context.LeftFileStart.Line, domain.CommentSideLeft
-	}
-	return path, 0, ""
+	return ""
 }
 
 var voteMessage = regexp.MustCompile(`^(.+) voted (-?\d+)$`)
@@ -113,17 +91,8 @@ func parseVote(content string) (voter, description string, isVote bool) {
 	return match[1], description, known
 }
 
-// resolvedThreadStatuses are the statuses Azure DevOps shows as resolved; active and pending
-// threads still need attention.
-var resolvedThreadStatuses = map[git.CommentThreadStatus]bool{
-	git.CommentThreadStatusValues.Fixed:    true,
-	git.CommentThreadStatusValues.WontFix:  true,
-	git.CommentThreadStatusValues.Closed:   true,
-	git.CommentThreadStatusValues.ByDesign: true,
-}
-
-func threadStateOf(status *git.CommentThreadStatus) domain.ThreadState {
-	if status != nil && resolvedThreadStatuses[*status] {
+func threadStateOf(thread adoclient.Thread) domain.ThreadState {
+	if thread.IsResolved() {
 		return domain.ThreadStateResolved
 	}
 	return domain.ThreadStateActive

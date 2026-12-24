@@ -3,8 +3,10 @@ package azuredevops
 import (
 	"context"
 	"errors"
+	"github.com/jaforsgren/LGTMFaster/internal/adoclient"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -22,11 +24,7 @@ type mockGitClient struct {
 	pushes           *[]git.GitPush
 	refPages         []*git.GetRefsResponseValue
 	repository       *git.GitRepository
-	createdPR        *git.GitPullRequest
-	lastCreateArgs   *git.CreatePullRequestArgs
 	lastPushesArgs   *git.GetPushesArgs
-	threads          *[]git.GitPullRequestCommentThread
-	createdThreads   []git.GitPullRequestCommentThread
 	commitChanges    *git.GitCommitChanges
 	commit           *git.GitCommit
 	commitCalls      int
@@ -37,17 +35,10 @@ type mockGitClient struct {
 	pullRequest      *git.GitPullRequest
 	lastUpdateArgs   *git.UpdatePullRequestArgs
 	repositories     *[]git.GitRepository
-	pullRequests     *[]git.GitPullRequest
-	lastListPRArgs   *git.GetPullRequestsArgs
 }
 
 func (m *mockGitClient) GetRepositories(ctx context.Context, args git.GetRepositoriesArgs) (*[]git.GitRepository, error) {
 	return m.repositories, nil
-}
-
-func (m *mockGitClient) GetPullRequests(ctx context.Context, args git.GetPullRequestsArgs) (*[]git.GitPullRequest, error) {
-	m.lastListPRArgs = &args
-	return m.pullRequests, nil
 }
 
 func (m *mockGitClient) GetPullRequest(ctx context.Context, args git.GetPullRequestArgs) (*git.GitPullRequest, error) {
@@ -88,24 +79,6 @@ func (m *mockGitClient) GetBlobContent(ctx context.Context, args git.GetBlobCont
 		return nil, nil
 	}
 	return io.NopCloser(strings.NewReader(content)), nil
-}
-
-func (m *mockGitClient) GetThreads(ctx context.Context, args git.GetThreadsArgs) (*[]git.GitPullRequestCommentThread, error) {
-	return m.threads, nil
-}
-
-func (m *mockGitClient) CreateThread(ctx context.Context, args git.CreateThreadArgs) (*git.GitPullRequestCommentThread, error) {
-	m.createdThreads = append(m.createdThreads, *args.CommentThread)
-	return args.CommentThread, nil
-}
-
-func (m *mockGitClient) CreatePullRequestReviewer(ctx context.Context, args git.CreatePullRequestReviewerArgs) (*git.IdentityRefWithVote, error) {
-	return nil, nil
-}
-
-func (m *mockGitClient) CreatePullRequest(ctx context.Context, args git.CreatePullRequestArgs) (*git.GitPullRequest, error) {
-	m.lastCreateArgs = &args
-	return m.createdPR, nil
 }
 
 func (m *mockGitClient) GetPushes(ctx context.Context, args git.GetPushesArgs) (*[]git.GitPush, error) {
@@ -504,7 +477,7 @@ func TestMatchesUsername_ExactDisplayName(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	displayName := "johan"
-	if !client.matchesUsername(&displayName, nil) {
+	if !client.matchesUsername(adoclient.IdentityRef{DisplayName: displayName}) {
 		t.Error("Expected exact display name match")
 	}
 }
@@ -513,12 +486,12 @@ func TestMatchesUsername_CaseInsensitiveDisplayName(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	displayName := "Johan"
-	if !client.matchesUsername(&displayName, nil) {
+	if !client.matchesUsername(adoclient.IdentityRef{DisplayName: displayName}) {
 		t.Error("Expected case-insensitive display name match")
 	}
 
 	displayName = "JOHAN"
-	if !client.matchesUsername(&displayName, nil) {
+	if !client.matchesUsername(adoclient.IdentityRef{DisplayName: displayName}) {
 		t.Error("Expected case-insensitive display name match (uppercase)")
 	}
 }
@@ -527,7 +500,7 @@ func TestMatchesUsername_ExactUniqueName(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	uniqueName := "johan"
-	if !client.matchesUsername(nil, &uniqueName) {
+	if !client.matchesUsername(adoclient.IdentityRef{UniqueName: uniqueName}) {
 		t.Error("Expected exact unique name match")
 	}
 }
@@ -536,12 +509,12 @@ func TestMatchesUsername_EmailPrefix(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	uniqueName := "johan@company.com"
-	if !client.matchesUsername(nil, &uniqueName) {
+	if !client.matchesUsername(adoclient.IdentityRef{UniqueName: uniqueName}) {
 		t.Error("Expected email prefix match")
 	}
 
 	uniqueName = "johan@domain.org"
-	if !client.matchesUsername(nil, &uniqueName) {
+	if !client.matchesUsername(adoclient.IdentityRef{UniqueName: uniqueName}) {
 		t.Error("Expected email prefix match with different domain")
 	}
 }
@@ -550,7 +523,7 @@ func TestMatchesUsername_EmailPrefixCaseInsensitive(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	uniqueName := "Johan@Company.com"
-	if !client.matchesUsername(nil, &uniqueName) {
+	if !client.matchesUsername(adoclient.IdentityRef{UniqueName: uniqueName}) {
 		t.Error("Expected case-insensitive email prefix match")
 	}
 }
@@ -560,7 +533,7 @@ func TestMatchesUsername_NoMatch(t *testing.T) {
 
 	displayName := "otheruser"
 	uniqueName := "otheruser@company.com"
-	if client.matchesUsername(&displayName, &uniqueName) {
+	if client.matchesUsername(adoclient.IdentityRef{DisplayName: displayName, UniqueName: uniqueName}) {
 		t.Error("Expected no match for different user")
 	}
 }
@@ -569,7 +542,7 @@ func TestMatchesUsername_PartialNameNoMatch(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	uniqueName := "johansson@company.com"
-	if client.matchesUsername(nil, &uniqueName) {
+	if client.matchesUsername(adoclient.IdentityRef{UniqueName: uniqueName}) {
 		t.Error("Expected no match for partial name (johansson should not match johan)")
 	}
 }
@@ -577,7 +550,7 @@ func TestMatchesUsername_PartialNameNoMatch(t *testing.T) {
 func TestMatchesUsername_NilValues(t *testing.T) {
 	client := &Client{username: "johan"}
 
-	if client.matchesUsername(nil, nil) {
+	if client.matchesUsername(adoclient.IdentityRef{}) {
 		t.Error("Expected no match when both display name and unique name are nil")
 	}
 }
@@ -586,88 +559,104 @@ func TestMatchesUsername_EmptyStrings(t *testing.T) {
 	client := &Client{username: "johan"}
 
 	emptyString := ""
-	if client.matchesUsername(&emptyString, &emptyString) {
+	if client.matchesUsername(adoclient.IdentityRef{DisplayName: emptyString, UniqueName: emptyString}) {
 		t.Error("Expected no match for empty strings")
 	}
 }
 
-func TestCreatePullRequestReview_ApproveVote(t *testing.T) {
-	mockClient := &mockGitClient{}
+// recordingADOClient answers every request with an empty object and records each request's
+// method, path and JSON body.
+type recordedRequest struct {
+	method string
+	path   string
+	body   map[string]any
+}
 
-	client := &Client{
-		gitClient: mockClient,
-	}
+func recordingADOClient(t *testing.T, requests *[]recordedRequest) *Client {
+	return &Client{ado: adoTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		request := recordedRequest{method: r.Method, path: r.URL.Path}
+		decodeJSON(t, r, &request.body)
+		*requests = append(*requests, request)
+		w.Write([]byte(`{}`))
+	})}
+}
 
-	err := client.CreatePullRequestReview(context.Background(), "project1", "repo1", 42, "user-id-123", 10)
-	if err != nil {
-		t.Errorf("Expected no error, got: %v", err)
+func TestCreatePullRequestReview_PutsTheVote(t *testing.T) {
+	for _, vote := range []int{adoclient.VoteApproved, adoclient.VoteRejected} {
+		var requests []recordedRequest
+		client := recordingADOClient(t, &requests)
+
+		if err := client.CreatePullRequestReview(context.Background(), "project1", "repo1", 42, "user-id-123", vote); err != nil {
+			t.Fatalf("Expected no error, got: %v", err)
+		}
+
+		got := requests[0]
+		if got.method != http.MethodPut || got.path != "/myorg/project1/_apis/git/repositories/repo1/pullrequests/42/reviewers/user-id-123" || got.body["vote"] != float64(vote) {
+			t.Errorf("expected the vote %d put on the reviewer, got %+v", vote, got)
+		}
 	}
 }
 
-func TestCreatePullRequestReview_RejectVote(t *testing.T) {
-	mockClient := &mockGitClient{}
-
-	client := &Client{
-		gitClient: mockClient,
+func threadContextSent(t *testing.T, requests []recordedRequest) map[string]any {
+	t.Helper()
+	if len(requests) != 1 || requests[0].method != http.MethodPost {
+		t.Fatalf("expected one thread created, got %+v", requests)
 	}
+	context, _ := requests[0].body["threadContext"].(map[string]any)
+	return context
+}
 
-	err := client.CreatePullRequestReview(context.Background(), "project1", "repo1", 42, "user-id-123", -10)
-	if err != nil {
-		t.Errorf("Expected no error, got: %v", err)
-	}
+func line(position any) float64 {
+	start, _ := position.(map[string]any)
+	value, _ := start["line"].(float64)
+	return value
 }
 
 func TestCreateCommentThread_InlineComment(t *testing.T) {
-	mockClient := &mockGitClient{}
-
-	client := &Client{
-		gitClient: mockClient,
-	}
+	var requests []recordedRequest
+	client := recordingADOClient(t, &requests)
 
 	err := client.CreateCommentThread(context.Background(), "project1", "repo1", 42, "This is a comment", "src/file.go", 10, domain.CommentSideRight)
 	if err != nil {
 		t.Fatalf("Expected no error, got: %v", err)
 	}
 
-	context := mockClient.createdThreads[0].ThreadContext
-	if *context.FilePath != "/src/file.go" {
-		t.Errorf("expected the path from the repository root with a leading slash, got %q", *context.FilePath)
+	context := threadContextSent(t, requests)
+	if context["filePath"] != "/src/file.go" {
+		t.Errorf("expected the path from the repository root with a leading slash, got %v", context["filePath"])
 	}
-	if context.RightFileStart == nil || *context.RightFileStart.Line != 10 || context.LeftFileStart != nil {
+	if line(context["rightFileStart"]) != 10 || context["leftFileStart"] != nil {
 		t.Errorf("expected the comment on line 10 of the new file, got %+v", context)
 	}
 }
 
 func TestCreateCommentThread_DeletedLineGoesOnTheOldFile(t *testing.T) {
-	mockClient := &mockGitClient{}
-	client := &Client{gitClient: mockClient}
+	var requests []recordedRequest
+	client := recordingADOClient(t, &requests)
 
 	err := client.CreateCommentThread(context.Background(), "project1", "repo1", 42, "Why remove this?", "/src/file.go", 7, domain.CommentSideLeft)
 	if err != nil {
 		t.Fatalf("Expected no error, got: %v", err)
 	}
 
-	context := mockClient.createdThreads[0].ThreadContext
-	if *context.FilePath != "/src/file.go" {
-		t.Errorf("expected a single leading slash, got %q", *context.FilePath)
+	context := threadContextSent(t, requests)
+	if context["filePath"] != "/src/file.go" {
+		t.Errorf("expected a single leading slash, got %v", context["filePath"])
 	}
-	if context.LeftFileStart == nil || *context.LeftFileStart.Line != 7 || context.RightFileStart != nil {
+	if line(context["leftFileStart"]) != 7 || context["rightFileStart"] != nil {
 		t.Errorf("expected the comment on line 7 of the old file, got %+v", context)
 	}
 }
 
 func TestCreateCommentThread_ReviewBodyComment(t *testing.T) {
-	mockClient := &mockGitClient{}
-
-	client := &Client{
-		gitClient: mockClient,
-	}
+	var requests []recordedRequest
+	client := recordingADOClient(t, &requests)
 
 	err := client.CreateCommentThread(context.Background(), "project1", "repo1", 42, "LGTM! Great work.", "", 0, "")
 	if err != nil {
 		t.Fatalf("Expected no error, got: %v", err)
 	}
-	if mockClient.createdThreads[0].ThreadContext != nil {
+	if threadContextSent(t, requests) != nil {
 		t.Error("expected a review body comment not to be anchored to a line")
 	}
 }

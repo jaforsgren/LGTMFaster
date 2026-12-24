@@ -13,6 +13,7 @@ import (
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/editor"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/pat"
 	"github.com/jaforsgren/LGTMFaster/internal/provider/factory"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/components"
 	"github.com/jaforsgren/LGTMFaster/internal/ui/kit"
@@ -1037,12 +1038,12 @@ func (m Model) handlePATSpaceToggle() (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	pat := m.patsView.GetSelectedPAT()
-	if pat == nil {
+	selected := m.patsView.GetSelectedPAT()
+	if selected == nil {
 		return m, nil
 	}
 
-	if err := m.repository.TogglePATSelection(pat.ID); err != nil {
+	if err := m.repository.TogglePATSelection(selected.ID); err != nil {
 		return m, func() tea.Msg {
 			return ErrorMsg{err: err}
 		}
@@ -1063,7 +1064,7 @@ func (m Model) handlePATEnter() (tea.Model, tea.Cmd) {
 		}
 
 		m.patsView.ExitEditMode()
-		m.statusBar.SetMessage("PAT added successfully", false)
+		m.statusBar.SetMessage(pat.AddedMessage(newPAT.Name), false)
 		return m, m.loadPATs()
 	}
 
@@ -1078,7 +1079,7 @@ func (m Model) handlePATEnter() (tea.Model, tea.Cmd) {
 
 		m.patsView.ExitEditMode()
 		m.topBar.SetActivePAT(updatedPAT.Name, string(updatedPAT.Provider))
-		m.statusBar.SetMessage("PAT updated successfully", false)
+		m.statusBar.SetMessage(pat.UpdatedMessage(updatedPAT.Name), false)
 		return m, m.loadPATs()
 	}
 
@@ -1087,22 +1088,22 @@ func (m Model) handlePATEnter() (tea.Model, tea.Cmd) {
 			return m, m.loadPRsWithCache()
 		}
 
-		pat := m.patsView.GetSelectedPAT()
-		if pat != nil {
-			if err := m.repository.SetActivePAT(pat.ID); err != nil {
+		selected := m.patsView.GetSelectedPAT()
+		if selected != nil {
+			if err := m.repository.SetActivePAT(selected.ID); err != nil {
 				return m, func() tea.Msg {
 					return ErrorMsg{err: err}
 				}
 			}
-			provider, err := factory.New(*pat)
+			provider, err := factory.New(*selected)
 			if err != nil {
 				return m, func() tea.Msg {
 					return ErrorMsg{err: err}
 				}
 			}
 			m.provider = provider
-			m.topBar.SetActivePAT(pat.Name, string(pat.Provider))
-			m.statusBar.SetMessage(fmt.Sprintf("Activated PAT: %s", pat.Name), false)
+			m.topBar.SetActivePAT(selected.Name, string(selected.Provider))
+			m.statusBar.SetMessage(pat.ActivatedMessage(selected.Name), false)
 			return m, m.loadPATs()
 		}
 	}
@@ -1111,17 +1112,18 @@ func (m Model) handlePATEnter() (tea.Model, tea.Cmd) {
 }
 
 func (m Model) handleDeletePAT() (tea.Model, tea.Cmd) {
-	pat := m.patsView.GetSelectedPAT()
-	if pat == nil {
+	selected := m.patsView.GetSelectedPAT()
+	if selected == nil {
 		return m, nil
 	}
 
-	if err := m.repository.DeletePAT(pat.ID); err != nil {
+	if err := m.repository.DeletePAT(selected.ID); err != nil {
 		return m, func() tea.Msg {
 			return ErrorMsg{err: err}
 		}
 	}
 
+	m.statusBar.SetMessage(pat.DeletedMessage(selected.Name), false)
 	return m, m.loadPATs()
 }
 
