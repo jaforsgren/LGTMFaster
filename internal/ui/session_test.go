@@ -2,6 +2,7 @@ package ui
 
 import (
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
@@ -10,6 +11,29 @@ import (
 func sessionTestPR() domain.PullRequest {
 	return domain.PullRequest{Number: 42, PATID: testPATID, Repository: domain.Repo{FullName: "owner/repo"}}
 }
+
+// sessionAt is a session saved in view with the given selections; "" leaves one unselected.
+func sessionAt(view domain.SessionView, prKey, pipelineKey, runKey string) domain.Session {
+	var saved domain.Session
+	saved.SetView(view)
+	if prKey != "" {
+		saved.SetPRKey(prKey)
+	}
+	if pipelineKey != "" {
+		saved.SetPipelineKey(pipelineKey)
+	}
+	if runKey != "" {
+		saved.SetRunKey(runKey)
+	}
+	return saved
+}
+
+func withPanes(saved domain.Session, prList, pipelineList, pipelineRuns bool) domain.Session {
+	saved.PRListPaneOpen, saved.PipelineListPaneOpen, saved.PipelineRunsPaneOpen = prList, pipelineList, pipelineRuns
+	return saved
+}
+
+func ptr[T any](value T) *T { return &value }
 
 func quitsWith(cmd tea.Cmd) bool {
 	if cmd == nil {
@@ -31,8 +55,8 @@ func TestCtrlC_QuitsFromEveryViewAndSavesTheSession(t *testing.T) {
 		if !quitsWith(cmd) {
 			t.Errorf("view %v: expected ctrl+c to quit", state)
 		}
-		if repository.session.View != sessionViews[updated.(Model).state] {
-			t.Errorf("view %v: expected the session to be saved as %q, got %q", state, sessionViews[state], repository.session.View)
+		if repository.session.CurrentView() != sessionViews[updated.(Model).state] {
+			t.Errorf("view %v: expected the session to be saved as %q, got %q", state, sessionViews[state], repository.session.CurrentView())
 		}
 	}
 }
@@ -47,7 +71,7 @@ func TestCaptureSession_RecordsInspectedPRAndOpenPanes(t *testing.T) {
 
 	session := m.captureSession()
 
-	if session.View != domain.SessionViewPRInspect || session.PRKey != pr.Key() {
+	if session.CurrentView() != domain.SessionViewPRInspect || session.PRKey() != pr.Key() {
 		t.Errorf("expected the inspected PR in the session, got %+v", session)
 	}
 	if !session.PRListPaneOpen || session.PipelineListPaneOpen {
@@ -58,7 +82,7 @@ func TestCaptureSession_RecordsInspectedPRAndOpenPanes(t *testing.T) {
 func TestLoadSession_ReopensPanesAndKeepsTheSessionForResume(t *testing.T) {
 	repository := &mockRepository{
 		pats:    map[string]*domain.PAT{},
-		session: domain.Session{View: domain.SessionViewPRList, PRKey: "key", PipelineRunsPaneOpen: true},
+		session: withPanes(sessionAt(domain.SessionViewPRList, "key", "", ""), false, false, true),
 	}
 
 	m := NewModel(repository)
@@ -69,13 +93,13 @@ func TestLoadSession_ReopensPanesAndKeepsTheSessionForResume(t *testing.T) {
 	if m.resume != nil {
 		t.Error("expected the app not to resume on its own")
 	}
-	if m.lastSession == nil || m.lastSession.PRKey != "key" {
+	if m.lastSession == nil || m.lastSession.PRKey() != "key" {
 		t.Errorf("expected the session kept for :session, got %+v", m.lastSession)
 	}
 }
 
 func TestStartup_OpensTheDashboard(t *testing.T) {
-	repository := &mockRepository{pats: map[string]*domain.PAT{}, session: domain.Session{View: domain.SessionViewPipelines}}
+	repository := &mockRepository{pats: map[string]*domain.PAT{}, session: sessionAt(domain.SessionViewPipelines, "", "", "")}
 	m := NewModel(repository)
 
 	updated, cmd := m.Update(PATsLoadedMsg{pats: []domain.PAT{{ID: testPATID, Name: "ado", Provider: domain.ProviderGitHub, IsSelected: true, IsPrimary: true}}})
@@ -90,7 +114,7 @@ func TestSessionCommand_ResumesTheInspectedPR(t *testing.T) {
 	m := newPRTestModel(t, &mockProvider{})
 	pr := sessionTestPR()
 	m.prListView.SetPRs([]domain.PullRequest{pr})
-	m.lastSession = &domain.Session{View: domain.SessionViewPRInspect, PRKey: pr.Key()}
+	m.lastSession = ptr(sessionAt(domain.SessionViewPRInspect, pr.Key(), "", ""))
 	m.state = ViewDashboard
 
 	m, _ = handleSessionCommand(m, nil)
@@ -104,7 +128,7 @@ func TestSessionCommand_ResumesAPipelineWhosePipelinesAreLoaded(t *testing.T) {
 	pipeline := testPipeline()
 	m := createPipelineTestModel(t, &mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}})
 	m.pipelineListView.SetPipelines([]domain.Pipeline{pipeline})
-	m.lastSession = &domain.Session{View: domain.SessionViewPipelineRuns, PipelineKey: pipeline.FavoriteKey()}
+	m.lastSession = ptr(sessionAt(domain.SessionViewPipelineRuns, "", pipeline.FavoriteKey(), ""))
 
 	m, _ = handleSessionCommand(m, nil)
 
@@ -124,7 +148,7 @@ func TestSessionCommand_WithoutASession(t *testing.T) {
 }
 
 func TestLoadSession_PATsViewHasNothingToResume(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, session: domain.Session{View: domain.SessionViewPATs}})
+	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, session: sessionAt(domain.SessionViewPATs, "", "", "")})
 
 	if m.resume != nil {
 		t.Errorf("expected nothing to resume, got %+v", m.resume)
@@ -135,7 +159,7 @@ func TestResumePRs_ReopensTheInspectedPR(t *testing.T) {
 	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
 	pr := sessionTestPR()
-	m.resume = &domain.Session{View: domain.SessionViewPRInspect, PRKey: pr.Key()}
+	m.resume = ptr(sessionAt(domain.SessionViewPRInspect, pr.Key(), "", ""))
 
 	m, _ = m.resumePRs(false)
 	if m.resume == nil {
@@ -158,7 +182,7 @@ func TestResumePRs_ReopensTheInspectedPR(t *testing.T) {
 func TestResumePRs_GivesUpWhenLoadingEndsWithoutThePR(t *testing.T) {
 	m := newTestModel(t, withState(ViewPRInspect))
 	m.state = ViewPRList
-	m.resume = &domain.Session{View: domain.SessionViewPRInspect, PRKey: "missing"}
+	m.resume = ptr(sessionAt(domain.SessionViewPRInspect, "missing", "", ""))
 
 	m, _ = m.resumePRs(true)
 
@@ -172,11 +196,7 @@ func TestResumePipelines_ReopensTheRunThroughItsPipeline(t *testing.T) {
 	run := testRun(domain.PipelineStatusSucceeded)
 	provider := &mockPipelineProvider{pipelines: []domain.Pipeline{pipeline}, runs: []domain.PipelineRun{run}, run: &run}
 	m := createPipelineTestModel(t, provider)
-	m.resume = &domain.Session{
-		View:        domain.SessionViewPipelineRun,
-		PipelineKey: pipeline.FavoriteKey(),
-		RunKey:      run.FavoriteKey(),
-	}
+	m.resume = ptr(sessionAt(domain.SessionViewPipelineRun, "", pipeline.FavoriteKey(), run.FavoriteKey()))
 
 	m, _, ok := m.startResumedView()
 	if !ok {
@@ -194,5 +214,41 @@ func TestResumePipelines_ReopensTheRunThroughItsPipeline(t *testing.T) {
 	}
 	if m.resume != nil {
 		t.Error("expected the resume to be done")
+	}
+}
+
+func TestSaveSessionIfChanged_ThrottlesSavingASelectionChange(t *testing.T) {
+	repository := &mockRepository{pats: map[string]*domain.PAT{}}
+	m := newTestModel(t, withState(ViewPRList))
+	m.repository = repository
+	first, second := sessionTestPR(), sessionTestPR()
+	second.Number = 43
+	m.prListView.SetPRs([]domain.PullRequest{first, second})
+
+	m.saveSessionIfChanged(time.Now())
+	if repository.session.PRKey() != first.Key() {
+		t.Fatalf("expected the changed selection saved, got %+v", repository.session)
+	}
+
+	m.prListView.SelectPR(second.Key())
+	m.saveSessionIfChanged(m.sessionSavedAt)
+	if repository.session.PRKey() != first.Key() {
+		t.Errorf("expected no save within the interval, got %+v", repository.session)
+	}
+	m.saveSessionIfChanged(m.sessionSavedAt.Add(sessionSaveInterval))
+	if repository.session.PRKey() != second.Key() {
+		t.Errorf("expected the latest selection saved after the interval, got %+v", repository.session)
+	}
+}
+
+func TestToggleTopBar_SavesItInTheSession(t *testing.T) {
+	repository := &mockRepository{pats: map[string]*domain.PAT{}}
+	m := newTestModel(t)
+	m.repository = repository
+
+	m, _ = handleToggleTopBarKey(m)
+
+	if !repository.session.TopBarHidden {
+		t.Error("expected the hidden top bar saved in the session")
 	}
 }

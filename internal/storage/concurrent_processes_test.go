@@ -50,7 +50,7 @@ func TestLocalRepository_KeepsALinkAnotherProcessSavedWhenWriting(t *testing.T) 
 	}
 
 	settings := domain.Settings{}.WithDefaults()
-	settings.TopBarHidden = true
+	settings.HideOldOtherPRs = true
 	if err := tui.SaveSettings(settings); err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +61,7 @@ func TestLocalRepository_KeepsALinkAnotherProcessSavedWhenWriting(t *testing.T) 
 	}
 	links, _ := reopened.ListRepositoryLinks()
 	saved, _ := reopened.GetSettings()
-	if len(links) != 1 || !saved.TopBarHidden {
+	if len(links) != 1 || !saved.HideOldOtherPRs {
 		t.Errorf("links = %+v, settings = %+v; want both writes kept", links, saved)
 	}
 }

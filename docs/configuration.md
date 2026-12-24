@@ -1,6 +1,6 @@
 # Configuration
 
-Everything is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): PATs, linked repositories, pipeline favorites, the last session and these settings (edit them with `:config`):
+Everything is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/config.json`): PATs, linked repositories, pipeline favorites and these settings (edit them with `:config`):
 
 | Setting | Default | |
 |---|---|---|
@@ -13,6 +13,8 @@ Everything is stored in `~/.lgtmfaster/config.json` (or `$LGTMFASTER_CONFIG_DIR/
 | `pr_colors` | blue, red, yellow, green, purple, orange | Presets PRs are coloured with, picked with `C` then `1`–`6` in this order (only the first six are reachable). PRs store the `name`, so changing a preset's `color` recolours its PRs |
 
 Configs written before the keys were snake_case (`TopBarHidden`, `PipelineAutoRefreshEnabled`, …) are rewritten with the new keys on the next start.
+
+Where you were when you quit (view, selected PR, pipeline and run, open panes) and whether the top bar is hidden (`T`) live in `session.json` beside it, owner-only; `:session` resumes the view. Older configs kept these under `session` and `settings.top_bar_hidden`; they are moved to `session.json` on the next start.
 
 ```json
 "pr_colors": [

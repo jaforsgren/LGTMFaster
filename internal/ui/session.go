@@ -1,12 +1,19 @@
 package ui
 
 import (
+	"reflect"
+	"time"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
 	"github.com/jaforsgren/LGTMFaster/internal/logger"
+	"github.com/jaforsgren/LGTMFaster/internal/session"
 )
 
 const noSessionMessage = "No previous session to resume"
+
+// sessionSaveInterval is the least time between two saves of a changing session.
+const sessionSaveInterval = 500 * time.Millisecond
 
 var sessionViews = map[ViewState]domain.SessionView{
 	ViewPATs:         domain.SessionViewPATs,
@@ -23,37 +30,54 @@ var sessionViews = map[ViewState]domain.SessionView{
 
 // captureSession records the view, its selection and which details panes are open.
 func (m Model) captureSession() domain.Session {
-	session := domain.Session{
-		View:                 sessionViews[m.state],
+	captured := domain.Session{
+		Common:               session.Common{TopBarHidden: m.topBarHidden},
 		PRListPaneOpen:       m.prListView.IsPreviewOpen(),
 		PipelineListPaneOpen: m.pipelineListView.IsPreviewOpen(),
 		PipelineRunsPaneOpen: m.pipelineRunsView.IsPreviewOpen(),
 	}
+	captured.SetView(sessionViews[m.state])
 
 	if pr := m.prInspect.GetPR(); m.state == ViewPRInspect && pr != nil {
-		session.PRKey = pr.Key()
+		captured.SetPRKey(pr.Key())
 	} else if pr := m.prListView.GetSelectedPR(); pr != nil {
-		session.PRKey = pr.Key()
+		captured.SetPRKey(pr.Key())
 	}
 
 	if pipeline := m.pipelineRunsView.GetPipeline(); pipeline != nil && (m.state == ViewPipelineRuns || m.state == ViewPipelineRun || m.state == ViewPipelineLog) {
-		session.PipelineKey = pipeline.FavoriteKey()
+		captured.SetPipelineKey(pipeline.FavoriteKey())
 	} else if node := m.pipelineListView.GetSelectedNode(); node != nil {
-		session.PipelineKey = node.Key
+		captured.SetPipelineKey(node.Key)
 	}
 
 	if run := m.pipelineRunView.GetRun(); run != nil && (m.state == ViewPipelineRun || m.state == ViewPipelineLog) {
-		session.RunKey = run.FavoriteKey()
+		captured.SetRunKey(run.FavoriteKey())
 	} else if run := m.pipelineRunsView.GetSelectedRun(); run != nil {
-		session.RunKey = run.FavoriteKey()
+		captured.SetRunKey(run.FavoriteKey())
 	}
-	return session
+	return captured
 }
 
-func (m Model) saveSession() {
-	if err := m.repository.SaveSession(m.captureSession()); err != nil {
+func (m *Model) saveSession() {
+	captured := m.captureSession()
+	if err := m.repository.SaveSession(captured); err != nil {
 		logger.LogError("SAVE_SESSION", "session", err)
+		return
 	}
+	m.savedSession = captured
+	m.sessionSavedAt = time.Now()
+}
+
+// saveSessionIfChanged saves a changed view or selection, at most once per sessionSaveInterval so
+// holding j does not write the file on every row. Quitting always saves the final state.
+func (m *Model) saveSessionIfChanged(now time.Time) {
+	if now.Sub(m.sessionSavedAt) < sessionSaveInterval {
+		return
+	}
+	if reflect.DeepEqual(m.captureSession(), m.savedSession) {
+		return
+	}
+	m.saveSession()
 }
 
 // quit saves where the user is, like postOffice, so the next start resumes there.
@@ -85,9 +109,11 @@ func (m Model) loadSession() Model {
 		}
 	}
 
-	if session.View != "" && session.View != domain.SessionViewPATs {
+	if session.View != "" && session.CurrentView() != domain.SessionViewPATs {
 		m.lastSession = &session
 	}
+	m.topBarHidden = session.TopBarHidden
+	m.savedSession = session
 	return m
 }
 
@@ -129,22 +155,22 @@ func (m Model) resumePRs(loadingDone bool) (Model, tea.Cmd) {
 	if m.resume == nil || m.resume.IsPipelineView() {
 		return m, nil
 	}
-	if m.resume.View == domain.SessionViewDashboard {
+	if m.resume.CurrentView() == domain.SessionViewDashboard {
 		m.resume = nil
 		return m.openDashboard()
 	}
-	if m.resume.View == domain.SessionViewNews {
+	if m.resume.CurrentView() == domain.SessionViewNews {
 		m.resume = nil
 		return m.openNews()
 	}
-	if !m.prListView.SelectPR(m.resume.PRKey) {
+	if !m.prListView.SelectPR(m.resume.PRKey()) {
 		if loadingDone {
 			m.resume = nil
 		}
 		return m, nil
 	}
 
-	inspect := m.resume.View == domain.SessionViewPRInspect
+	inspect := m.resume.CurrentView() == domain.SessionViewPRInspect
 	m.resume = nil
 	m = m.showPRList()
 	if inspect {
@@ -158,13 +184,13 @@ func (m Model) resumePipelines() (Model, tea.Cmd) {
 	if m.resume == nil || !m.resume.IsPipelineView() {
 		return m, m.loadPipelinePreview()
 	}
-	if !m.pipelineListView.SelectNode(m.resume.PipelineKey) {
+	if !m.pipelineListView.SelectNode(m.resume.PipelineKey()) {
 		m.resume = nil
 		return m, nil
 	}
 
 	pipeline := m.pipelineListView.GetSelectedPipeline()
-	if m.resume.View == domain.SessionViewPipelines || pipeline == nil {
+	if m.resume.CurrentView() == domain.SessionViewPipelines || pipeline == nil {
 		m.resume = nil
 		return m, m.loadPipelinePreview()
 	}
@@ -178,8 +204,8 @@ func (m Model) resumePipelineRuns() (Model, tea.Cmd) {
 		return m, m.loadPipelinePreview()
 	}
 
-	found := m.pipelineRunsView.SelectRun(m.resume.RunKey)
-	openRun := m.resume.View == domain.SessionViewPipelineRun
+	found := m.pipelineRunsView.SelectRun(m.resume.RunKey())
+	openRun := m.resume.CurrentView() == domain.SessionViewPipelineRun
 	m.resume = nil
 	if run := m.pipelineRunsView.GetSelectedRun(); found && openRun && run != nil {
 		return m.enterPipelineRun(*run)

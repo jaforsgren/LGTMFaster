@@ -128,6 +128,10 @@ type Model struct {
 	resume *domain.Session
 	// lastSession is the session saved when the app last quit, which :session resumes.
 	lastSession *domain.Session
+	// savedSession is the session as last written, so only a changed one is saved again.
+	savedSession domain.Session
+	// sessionSavedAt is when the session was last written, which throttles saving it.
+	sessionSavedAt time.Time
 	// pendingPrefix is the first key of a two-key sequence (yp, pr, yy, ...), waiting for the key
 	// that completes it.
 	pendingPrefix string
@@ -141,11 +145,9 @@ func NewModel(repository domain.Repository) Model {
 	prListView := views.NewPRListView()
 	dashboardView := views.NewDashboardView()
 	settings, settingsErr := repository.GetSettings()
-	topBarHidden := false
 	if settingsErr == nil {
 		prListView.SetSettings(settings)
 		dashboardView.SetNewsWindow(settings.NewsWindow())
-		topBarHidden = settings.TopBarHidden
 	}
 	if lastViewed, err := repository.ListPRLastViewed(); err == nil {
 		dashboardView.SetLastViewed(lastViewed)
@@ -157,7 +159,6 @@ func NewModel(repository domain.Repository) Model {
 	m := Model{
 		state:               ViewPATs,
 		topBar:              components.NewTopBar(),
-		topBarHidden:        topBarHidden,
 		statusBar:           kit.NewStatusBar(statusBarStyles),
 		commandBar:          kit.NewCommandBar(commandBarStyles),
 		patsView:            views.NewPATsView(),
@@ -264,11 +265,15 @@ func (m Model) isInInputMode() bool {
 // selected pull request (is its repository linked?), and nearly any key or load can change that.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	next, cmd := m.update(msg)
-	if model, ok := next.(Model); ok {
-		model.updateShortcuts()
-		return model.resizeOnTopBarHeightChange(), cmd
+	model, ok := next.(Model)
+	if !ok {
+		return next, cmd
 	}
-	return next, cmd
+	model.updateShortcuts()
+	if _, isKey := msg.(tea.KeyMsg); isKey {
+		model.saveSessionIfChanged(time.Now())
+	}
+	return model.resizeOnTopBarHeightChange(), cmd
 }
 
 func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -871,7 +876,6 @@ func (m Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.dashboardView.SetNewsWindow(settings.NewsWindow())
 		m.setDiffExclusions(settings.DiffExclusions)
 		m.pipelineListView.SetSortMode(settings.PipelineSortMode)
-		m.topBarHidden = settings.TopBarHidden
 		m.applyPRMetadata()
 		m.resizeViews()
 		m.statusBar.SetMessage("Settings reloaded", false)

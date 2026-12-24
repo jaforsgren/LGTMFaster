@@ -32,7 +32,10 @@ type LocalRepository struct {
 	diskStamp fileStamp
 	// settingsKeysMigrated is set when the file last read had legacy settings keys.
 	settingsKeysMigrated bool
-	mu                   sync.RWMutex
+	// legacySession is the session and top bar state the file last read still kept, which
+	// belong in session.json now.
+	legacySession *legacySessionState
+	mu            sync.RWMutex
 }
 
 type fileStamp struct {
@@ -99,6 +102,15 @@ func (r *LocalRepository) load() error {
 		logger.Log("Migrating legacy settings keys in %s", r.configPath)
 	}
 
+	if r.legacySession != nil {
+		if err := r.migrateLegacySession(*r.legacySession); err != nil {
+			logger.LogError("MIGRATE_SESSION", r.sessionPath(), err)
+			return err
+		}
+		r.legacySession = nil
+		needsSave = true
+	}
+
 	if len(r.config.SelectedPATs) == 0 && r.config.ActivePAT != "" {
 		logger.Log("Migrating old config format: ActivePAT=%s -> SelectedPATs", r.config.ActivePAT)
 		r.config.SelectedPATs = []string{r.config.ActivePAT}
@@ -147,6 +159,12 @@ func (r *LocalRepository) readConfig() (*Config, fileStamp, error) {
 		return nil, fileStamp{}, err
 	}
 	r.settingsKeysMigrated = migrated
+	legacy, err := readLegacySession(data)
+	if err != nil {
+		logger.LogError("UNMARSHAL", r.configPath, err)
+		return nil, fileStamp{}, err
+	}
+	r.legacySession = legacy
 	fresh := &Config{PATs: []domain.PAT{}}
 	if err := json.Unmarshal(data, fresh); err != nil {
 		logger.LogError("UNMARSHAL", r.configPath, err)
@@ -751,22 +769,6 @@ func (r *LocalRepository) SaveSettings(settings domain.Settings) error {
 
 	r.config.Settings = settings.WithDefaults()
 	logger.Log("Saved settings: %+v", r.config.Settings)
-	return r.save()
-}
-
-func (r *LocalRepository) GetSession() (domain.Session, error) {
-	r.rLock()
-	defer r.mu.RUnlock()
-
-	return r.config.Session, nil
-}
-
-func (r *LocalRepository) SaveSession(session domain.Session) error {
-	r.lock()
-	defer r.mu.Unlock()
-
-	r.config.Session = session
-	logger.Log("Saved session: view=%s", session.View)
 	return r.save()
 }
 

@@ -26,7 +26,7 @@ func TestConfigDir_EnvOverridesHome(t *testing.T) {
 func TestNewLocalRepository_MigratesLegacySettingsKeys(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv(ConfigDirEnv, dir)
-	legacy := `{"pats":[],"settings":{"TopBarHidden":true,"PipelineAutoRefreshEnabled":true,"PipelineAutoRefreshSeconds":30,"NewsWindowHours":12}}`
+	legacy := `{"pats":[],"settings":{"HideOldOtherPRs":true,"PipelineAutoRefreshEnabled":true,"PipelineAutoRefreshSeconds":30,"NewsWindowHours":12}}`
 	path := filepath.Join(dir, configFile)
 	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
@@ -40,7 +40,7 @@ func TestNewLocalRepository_MigratesLegacySettingsKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !settings.TopBarHidden || !settings.AutoRefreshEnabled || settings.AutoRefreshSeconds != 30 || settings.NewsWindowHours != 12 {
+	if !settings.HideOldOtherPRs || !settings.AutoRefreshEnabled || settings.AutoRefreshSeconds != 30 || settings.NewsWindowHours != 12 {
 		t.Errorf("legacy values lost: %+v", settings)
 	}
 
@@ -48,12 +48,12 @@ func TestNewLocalRepository_MigratesLegacySettingsKeys(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"top_bar_hidden": true`, `"auto_refresh_enabled": true`, `"auto_refresh_seconds": 30`} {
+	for _, want := range []string{`"hide_old_other_prs": true`, `"auto_refresh_enabled": true`, `"auto_refresh_seconds": 30`} {
 		if !strings.Contains(string(data), want) {
 			t.Errorf("rewritten config lacks %s:\n%s", want, data)
 		}
 	}
-	if strings.Contains(string(data), "PipelineAutoRefresh") || strings.Contains(string(data), "TopBarHidden") {
+	if strings.Contains(string(data), "PipelineAutoRefresh") || strings.Contains(string(data), "HideOldOtherPRs\"") {
 		t.Errorf("legacy keys kept:\n%s", data)
 	}
 }

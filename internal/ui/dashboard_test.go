@@ -136,7 +136,7 @@ func TestDashboard_StaysOpenWhenPullRequestsReload(t *testing.T) {
 	if m.state != ViewDashboard {
 		t.Errorf("expected a reload not to leave the dashboard, got %v", m.state)
 	}
-	if m.captureSession().View != domain.SessionViewDashboard {
+	if m.captureSession().CurrentView() != domain.SessionViewDashboard {
 		t.Error("expected the dashboard to be saved in the session")
 	}
 }

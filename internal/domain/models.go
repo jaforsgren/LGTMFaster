@@ -132,8 +132,6 @@ type Settings struct {
 	// NewsWindowHours is how far back the dashboard's News pane looks on a pull request that was
 	// never opened; once opened, it shows what happened since.
 	NewsWindowHours int `json:"news_window_hours"`
-	// TopBarHidden collapses the top bar to give the content its rows; T toggles it.
-	TopBarHidden bool `json:"top_bar_hidden"`
 	// DiffExclusions are the patterns of the files X hides from a pull request's diff: "tests/" hides
 	// files under a folder of that name, "*.test.*" files whose name matches, "src/*.props" a path.
 	DiffExclusions []string `json:"diff_exclusions"`

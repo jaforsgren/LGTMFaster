@@ -48,16 +48,11 @@ func (m Model) resizeOnTopBarHeightChange() Model {
 	return m
 }
 
-// handleToggleTopBarKey shows or hides the top bar and saves the choice for the next start.
+// handleToggleTopBarKey shows or hides the top bar and saves the choice in the session.
 func handleToggleTopBarKey(m Model) (Model, tea.Cmd) {
 	m.topBarHidden = !m.topBarHidden
 	m.resizeViews()
-
-	settings := m.currentSettings()
-	settings.TopBarHidden = m.topBarHidden
-	if err := m.repository.SaveSettings(settings); err != nil {
-		return m, m.setError("Failed to save the top bar setting", err)
-	}
+	m.saveSession()
 	return m, nil
 }
 

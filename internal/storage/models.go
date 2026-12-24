@@ -19,5 +19,4 @@ type Config struct {
 	PRColors           map[string]string       `json:"pr_colors,omitempty"`
 	PRLastViewed       map[string]time.Time    `json:"pr_last_viewed,omitempty"`
 	Settings           domain.Settings         `json:"settings"`
-	Session            domain.Session          `json:"session"`
 }

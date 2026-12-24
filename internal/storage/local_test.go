@@ -652,11 +652,9 @@ func TestSaveAndLoadSession_SurvivesReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
-	session := domain.Session{
-		View:           domain.SessionViewPRInspect,
-		PRKey:          "pat/owner/repo#42",
-		PRListPaneOpen: true,
-	}
+	session := domain.Session{PRListPaneOpen: true}
+	session.SetView(domain.SessionViewPRInspect)
+	session.SetPRKey("pat/owner/repo#42")
 	if err := repo.SaveSession(session); err != nil {
 		t.Fatalf("Failed to save session: %v", err)
 	}
@@ -669,7 +667,7 @@ func TestSaveAndLoadSession_SurvivesReload(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to get session: %v", err)
 	}
-	if got != session {
+	if got.CurrentView() != domain.SessionViewPRInspect || got.PRKey() != "pat/owner/repo#42" || !got.PRListPaneOpen {
 		t.Errorf("expected %+v, got %+v", session, got)
 	}
 }
@@ -755,7 +753,7 @@ func TestSave_KeepsASymlinkedConfigALinkAndOwnerOnly(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Failed to create repository: %v", err)
 	}
-	if err := repo.SaveSettings(domain.Settings{TopBarHidden: true}); err != nil {
+	if err := repo.SaveSettings(domain.Settings{HideOldOtherPRs: true}); err != nil {
 		t.Fatalf("Failed to save settings: %v", err)
 	}
 

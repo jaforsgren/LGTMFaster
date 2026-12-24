@@ -8,6 +8,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/jaforsgren/LGTMFaster/internal/domain"
+	"github.com/jaforsgren/LGTMFaster/internal/session"
 )
 
 const (
@@ -131,8 +132,8 @@ func TestView_TopBarTogglesAndTheContentFillsItsRows(t *testing.T) {
 		m.state = state
 		assertFillsTerminal(t, "hidden top bar", m, layoutTestWidth, layoutTestHeight)
 	}
-	settings, _ := m.repository.GetSettings()
-	if !settings.TopBarHidden {
+	saved, _ := m.repository.GetSession()
+	if !saved.TopBarHidden {
 		t.Error("expected the hidden top bar to be saved")
 	}
 
@@ -143,7 +144,7 @@ func TestView_TopBarTogglesAndTheContentFillsItsRows(t *testing.T) {
 }
 
 func TestNewModel_StartsWithTheSavedTopBarSetting(t *testing.T) {
-	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, settings: domain.Settings{TopBarHidden: true}})
+	m := NewModel(&mockRepository{pats: map[string]*domain.PAT{}, session: domain.Session{Common: session.Common{TopBarHidden: true}}})
 	updated, _ := m.Update(tea.WindowSizeMsg{Width: layoutTestWidth, Height: layoutTestHeight})
 
 	assertFillsTerminal(t, "saved hidden top bar", updated.(Model), layoutTestWidth, layoutTestHeight)
